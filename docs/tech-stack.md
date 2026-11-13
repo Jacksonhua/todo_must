@@ -15,7 +15,7 @@
 | 数据库 | MySQL | 8.0 | `utf8mb4` / `Asia/Shanghai` |
 | 迁移 | Flyway | Boot 托管 | 迁移文件 `backend/src/main/resources/db/migration/V*__*.sql` |
 | 缓存 | Redis | 7.x | `session_key`、读缓存、限流 |
-| 微信 | WxJava（`wx-java-miniapp`） | 4.6.x | code2Session / 订阅消息 |
+| 微信 | WxJava（`com.github.binarywang:weixin-java-miniapp`） | 4.8.6.B | code2Session / 订阅消息 |
 | 令牌 | JJWT | 0.12.x | HS256 |
 | 构建 | Maven | 3.9+ | 多模块？**否，单模块**，MVP 阶段不拆 |
 | 测试 | JUnit 5 + Mockito + Testcontainers | Boot 托管 | 分层见 `AGENTS.md` §10 |
@@ -113,7 +113,7 @@ GET /api/v1/events?page=1&size=20
 
 | 段 | 含义 | HTTP | 示例 |
 |---|---|---|---|
-| `400xx` | 参数/格式错误 | 400 | `40001` 参数缺失、`40002` 参数超长（目标标题 > 20 字） |
+| `400xx` | 参数/格式错误 | 400 | `40001` 参数缺失、`40002` 参数超长（目标标题 > 20 字）、`40003` 参数不合法（类型不匹配/取值越界） |
 | `401xx` | 未认证 | 401 | `40101` token 无效或过期 |
 | `403xx` | 无权限 | 403 | `40301` 不是这条关系的成员 |
 | `404xx` | 资源不存在 | 404 | `40401` 关系不存在、`40402` 目标不存在、`40403` 事件不存在 |

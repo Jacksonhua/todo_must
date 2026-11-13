@@ -29,9 +29,17 @@
 
 ## 阶段 A · 地基
 
-### ☐ T-001 构建骨架与公共设施
+### ☑ T-001 构建骨架与公共设施
 
 **背景** 一切的地基。搭好后应用能启动、能跑测试、覆盖率有门禁。
+
+> **已交付**：`mvn -q verify` 通过，30 个测试，指令覆盖率 88.6%，JaCoCo 门禁生效。
+> 集成测试（需要 Docker + Testcontainers）用 `@Tag("integration")` 隔离到 `-Pintegration` profile。
+> 附 Dockerfile（多阶段、运行阶段非 root、时区固定 Asia/Shanghai）。
+>
+> **落地时踩到的坑**：微信 SDK 的 artifactId 是 `weixin-java-miniapp`（不是 `wx-java-miniapp`），
+> 最新稳定版 `4.8.6.B`。另外本机 `~/.m2/settings.xml` 把 `central` 全部镜像到阿里云，
+> 冷门 artifact 可能没缓存。
 
 **验收标准**
 - Given 一个干净克隆，When 执行 `mvn -q verify`，Then 构建通过且 JaCoCo 报告生成

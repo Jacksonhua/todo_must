@@ -62,9 +62,19 @@ Spring Security 标准机制（不造拦截器）· 配置化禁魔法值、状�
 ## 当前进度
 
 - ✅ 领域模型、术语表、5 条 ADR、流程规格、API 清单、MySQL schema
-- ⬜ `backend/` 源码（Spring Boot 骨架）
+- ✅ `AGENTS.md` 行级红线、`tech-stack.md` 技术约束、`workflow.md` 开发流程、`tasks.md` 任务清单
+- ✅ **T-001 构建骨架与公共设施** —— `mvn -q verify` 通过，30 个测试，指令覆盖率 88.6%
+- ⬜ T-002 ~ T-020
 - ⬜ `miniprogram/` 源码（9 个页面）
 - ⬜ 微信订阅消息模板申请（后台申请模板 id）
+
+**本地构建**（JDK 17 + Maven 3.9）：
+
+```bash
+cd backend
+mvn -q verify                    # 构建 + 测试 + 覆盖率门禁
+mvn -q verify -Pintegration      # 集成测试（需要 Docker）
+```
 
 ## 核心设计（速查）
 

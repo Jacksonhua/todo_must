@@ -1,0 +1,5 @@
+# 开发环境覆盖项。生产环境用环境变量覆盖，不提交任何凭据。
+logging:
+  level:
+    com.duotodo: DEBUG
+    com.duotodo.mapper: DEBUG

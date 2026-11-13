@@ -1,0 +1,64 @@
+package com.duotodo.common;
+
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+
+/**
+ * 业务错误码。分段与 HTTP status 对齐，规则：HTTP status = {@code code / 100}（整除）。
+ *
+ * <p>新增错误码从所属段的末尾往后排，**不复用已废弃的号**。
+ */
+@Getter
+@RequiredArgsConstructor
+public enum ErrorCode {
+
+    // 400 参数 / 请求格式错误
+    PARAM_MISSING(40001, "参数缺失"),
+    PARAM_TOO_LONG(40002, "参数超长"),
+    PARAM_INVALID(40003, "参数不合法"),
+
+    // 401 未认证
+    TOKEN_INVALID(40101, "登录状态已失效，请重新进入"),
+
+    // 403 无权限
+    NOT_RELATION_MEMBER(40301, "你不是这条关系的成员"),
+
+    // 404 资源不存在
+    RELATION_NOT_FOUND(40401, "关系不存在"),
+    GOAL_NOT_FOUND(40402, "目标不存在"),
+    EVENT_NOT_FOUND(40403, "事件不存在"),
+    INVITATION_NOT_FOUND(40404, "邀请码不存在"),
+
+    // 409 状态冲突
+    GOAL_ALREADY_COMPLETED(40901, "该目标已完成，不能重复打卡"),
+    INVITATION_ALREADY_USED(40902, "邀请码已被使用"),
+    RELATION_DISSOLVED(40903, "关系已解散"),
+    GOAL_ALREADY_EXISTS(40904, "已有进行中的目标"),
+
+    // 422 业务规则不允许
+    NEXT_GOAL_REQUIRED(42201, "打卡必须填写下一个目标"),
+    GOAL_TITLE_EMPTY(42202, "目标标题不能为空"),
+    DUE_DATE_IN_PAST(42203, "不能改期到过去的日期"),
+    CANNOT_SUPERVISE_SELF(42204, "不能自己监督自己"),
+    RELATION_ALREADY_EXISTS(42205, "你们之间的关系已存在"),
+
+    // 429 限流
+    RATE_LIMITED(42901, "操作过于频繁，请稍后再试"),
+
+    // 500 内部错误
+    INTERNAL_ERROR(50000, "服务器内部错误"),
+
+    // 503 外部依赖失败
+    WECHAT_API_ERROR(50301, "微信接口调用失败"),
+    QUOTA_DEDUCT_FAILED(50302, "额度扣减失败");
+
+    private final int code;
+    private final String defaultMessage;
+
+    /**
+     * 该错误码对应的 HTTP status。
+     */
+    public int httpStatus() {
+        return code / 100;
+    }
+}

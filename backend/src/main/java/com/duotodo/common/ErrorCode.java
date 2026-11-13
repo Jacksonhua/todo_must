@@ -36,6 +36,7 @@ public enum ErrorCode {
     INVITATION_ALREADY_USED(40902, "邀请码已被使用"),
     RELATION_DISSOLVED(40903, "关系已解散"),
     GOAL_ALREADY_EXISTS(40904, "已有进行中的目标"),
+    INVITATION_EXPIRED(40905, "邀请码已过期"),
 
     // 422 业务规则不允许
     NEXT_GOAL_REQUIRED(42201, "打卡必须填写下一个目标"),

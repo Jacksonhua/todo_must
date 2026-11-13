@@ -62,6 +62,8 @@ app:
     appid: ${WX_APPID:}
     secret: ${WX_SECRET:}
     session-key-ttl-days: 7
+  invite:
+    expire-days: 7
 
 management:
   endpoints:

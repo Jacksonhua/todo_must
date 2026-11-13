@@ -65,7 +65,8 @@ Spring Security 标准机制（不造拦截器）· 配置化禁魔法值、状�
 - ✅ `AGENTS.md` 行级红线、`tech-stack.md` 技术约束、`workflow.md` 开发流程、`tasks.md` 任务清单
 - ✅ **T-001 构建骨架与公共设施** —— `mvn -q verify` 通过，30 个测试，指令覆盖率 88.6%
 - ✅ **T-002 登录与 JWT** —— 累计 52 个测试，service/security/controller 包行覆盖率 100%
-- ⬜ T-003 ~ T-020
+- ✅ **T-003 邀请码生成与查询** —— 累计 68 个测试
+- ⬜ T-004 ~ T-020
 - ⬜ `miniprogram/` 源码（9 个页面）
 - ⬜ 微信订阅消息模板申请（后台申请模板 id）
 

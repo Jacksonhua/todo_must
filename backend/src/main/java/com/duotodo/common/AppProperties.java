@@ -19,6 +19,7 @@ public class AppProperties {
     private final Time time = new Time();
     private final Jwt jwt = new Jwt();
     private final Wx wx = new Wx();
+    private final Invite invite = new Invite();
 
     @Getter
     @Setter
@@ -63,5 +64,13 @@ public class AppProperties {
          * session_key 只放 Redis，**不落 MySQL**。
          */
         private int sessionKeyTtlDays = 7;
+    }
+
+    @Getter
+    @Setter
+    public static class Invite {
+
+        /** 邀请码有效期（天）。 */
+        private int expireDays = 7;
     }
 }

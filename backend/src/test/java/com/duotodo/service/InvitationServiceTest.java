@@ -1,0 +1,158 @@
+package com.duotodo.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
+
+import com.duotodo.common.AppProperties;
+import com.duotodo.common.BusinessException;
+import com.duotodo.common.ErrorCode;
+import com.duotodo.dto.InvitationCodeView;
+import com.duotodo.dto.InvitationView;
+import com.duotodo.entity.Invitation;
+import com.duotodo.entity.SysUser;
+import com.duotodo.mapper.InvitationMapper;
+import com.duotodo.mapper.SysUserMapper;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+import org.springframework.dao.DuplicateKeyException;
+
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
+class InvitationServiceTest {
+
+    private static final String CODE = "0123456789abcdef01234567";
+    private static final LocalDateTime NOW = LocalDateTime.of(2026, 11, 14, 10, 0);
+
+    @Mock
+    private InvitationMapper invitationMapper;
+
+    @Mock
+    private SysUserMapper sysUserMapper;
+
+    @Mock
+    private InvitationCodeGenerator codeGenerator;
+
+    private InvitationService invitationService;
+
+    @BeforeEach
+    void setUp() {
+        AppProperties appProperties = new AppProperties();
+        appProperties.getInvite().setExpireDays(7);
+        Clock fixed = Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
+        invitationService = new InvitationService(invitationMapper, sysUserMapper, codeGenerator, appProperties, fixed);
+        when(codeGenerator.generate()).thenReturn(CODE);
+    }
+
+    @Test
+    @DisplayName("生成邀请码：写入目标与有效期")
+    void createStoresGoalAndExpiry() {
+        InvitationCodeView view = invitationService.create(7L, "背单词");
+
+        assertThat(view.code()).isEqualTo(CODE);
+        assertThat(view.goalTitle()).isEqualTo("背单词");
+        assertThat(view.expiresAt()).isEqualTo(NOW.plusDays(7));
+
+        ArgumentCaptor<Invitation> captor = ArgumentCaptor.forClass(Invitation.class);
+        org.mockito.Mockito.verify(invitationMapper).insert(captor.capture());
+        assertThat(captor.getValue().getSupervisedId()).isEqualTo(7L);
+        assertThat(captor.getValue().getGoalTitle()).isEqualTo("背单词");
+    }
+
+    @Test
+    @DisplayName("撞码时换一个新码重试")
+    void createRetriesOnDuplicateCode() {
+        when(invitationMapper.insert(any(Invitation.class)))
+                .thenThrow(new DuplicateKeyException("dup"))
+                .thenReturn(1);
+
+        InvitationCodeView view = invitationService.create(7L, "背单词");
+
+        assertThat(view.code()).isEqualTo(CODE);
+        org.mockito.Mockito.verify(invitationMapper, org.mockito.Mockito.times(2)).insert(any(Invitation.class));
+    }
+
+    @Test
+    @DisplayName("查邀请码：返回邀请人的昵称与目标")
+    void findReturnsInviterProfile() {
+        when(invitationMapper.selectById(CODE)).thenReturn(invitation(NOW.plusDays(7)));
+        SysUser inviter = new SysUser();
+        inviter.setId(7L);
+        inviter.setNickname("小明");
+        inviter.setAvatarUrl("http://avatar");
+        when(sysUserMapper.selectById(7L)).thenReturn(inviter);
+
+        InvitationView view = invitationService.find(CODE);
+
+        assertThat(view.nickname()).isEqualTo("小明");
+        assertThat(view.avatarUrl()).isEqualTo("http://avatar");
+        assertThat(view.goalTitle()).isEqualTo("背单词");
+    }
+
+    @Test
+    @DisplayName("查邀请码：不存在 → 40404")
+    void findMissing() {
+        when(invitationMapper.selectById(CODE)).thenReturn(null);
+
+        assertThatThrownBy(() -> invitationService.find(CODE))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.INVITATION_NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("查邀请码：已被使用 → 40902")
+    void findUsedInvitation() {
+        Invitation invitation = invitation(NOW.plusDays(7));
+        invitation.setUsedBy(9L);
+        when(invitationMapper.selectById(CODE)).thenReturn(invitation);
+
+        assertThatThrownBy(() -> invitationService.find(CODE))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.INVITATION_ALREADY_USED);
+    }
+
+    @Test
+    @DisplayName("查邀请码：已过期 → 40905")
+    void findExpiredInvitation() {
+        when(invitationMapper.selectById(CODE)).thenReturn(invitation(NOW.minusMinutes(1)));
+
+        assertThatThrownBy(() -> invitationService.find(CODE))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.INVITATION_EXPIRED);
+    }
+
+    @Test
+    @DisplayName("查邀请码：邀请人已不存在 → 用默认昵称，不报错")
+    void findWithMissingInviter() {
+        when(invitationMapper.selectById(CODE)).thenReturn(invitation(NOW.plusDays(7)));
+        when(sysUserMapper.selectById(7L)).thenReturn(null);
+
+        InvitationView view = invitationService.find(CODE);
+
+        assertThat(view.nickname()).isEqualTo("微信用户");
+        assertThat(view.avatarUrl()).isEmpty();
+    }
+
+    private Invitation invitation(LocalDateTime expiresAt) {
+        Invitation invitation = new Invitation();
+        invitation.setCode(CODE);
+        invitation.setSupervisedId(7L);
+        invitation.setGoalTitle("背单词");
+        invitation.setExpiresAt(expiresAt);
+        return invitation;
+    }
+}

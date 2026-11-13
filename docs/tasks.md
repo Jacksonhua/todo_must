@@ -100,9 +100,18 @@
 
 ## 阶段 B · 关系
 
-### ☐ T-003 邀请码生成与查询
+### ☑ T-003 邀请码生成与查询
 
 **背景** 关系是有向的，必须由被监督者发起邀请才能建立。
+
+> **已交付**：`POST /api/v1/relations/invitations`、`GET /api/v1/invitations/{code}`。
+> 邀请码用 `SecureRandom` 生成 96 位熵（24 个十六进制字符），撞码自动换码重试。
+> 目标标题上限 20 写成 `Constraints` 常量 —— 与 `goal.title` 的 `VARCHAR(20)`、
+> 微信 `thing` 字段上限三处一致。
+> `mvn -q verify` 通过，累计 68 个测试；service 包行覆盖率 93%。
+>
+> **限流说明**：邀请码的**枚举防护**（按 IP + 邀请码限流）留到 T-020，
+> 本任务先保证**熵足够**（96 位穷举不可行）。
 
 **验收标准**
 - Given 已登录用户，When `POST /relations/invitations` 带一个 20 字内的目标，Then 返回邀请码与到期时间

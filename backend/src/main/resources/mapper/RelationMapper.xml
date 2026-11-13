@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duotodo.mapper.RelationMapper">
+
+  <resultMap id="relationResult" type="com.duotodo.entity.Relation">
+    <id     property="supervisedId"  column="supervised_id"/>
+    <id     property="supervisorId"  column="supervisor_id"/>
+    <result property="status"        column="status"
+            typeHandler="com.duotodo.mapper.typehandler.RelationStatusTypeHandler"/>
+    <result property="remainingCount" column="remaining_count"/>
+    <result property="createdAt"     column="created_at"/>
+    <result property="updatedAt"     column="updated_at"/>
+  </resultMap>
+
+  <sql id="columns">
+    `supervised_id`, `supervisor_id`, `status`, `remaining_count`, `created_at`, `updated_at`
+  </sql>
+
+  <insert id="insert" parameterType="com.duotodo.entity.Relation"
+          useGeneratedKeys="false">
+    INSERT INTO `relation` (`supervised_id`, `supervisor_id`, `status`, `remaining_count`, `created_at`, `updated_at`)
+    VALUES (
+      #{supervisedId},
+      #{supervisorId},
+      #{status, typeHandler=com.duotodo.mapper.typehandler.RelationStatusTypeHandler},
+      #{remainingCount},
+      NOW(),
+      NOW()
+    )
+  </insert>
+
+  <select id="selectByPair" resultMap="relationResult">
+    SELECT <include refid="columns"/>
+    FROM `relation`
+    WHERE `supervised_id` = #{supervisedId} AND `supervisor_id` = #{supervisorId}
+  </select>
+
+  <update id="incrementQuota">
+    UPDATE `relation`
+    SET `remaining_count` = `remaining_count` + 1
+    WHERE `supervised_id` = #{supervisedId} AND `supervisor_id` = #{supervisorId}
+  </update>
+
+</mapper>

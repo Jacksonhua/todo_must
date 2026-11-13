@@ -11,10 +11,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.duotodo.common.BusinessException;
 import com.duotodo.common.ErrorCode;
 import com.duotodo.config.SecurityConfig;
+import com.duotodo.dto.GoalView;
 import com.duotodo.dto.InvitationCodeView;
 import com.duotodo.dto.InvitationView;
+import com.duotodo.dto.RelationView;
+import com.duotodo.entity.GoalStatus;
+import com.duotodo.entity.RelationStatus;
 import com.duotodo.security.JwtService;
 import com.duotodo.service.InvitationService;
+import com.duotodo.service.RelationService;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -35,6 +41,9 @@ class InvitationControllerTest {
 
     @MockBean
     private InvitationService invitationService;
+
+    @MockBean
+    private RelationService relationService;
 
     @MockBean
     private JwtService jwtService;
@@ -114,5 +123,60 @@ class InvitationControllerTest {
         mockMvc.perform(get("/api/v1/invitations/nope").header("Authorization", "Bearer good-token"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(40404));
+    }
+
+    @Test
+    @DisplayName("接受邀请需要令牌")
+    void acceptRequiresToken() throws Exception {
+        mockMvc.perform(post("/api/v1/invitations/abc123/accept")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"granted\":true}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(40101));
+    }
+
+    @Test
+    @DisplayName("接受邀请：返回关系与初始目标")
+    void acceptReturnsRelation() throws Exception {
+        when(relationService.accept(eq(7L), eq("abc123"), eq(true)))
+                .thenReturn(new RelationView(7L, 9L, RelationStatus.ACTIVE, 1,
+                        new GoalView(100L, "背单词", LocalDate.of(2026, 11, 14), GoalStatus.ACTIVE)));
+
+        mockMvc.perform(post("/api/v1/invitations/abc123/accept")
+                        .header("Authorization", "Bearer good-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"granted\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.supervisedId").value(7))
+                .andExpect(jsonPath("$.data.supervisorId").value(9))
+                .andExpect(jsonPath("$.data.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.data.remainingCount").value(1))
+                .andExpect(jsonPath("$.data.initialGoal.title").value("背单词"));
+    }
+
+    @Test
+    @DisplayName("接受邀请：拒绝授权也能建立关系，只是没有额度")
+    void acceptWithoutGrant() throws Exception {
+        when(relationService.accept(eq(7L), eq("abc123"), eq(false)))
+                .thenReturn(new RelationView(7L, 9L, RelationStatus.ACTIVE, 0,
+                        new GoalView(100L, "背单词", LocalDate.of(2026, 11, 14), GoalStatus.ACTIVE)));
+
+        mockMvc.perform(post("/api/v1/invitations/abc123/accept")
+                        .header("Authorization", "Bearer good-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"granted\":false}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.remainingCount").value(0));
+    }
+
+    @Test
+    @DisplayName("接受邀请：缺少 granted → 40001")
+    void acceptRequiresGrantedField() throws Exception {
+        mockMvc.perform(post("/api/v1/invitations/abc123/accept")
+                        .header("Authorization", "Bearer good-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001));
     }
 }

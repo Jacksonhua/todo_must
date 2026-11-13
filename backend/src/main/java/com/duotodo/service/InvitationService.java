@@ -19,7 +19,7 @@ import org.springframework.stereotype.Service;
 /**
  * 邀请码的生成与查询。
  *
- * <p>接受邀请（建立关系 + 创建初始目标 + 额度 +1）在 T-004。
+ * <p>接受邀请（建立关系 + 创建初始目标 + 额度 +1）在 {@link RelationService}。
  */
 @Slf4j
 @Service
@@ -65,6 +65,23 @@ public class InvitationService {
      * 查邀请码详情（分享卡片落地页）。
      */
     public InvitationView find(String code) {
+        Invitation invitation = loadUsable(code);
+        SysUser inviter = sysUserMapper.selectById(invitation.getSupervisedId());
+        return new InvitationView(
+                inviter == null ? DEFAULT_NICKNAME : inviter.getNickname(),
+                inviter == null ? "" : inviter.getAvatarUrl(),
+                invitation.getGoalTitle(),
+                invitation.getExpiresAt());
+    }
+
+    /**
+     * 取一个**可用**的邀请码：存在、没人接受过、没过期。
+     *
+     * <p>注意"没人接受过"只是**读**出来的状态 —— 真正的占用靠
+     * {@link com.duotodo.mapper.InvitationMapper#markUsed} 的条件更新，
+     * 否则两个人同时点"接受"会各建一段关系。
+     */
+    public Invitation loadUsable(String code) {
         Invitation invitation = invitationMapper.selectById(code);
         if (invitation == null) {
             throw new BusinessException(ErrorCode.INVITATION_NOT_FOUND);
@@ -75,12 +92,7 @@ public class InvitationService {
         if (!invitation.getExpiresAt().isAfter(now())) {
             throw new BusinessException(ErrorCode.INVITATION_EXPIRED);
         }
-        SysUser inviter = sysUserMapper.selectById(invitation.getSupervisedId());
-        return new InvitationView(
-                inviter == null ? DEFAULT_NICKNAME : inviter.getNickname(),
-                inviter == null ? "" : inviter.getAvatarUrl(),
-                invitation.getGoalTitle(),
-                invitation.getExpiresAt());
+        return invitation;
     }
 
     private LocalDateTime now() {

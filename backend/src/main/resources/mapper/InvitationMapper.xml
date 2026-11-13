@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duotodo.mapper.InvitationMapper">
+
+  <update id="markUsed">
+    UPDATE `invitation`
+    SET `used_by` = #{usedBy}, `used_at` = NOW()
+    WHERE `code` = #{code} AND `used_by` IS NULL
+  </update>
+
+</mapper>

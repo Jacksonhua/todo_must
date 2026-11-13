@@ -1,0 +1,27 @@
+package com.duotodo.mapper;
+
+import com.duotodo.entity.Relation;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+
+/**
+ * 关系表。
+ *
+ * <p>联合主键，MyBatis-Plus 的 {@code BaseMapper} 不支持，因此用 XML Mapper。
+ */
+@Mapper
+public interface RelationMapper {
+
+    /**
+     * 插入一条关系。撞上联合主键时抛 {@code DuplicateKeyException} ——
+     * 由调用方翻译成"关系已存在"。
+     */
+    int insert(Relation relation);
+
+    Relation selectByPair(@Param("supervisedId") Long supervisedId, @Param("supervisorId") Long supervisorId);
+
+    /**
+     * 额度 +1。用原子自增，**不**先查后写。
+     */
+    int incrementQuota(@Param("supervisedId") Long supervisedId, @Param("supervisorId") Long supervisorId);
+}

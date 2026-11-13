@@ -1,11 +1,14 @@
 package com.duotodo.controller;
 
 import com.duotodo.common.R;
+import com.duotodo.dto.AcceptInvitationRequest;
 import com.duotodo.dto.CreateInvitationRequest;
 import com.duotodo.dto.InvitationCodeView;
 import com.duotodo.dto.InvitationView;
+import com.duotodo.dto.RelationView;
 import com.duotodo.security.LoginUser;
 import com.duotodo.service.InvitationService;
+import com.duotodo.service.RelationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -25,6 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class InvitationController {
 
     private final InvitationService invitationService;
+    private final RelationService relationService;
 
     /**
      * 生成邀请码。当前登录用户就是**被监督者** —— 关系是有向的。
@@ -41,5 +45,18 @@ public class InvitationController {
     @GetMapping("/invitations/{code}")
     public R<InvitationView> find(@PathVariable String code) {
         return R.ok(invitationService.find(code));
+    }
+
+    /**
+     * 接受邀请：建立关系 + 创建初始目标 + 授予监督者初始额度。
+     *
+     * <p>前端应在这一次点击里先调 {@code wx.requestSubscribeMessage}，
+     * 再把结果作为 {@code granted} 带上来。
+     */
+    @PostMapping("/invitations/{code}/accept")
+    public R<RelationView> accept(@PathVariable String code,
+                                  @Valid @RequestBody AcceptInvitationRequest request,
+                                  @AuthenticationPrincipal LoginUser user) {
+        return R.ok(relationService.accept(user.userId(), code, Boolean.TRUE.equals(request.granted())));
     }
 }

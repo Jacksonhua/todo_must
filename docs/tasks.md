@@ -134,9 +134,20 @@
 
 ---
 
-### ☐ T-004 接受邀请（建关系 + 初始目标 + 额度 +1）
+### ☑ T-004 接受邀请（建关系 + 初始目标 + 额度 +1）
 
 **背景** 接受邀请这一步同时完成三件事：建立有向关系、创建初始目标、给监督者 +1 额度。
+
+> **已交付**：`POST /api/v1/invitations/{code}/accept`。
+> 整件事在一个事务里；并发点"接受"靠**邀请码的原子占用**
+> （`UPDATE ... WHERE used_by IS NULL`）保证只有一个人能抢到。
+> `mvn -q verify` 通过，累计 78 个测试。
+>
+> **落地时的两个决定**：
+> - **状态枚举显式配 TypeHandler**（`RelationStatusTypeHandler` / `GoalStatusTypeHandler`），
+>   不用框架的隐式枚举约定 —— 本机没有 MySQL/Docker，DB 映射无法跑集成测试验证，
+>   显式写出来才能靠读代码确认对错
+> - `relation` 是**复合主键**，MyBatis-Plus 的 `BaseMapper` 不支持 → 这张表走 **XML Mapper**
 
 **验收标准**
 - Given 一个有效未使用的邀请码，When 接受且 `granted=true`，Then 关系建立、初始目标创建（到期日=今天）、`remaining_count=1`

@@ -6,12 +6,15 @@ REST · 前缀 `/api/v1` · 统一响应 `{ code, msg, data }` · 认证：`Auth
 
 ```
 POST /auth/login
-  body: { code }                      // wx.login 拿到的临时 code（5 分钟有效、一次性）
-  → data: { token, user: { id, nickname, avatarUrl } }
+  body: { code, nickname? }           // wx.login 拿到的临时 code（5 分钟有效、一次性）；nickname 可选
+  → data: { token, userId, nickname, avatarUrl }
 
 GET  /auth/me
-  → data: { id, nickname, avatarUrl }
+  → data: { userId, nickname, avatarUrl }
 ```
+
+> 令牌有效期 7 天，**无 refresh token**（过期就重新 `wx.login`，微信端静默）。
+> 载荷只放 `userId`，**不放 openid**。`session_key` 只存 Redis，**不落 MySQL**。
 
 ## 建立关系（有向：被监督者发起，监督者接受）
 

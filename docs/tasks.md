@@ -61,9 +61,20 @@
 
 ---
 
-### ☐ T-002 登录与 JWT
+### ☑ T-002 登录与 JWT
 
 **背景** 没有登录就没有用户身份，后面所有接口都无从谈起。
+
+> **已交付**：`POST /api/v1/auth/login`、`GET /api/v1/auth/me`。
+> 认证走 Spring Security 标准链路（`JwtAuthenticationFilter` → `SecurityContextHolder`），
+> 当前用户从 `@AuthenticationPrincipal` 取。
+> `mvn -q verify` 通过，累计 52 个测试；service / security / controller 包行覆盖率 100%。
+>
+> **落地时的关键约束**：
+> - `app.jwt.secret` 缺失或短于 256 位 → **构造即失败**，应用起不来（好过带弱密钥对外服务）
+> - 过滤器用 `FilterRegistrationBean.setEnabled(false)` 关掉 servlet 容器里的自动注册，
+>   只在 Security 过滤器链里跑一次
+> - `sys_user` 的唯一键是 `openid`，同一 openid 重复登录**不重复建用户**
 
 **验收标准**
 - Given 有效的 `wx.login` code，When 调 `POST /auth/login`，Then 返回 JWT 且用户已入库

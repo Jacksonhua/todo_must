@@ -53,6 +53,15 @@ mybatis-plus:
 app:
   time:
     zone: Asia/Shanghai
+  jwt:
+    # 密钥必须由环境变量注入：至少 32 字节，否则应用启动即失败
+    secret: ${JWT_SECRET:}
+    expire-days: 7
+    issuer: duotodo
+  wx:
+    appid: ${WX_APPID:}
+    secret: ${WX_SECRET:}
+    session-key-ttl-days: 7
 
 management:
   endpoints:

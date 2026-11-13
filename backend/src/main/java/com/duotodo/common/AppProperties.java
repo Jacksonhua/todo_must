@@ -17,6 +17,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public class AppProperties {
 
     private final Time time = new Time();
+    private final Jwt jwt = new Jwt();
+    private final Wx wx = new Wx();
 
     @Getter
     @Setter
@@ -27,5 +29,39 @@ public class AppProperties {
          * **不跟设备时区走** —— 否则跨时区时提醒会打到错误的日期上。
          */
         private String zone = "Asia/Shanghai";
+    }
+
+    @Getter
+    @Setter
+    public static class Jwt {
+
+        /**
+         * JWT 签名密钥。**必须**由环境变量注入：不入库、不进代码、不进提交版本。
+         * HS256 要求密钥至少 256 位，不足会在启动时直接失败。
+         */
+        private String secret = "";
+
+        /** 令牌有效期（天）。不做 refresh token，过期就重新走 wx.login。 */
+        private int expireDays = 7;
+
+        /** 签发者标识，写进 payload 便于排查。 */
+        private String issuer = "duotodo";
+    }
+
+    @Getter
+    @Setter
+    public static class Wx {
+
+        /** 小程序 AppId。 */
+        private String appid = "";
+
+        /** 小程序 AppSecret。**必须**由环境变量注入。 */
+        private String secret = "";
+
+        /**
+         * session_key 在 Redis 里的存活时长（天）。
+         * session_key 只放 Redis，**不落 MySQL**。
+         */
+        private int sessionKeyTtlDays = 7;
     }
 }

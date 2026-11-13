@@ -21,6 +21,7 @@ public enum ErrorCode {
     TOKEN_INVALID(40101, "登录状态已失效，请重新进入"),
 
     // 403 无权限
+    FORBIDDEN(40300, "无权限"),
     NOT_RELATION_MEMBER(40301, "你不是这条关系的成员"),
 
     // 404 资源不存在
@@ -28,6 +29,7 @@ public enum ErrorCode {
     GOAL_NOT_FOUND(40402, "目标不存在"),
     EVENT_NOT_FOUND(40403, "事件不存在"),
     INVITATION_NOT_FOUND(40404, "邀请码不存在"),
+    USER_NOT_FOUND(40405, "用户不存在"),
 
     // 409 状态冲突
     GOAL_ALREADY_COMPLETED(40901, "该目标已完成，不能重复打卡"),

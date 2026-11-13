@@ -1,0 +1,111 @@
+# API 清单
+
+REST · 前缀 `/api/v1` · 统一响应 `{ code, msg, data }` · 认证：`Authorization: Bearer <jwt>`
+
+## 认证
+
+```
+POST /auth/login
+  body: { code }                      // wx.login 拿到的临时 code（5 分钟有效、一次性）
+  → data: { token, user: { id, nickname, avatarUrl } }
+
+GET  /auth/me
+  → data: { id, nickname, avatarUrl }
+```
+
+## 建立关系（有向：被监督者发起，监督者接受）
+
+```
+POST /relations/invitations
+  body: { title }                     // 当前用户 = 被监督者；title = 他的第一个目标（≤20字）
+  → data: { code, expiresAt, goalTitle }
+  // 邀请码有效期 7 天；分享卡片文案："XX 想请你监督 TA，TA 的目标是「…」"
+
+GET  /invitations/{code}
+  → data: { supervised: { nickname, avatarUrl }, goalTitle, expiresAt }   // 分享卡片落地页
+
+POST /invitations/{code}/accept
+  body: { granted: boolean }           // 前端先调 wx.requestSubscribeMessage，再带结果上来
+  → data: { relation: { supervisedId, supervisorId },
+             goal: { id, title, dueDate } }        // 初始目标，到期日 = 今天
+  // 接受 + 建关系 + 创建初始目标 + 额度 +1（granted=true 时）
+```
+
+**约束**：一个 `code` 只能被接受一次；过期（7 天）返回业务错误；`granted = false` 也能接受，
+但额度为 0（后续通知降级站内）。
+
+## 关系与目标链
+
+```
+GET    /me/relations
+  → data: {
+      asSupervised: [ { supervisorId, supervisor: {nickname, avatarUrl},
+                        currentGoal: { id, title, dueDate, status },
+                        daysSinceLastCheckin } ],      // >0 时前端显示"对方已 N 天未打卡"
+      asSupervisor: [ { supervisedId, supervised: {nickname, avatarUrl},
+                         currentGoal: { id, title, dueDate, status },
+                         remainingCount, unreadCount } ]
+    }
+
+DELETE /relations/{supervisedId}
+  // 任一方都可调用：被监督者 = 结束这条链；监督者 = 停止监督
+  // → status=2, remaining_count=0, 该链上未完成的目标 status=2；历史事件与打卡记录保留
+
+GET    /relations/{supervisedId}/current
+  → data: { goal: { id, title, dueDate, status } | null }
+
+POST   /relations/{supervisedId}/goals
+  body: { title }                     // ≤ 20 字；仅当该关系下没有进行中的目标时可调用（补建兜底）
+  → data: { goal: { id, title, dueDate } }
+
+GET    /relations/{supervisedId}/events?page=&size=
+  // 这条链的事件流，双方都可见，含评论
+  → data: { list: [ { id, type, goalTitle, note, completedAt, createdAt,
+                       comments: [ { content, createdAt } ], confirmedAt } ] }
+
+POST   /goals/{goalId}/complete
+  body: { note, nextTitle }           // nextTitle 必填；下一条的到期日由服务端算
+  → data: { completionId, nextGoal: { id, title, dueDate } }
+
+POST   /goals/{goalId}/postpone
+  body: { newDueDate }
+  → data: { goal: { id, title, dueDate } }   // 旧目标 status=2，产生「改期」事件（站内，不推送）
+```
+
+**约束**：`nextTitle` 必填，空则 400 —— 链不可断。`nextTitle` ≤ 20 字。
+
+## 收件箱（监督者视角）
+
+```
+GET  /events?unread=true&page=&size=
+  → data: { list: [ { id, type, goalTitle, note, createdAt, readAt, confirmedAt,
+                       supervised: { nickname, avatarUrl } } ], total }
+
+GET  /events/{eventId}
+  → data: { id, type, goalTitle, note, completedAt, createdAt, confirmedAt,
+            supervised: { nickname, avatarUrl },
+            comments: [ { id, content, createdAt } ] }
+
+POST /events/{eventId}/interactions
+  body: { content, granted }          // 一次调用同时完成"评论"和"确认"
+  //   content  → 追加一条 comment（可为空）
+  //   granted=true 且该事件尚未确认 → confirmed_at=now, remaining_count+1（幂等）
+  → data: { confirmed: boolean, remainingCount }
+
+POST /events/{eventId}/read
+  → data: {}
+```
+
+## 微信模板
+
+```
+thing1 = 对方昵称（截断到 20 字）
+thing2 = 目标标题（DB 已限 20 字）
+time3  = 时间
+thing4 = "已完成" / "未完成"
+page   = 落地页路径，必须与 app.json 一致
+```
+
+- 打卡心得**不进模板**。
+- `wx.requestSubscribeMessage` **必须**在用户点击回调里调用（接受邀请 / 评论并确认 这两个动作的点击即可）。
+- 一次最多传 5 个模板 id；本项目只用 1 个。

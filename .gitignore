@@ -1,0 +1,45 @@
+# ---- Java / Maven ----
+target/
+!.mvn/wrapper/maven-wrapper.jar
+.mvn/target/
+*.jar
+*.war
+*.class
+
+# ---- IDE ----
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.project
+.classpath
+nbproject/private/
+
+# ---- 小程序 ----
+node_modules/
+dist/
+miniprogram_npm/
+project.private.config.json
+
+# ---- 环境与凭据（红线：凭据不入库）----
+.env
+.env.*
+!.env.example
+application-local.yml
+local.properties
+
+# ---- 日志 ----
+*.log
+logs/
+
+# ---- 本地数据 ----
+/data/
+*.local
+dump.sql
+
+# ---- 操作系统 ----
+.DS_Store
+Thumbs.db
+desktop.ini

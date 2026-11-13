@@ -1,0 +1,504 @@
+# 任务清单
+
+> 规则见 [`docs/workflow.md`](./workflow.md) §2。**一个任务 = 一个分支 = 一个提交。**
+> 分支名：`task/T-<编号>-<简述>`，从最新 `main` 切出，squash merge 回 `main`。
+>
+> 本文件是任务单的**仓库内载体**（尚未接入 issue tracker）。开工时把每个任务的
+> "背景/验收标准"抄进 tracker，本文件随之更新状态。
+
+## 状态图例
+
+`☐` 未开始 · `◐` 进行中 · `☑` 已完成 · `⊘` 放弃
+
+---
+
+## T-000 开工前必须定下来的三件事（不是任务，是前置决策）
+
+| # | 事项 | 卡住谁 | 备注 |
+|---|---|---|---|
+| 1 | **部署形态** —— 传统云服务器 vs 小程序云托管 | T-001（要不要写 Dockerfile）、T-018（部署） | 影响 `pom.xml` 与目录结构 |
+| 2 | **JAVA_HOME 切到 JDK 17** | 所有后端任务 | 当前指向 JDK 8 |
+| 3 | **MySQL 8 + Redis 就位** | T-001 | 或用 Docker |
+
+外加两个**待定的设计口子**（还没 grill 完）：
+
+- 一个被监督者能同时被**几个人**监督？要不要设上限？
+- 「改期」能否**同时改目标标题**（只改内容不改日期）？
+
+---
+
+## 阶段 A · 地基
+
+### ☐ T-001 构建骨架与公共设施
+
+**背景** 一切的地基。搭好后应用能启动、能跑测试、覆盖率有门禁。
+
+**验收标准**
+- Given 一个干净克隆，When 执行 `mvn -q verify`，Then 构建通过且 JaCoCo 报告生成
+- Given 应用已启动，When 请求任意接口，Then 返回 `{code, message, data}` 结构
+- Given 抛出一个 `BusinessException(40401)`，When 请求接口，Then HTTP 404 且 `code=40401`
+- Given 一个未预期异常，When 请求接口，Then HTTP 500 且 `code=50000`，响应体不含堆栈
+
+**影响范围**
+- 表：无
+- 接口：无（仅健康检查）
+- 文档：无
+
+**测试要求**
+- 单元测试：`R`、`BusinessException`、`ErrorCode`（HTTP status 推导规则）
+- 接口测试：`GlobalExceptionHandler` 各分支（MockMvc）
+
+**要点** `pom.xml`、单模块、根包 `com.duotodo`；Flyway 接 `V1__init.sql`；
+`Clock` Bean；`SecurityFilterChain` 骨架（先全部放行）；`ErrorCode` 枚举按 `tech-stack.md` §3 落全。
+
+---
+
+### ☐ T-002 登录与 JWT
+
+**背景** 没有登录就没有用户身份，后面所有接口都无从谈起。
+
+**验收标准**
+- Given 有效的 `wx.login` code，When 调 `POST /auth/login`，Then 返回 JWT 且用户已入库
+- Given 同一个 openid 再次登录，When 调 `POST /auth/login`，Then **不重复建用户**
+- Given 携带有效 JWT，When 调任一受保护接口，Then 通过
+- Given 携带过期/伪造 JWT，When 调受保护接口，Then HTTP 401 且 `code=40101`
+- Given `code2Session` 返回了 session_key，When 登录完成，Then session_key 在 Redis 且**不在 MySQL**
+
+**影响范围**
+- 表：`sys_user`（只读 + 插入）
+- 接口：`POST /auth/login`、`GET /auth/me`
+- 文档：`docs/API.md`
+
+**测试要求**
+- 单元测试：`AuthService`（mock `WxMaService`）
+- 接口测试：MockMvc + Security filter chain（401 分支）
+- 集成测试：`session_key` 只落 Redis（Testcontainers）
+
+**要点** JWT HS256、载荷只放 `userId`、有效期 7 天进配置；密钥走环境变量；
+`JwtAuthenticationFilter` 实现 `OncePerRequestFilter`；当前用户从 `SecurityContextHolder` 取。
+
+---
+
+## 阶段 B · 关系
+
+### ☐ T-003 邀请码生成与查询
+
+**背景** 关系是有向的，必须由被监督者发起邀请才能建立。
+
+**验收标准**
+- Given 已登录用户，When `POST /relations/invitations` 带一个 20 字内的目标，Then 返回邀请码与到期时间
+- Given 目标标题 21 字，When 调同一接口，Then HTTP 400 且 `code=40002`
+- Given 一个邀请码，When `GET /invitations/{code}`，Then 返回邀请人昵称与目标标题
+- Given 邀请码不存在，When 查询，Then HTTP 404 且 `code=40404`
+- Given 同一用户连续创建 100 个邀请码，When 超过限流阈值，Then HTTP 429 且 `code=42901`
+
+**影响范围**
+- 表：`invitation`
+- 接口：`POST /relations/invitations`、`GET /invitations/{code}`
+- 文档：`docs/API.md`
+
+**测试要求**
+- 单元测试：邀请码**熵**足够（不重复、不含时间戳特征）、目标标题长度校验
+- 接口测试：未登录 401、超长 400、限流 429
+
+**要点** 邀请码用 `SecureRandom`，≥ 16 个十六进制字符；有效期 7 天进配置；
+写接口限流（`AGENTS.md` §13）。
+
+---
+
+### ☐ T-004 接受邀请（建关系 + 初始目标 + 额度 +1）
+
+**背景** 接受邀请这一步同时完成三件事：建立有向关系、创建初始目标、给监督者 +1 额度。
+
+**验收标准**
+- Given 一个有效未使用的邀请码，When 接受且 `granted=true`，Then 关系建立、初始目标创建（到期日=今天）、`remaining_count=1`
+- Given 同一个邀请码，When 再次接受，Then HTTP 409 且 `code=40902`，且**不产生第二条关系**
+- Given 邀请码已过期，When 接受，Then HTTP 409
+- Given 接受时 `granted=false`，Then 关系仍建立，但 `remaining_count=0`
+- Given 接受者自己就是邀请人，When 接受，Then HTTP 422（不能自己监督自己）
+- Given 接受后，When 被监督者查询关系，Then 初始目标可见且状态为进行中
+
+**影响范围**
+- 表：`invitation`（占用）、`relation`（插入）、`goal`（插入）
+- 接口：`POST /invitations/{code}/accept`
+- 文档：`docs/API.md`
+
+**测试要求**
+- 单元测试：接受逻辑的分支（已用/过期/自我/已存在关系）
+- 集成测试：**并发接受同一邀请码只有一个成功**（Testcontainers，唯一键兜底）
+- 接口测试：各种失败分支的 HTTP status 与 code
+
+**要点** 整个动作在一个事务里；`relation` 用联合主键，同一对只能有一条；
+额度 +1 是**初始额度**，与"评论确认"的 +1 是两回事（后者的幂等规则见 T-013）。
+
+---
+
+### ☐ T-005 我的关系列表
+
+**背景** 首页需要一次性拿到"我在哪些关系里、各自的链和状态"。
+
+**验收标准**
+- Given 用户同时是 B 的被监督者和 C 的监督者，When `GET /me/relations`，Then 两类都返回
+- Given 我作为被监督者的链已 3 天没打卡，When 查询，Then 返回 `daysSinceLastCheckin=3`
+- Given 我作为监督者，When 查询，Then 返回 `remainingCount` 与 `unreadCount`
+- Given 关系已解散，When 查询，Then 不返回该关系
+
+**影响范围**
+- 表：`relation`、`goal`、`event`（只读聚合）
+- 接口：`GET /me/relations`
+- 文档：`docs/API.md`
+
+**测试要求**
+- 单元测试：聚合逻辑（跨多表拼接、计数正确）
+- 集成测试：只返回**当前用户参与**的关系（越权过滤，`AGENTS.md` §13）
+
+**要点** 列表按当前用户过滤，禁止"先查全量再内存过滤"；
+`daysSinceLastCheckin` 的算法与"21:00 判定"共用同一个 `Clock`。
+
+---
+
+### ☐ T-006 关系解散
+
+**背景** 关系可以结束，且**必须清零额度**。
+
+**验收标准**
+- Given 被监督者解散关系，When 调用，Then `status=2`、`remaining_count=0`、链上未完成目标 `status=2`
+- Given 监督者停止监督，When 调用，Then 效果同上
+- Given 关系已解散，When 再次解散，Then HTTP 409 且 `code=40903`
+- Given 非关系成员调用，Then HTTP 403 且 `code=40301`
+- Given 解散后，When 查询历史事件，Then **历史事件与打卡记录仍在**
+
+**影响范围**
+- 表：`relation`、`goal`
+- 接口：`DELETE /relations/{supervisedId}`
+- 文档：`docs/API.md`
+
+**测试要求**
+- 单元测试：两种身份的权限判定
+- 集成测试：额度确实归零；历史记录未被删
+
+---
+
+## 阶段 C · 目标链
+
+### ☐ T-007 当前目标查询与补建
+
+**背景** 打卡页要先拿到"我现在承诺的是什么"。
+
+**验收标准**
+- Given 关系下有进行中的目标，When `GET /relations/{id}/current`，Then 返回该目标
+- Given 关系下没有进行中的目标（链断过），When 查询，Then 返回 `null` 而不是 404
+- Given 关系下没有进行中的目标，When `POST /relations/{id}/goals`，Then 创建一个到期日=今天的目标
+- Given 关系下已有进行中的目标，When 再调创建，Then HTTP 409
+
+**影响范围**
+- 表：`goal`
+- 接口：`GET /relations/{supervisedId}/current`、`POST /relations/{supervisedId}/goals`
+- 文档：`docs/API.md`
+
+**测试要求**
+- 单元测试：补建条件（仅在无进行中目标时）
+- 集成测试：同一关系同一时刻只有一条进行中目标
+
+---
+
+### ☐ T-008 打卡事务（完成当前目标 + 接续下一条）
+
+**背景** 产品的核心动作。**链条不可断**是前提。
+
+**验收标准**
+- Given 有进行中的目标，When `POST /goals/{id}/complete` 带 `note` 与 `nextTitle`，Then 打卡记录生成、当前目标变为已完成、**新目标被创建**
+- Given 下一条目标的到期日，When 打卡完成，Then 等于 `max(当前到期日+1, 今天)`
+- Given 目标已到期（前一天）且今天才补打，When 打卡，Then 新目标到期日 = **今天**
+- Given `nextTitle` 为空，When 打卡，Then HTTP 422 且 `code=42201`，**不产生任何写入**
+- Given `nextTitle` 超 20 字，Then HTTP 400 且 `code=40002`
+- Given 目标已完成，When 再次打卡，Then HTTP 409 且 `code=40901`
+- Given 目标不属于当前用户，Then HTTP 403
+- Given 打卡事务中途抛异常，Then **所有写入回滚**（无孤儿目标）
+
+**影响范围**
+- 表：`completion`、`goal`、`event`（完成事件）
+- 接口：`POST /goals/{goalId}/complete`
+- 文档：`docs/API.md`
+
+**测试要求**
+- 单元测试：到期日计算规则的**全部边界**（今天打卡 / 昨天补打 / 跨月 / 跨年）
+- 集成测试：事务回滚、唯一键防重复打卡、链上不出现两条进行中目标
+- 接口测试：422/400/409/403 各分支
+
+**要点** 打卡与创建下一条目标在**同一个事务**；
+到期日计算集中在**一个**方法（`AGENTS.md` §7）；
+本任务**不负责推送**（那是 T-009）。
+
+---
+
+### ☐ T-009 额度扣减与微信推送
+
+**背景** 事件产生之后要送到对方微信上。这是整个产品唯一的外发通道。
+
+**验收标准**
+- Given 有额度且发送成功，When 推送，Then `remaining_count` 减 1、事件 `pushed=1`
+- Given 额度为 0，When 推送，Then **不发送**、额度**不变**、事件 `pushed=0`（留在站内）
+- Given 发送失败（微信报错），When 推送，Then 额度**已减且不回补**、事件 `pushed=0`
+- Given 目标标题 20 字，When 组装模板，Then 模板字段长度合规
+- Given 用户昵称 30 字，When 组装模板，Then **截断到 20 字**
+- Given 打卡心得含敏感词，When 组装模板，Then **心得不进模板**
+- Given 打卡事务提交，When 推送，Then 推送发生在**提交之后**（不出现"推了但事务回滚"）
+- Given 并发扣减，When 多线程，Then `remaining_count` **不为负**、不多扣
+
+**影响范围**
+- 表：`relation`（额度）、`event`（pushed）
+- 接口：无（内部）
+- 文档：`docs/SPEC.md` §5
+
+**测试要求**
+- 单元测试：模板组装（长度截断、心得不入模板）、扣减分支
+- 集成测试：**并发扣减不为负**（Testcontainers，`WHERE remaining_count > 0`）
+- 单元测试：推送发生在 `AFTER_COMMIT`（用 mock 验证调用时序）
+
+**要点** 额度在**尝试推送时**扣、失败**不回补**（ADR-0003）；
+扣减用带条件的原子 SQL，禁止先查后写；
+`@TransactionalEventListener(AFTER_COMMIT)`；
+模板 id 与字段名走配置。
+
+---
+
+### ☐ T-010 改期
+
+**背景** "今天真的做不了"必须有出口，否则用户只能假打卡。
+
+**验收标准**
+- Given 进行中的目标，When `POST /goals/{id}/postpone` 指定新日期，Then 旧目标 `status=2`、新目标按新日期创建
+- Given 改期，When 完成，Then 产生一条「改期」事件、`pushed=0`、**额度不变**
+- Given 改期，When 监督者查询收件箱，Then **能看到**这条事件
+- Given 改期到过去的日期，Then HTTP 422
+- Given 目标已完成，When 改期，Then HTTP 409
+
+**影响范围**
+- 表：`goal`、`event`（改期事件）
+- 接口：`POST /goals/{goalId}/postpone`
+- 文档：`docs/API.md`
+
+**测试要求**
+- 单元测试：新到期日取值规则；**不扣额度**这条
+- 集成测试：链上仍只有一条进行中目标
+
+**要点** 改期是**站内事件**，不走推送（`docs/SPEC.md` §2 事件表）。
+
+---
+
+### ☐ T-011 21:00 定时任务
+
+**背景** "你没完成"是这个产品存在的理由。
+
+**验收标准**
+- Given 到期日=今天且未完成的目标，When 21:00 任务执行，Then 产生「未完成」事件并尝试推送
+- Given 同一条目标，When 任务**再执行一次**，Then **不产生第二条事件**（幂等）
+- Given 多实例部署，When 两个实例同时执行，Then 仍只有一条事件
+- Given 目标已完成，When 任务执行，Then 不产生事件
+- Given 目标是「改期」终止的，When 任务执行，Then 不产生事件
+
+**影响范围**
+- 表：`event`、`relation`（额度）
+- 接口：无
+- 文档：`docs/SPEC.md` §7
+
+**测试要求**
+- 集成测试：**跑两次结果一致**（`event.uk_goal_type` 兜底）—— 这是本任务的核心断言
+- 单元测试：扫描条件（`status=0 AND due_date=今天`）
+
+**要点** cron 走配置；时区固定 `Asia/Shanghai`；
+用注入的 `Clock` 让测试能固定"今天"。
+
+---
+
+## 阶段 D · 事件与互动
+
+### ☐ T-012 收件箱与事件详情
+
+**背景** 监督者需要一个地方看到"对方完成/没完成"。
+
+**验收标准**
+- Given 我是监督者且有未读事件，When `GET /events?unread=true`，Then 返回我的未读事件列表
+- Given 事件已读，When 再查未读，Then 不返回
+- Given 一个属于**别人**的事件 id，When `GET /events/{id}`，Then HTTP 403
+- Given 标记已读，When `POST /events/{id}/read`，Then 该事件 `read_at` 被写入
+- Given 标记已读，When 查未读数，Then 减 1
+
+**影响范围**
+- 表：`event`
+- 接口：`GET /events`、`GET /events/{eventId}`、`POST /events/{eventId}/read`
+- 文档：`docs/API.md`
+
+**测试要求**
+- 单元测试：分页与未读过滤
+- 集成测试：越权访问他人事件被拒；列表只含自己的
+
+---
+
+### ☐ T-013 评论与确认（授权 +1 额度）
+
+**背景** "评论完成并确认接收明天的通知"是同一个动作，也是额度唯一的补充来源。
+
+**验收标准**
+- Given 事件未确认，When 评论并 `granted=true`，Then 写一条评论、`confirmed_at` 写入、额度 **+1**
+- Given 事件**已确认**，When 再次评论并 `granted=true`，Then 额度**不再 +1**（幂等），但评论照常写入
+- Given 评论内容超 255 字，Then HTTP 400
+- Given 我不是该事件的监督者，Then HTTP 403
+- Given 评论一条「未完成」事件，Then 行为与「完成」事件**完全一致**
+
+**影响范围**
+- 表：`comment`、`event`（confirmed_at）、`relation`（额度）
+- 接口：`POST /events/{eventId}/interactions`
+- 文档：`docs/API.md`
+
+**测试要求**
+- 单元测试：额度 +1 的幂等（**并发两次确认只加一次**）
+- 集成测试：唯一约束 / 条件更新保证幂等
+- 接口测试：两类事件行为一致
+
+**要点** 额度 +1 用 `WHERE confirmed_at IS NULL` 的条件更新，**禁止先查后写**；
+评论是**流水**（多条），不覆盖。
+
+---
+
+### ☐ T-014 关系事件流（时间线）
+
+**背景** 关系详情页要展示这条链的完整轨迹。
+
+**验收标准**
+- Given 一条关系，When `GET /relations/{id}/events`，Then 按时间倒序返回该链全部事件
+- Given 我是该关系的被监督者，When 查询，Then **能看到监督者的评论**
+- Given 我是该关系的监督者，When 查询，Then 看到同样的事件
+- Given 我不是成员，Then HTTP 403
+- Given 事件很多，When 分页，Then 正常分页且总数正确
+
+**影响范围**
+- 表：`event`、`comment`
+- 接口：`GET /relations/{supervisedId}/events`
+- 文档：`docs/API.md`
+
+**测试要求**
+- 单元测试：时间倒序与分页
+- 集成测试：只返回该关系的事件（不串关系）
+
+---
+
+## 阶段 E · 小程序
+
+> 前端任务同样走 `task/T-<编号>-<简述>` 分支 + squash merge。
+> 原生小程序、无构建步骤，用微信开发者工具验证。
+
+### ☐ T-015 小程序脚手架 + 登录页 + 请求封装
+
+**验收标准**
+- Given 首次进入，When 调用 `wx.login`，Then 拿到 token 并进入首页
+- Given token 已存在，When 启动，Then 静默续用（401 时才重新登录）
+- Given 接口返回非 0 code，When 统一请求拦截，Then 弹出**面向用户**的中文提示
+- Given 401，When 请求失败，Then 清除本地 token 并跳登录
+
+**影响范围**
+- 接口：无
+- 文档：无
+
+**测试要求** 统一请求的错误分支；token 存储与清理
+
+**要点** `utils/request.js` 统一封装；禁止页面里直接 `wx.request`（`AGENTS.md` §2）；
+服务端地址走 `config.js`；**禁止 console.log 打印 token**。
+
+---
+
+### ☐ T-016 小程序：首页
+
+**验收标准**
+- Given 我有多条关系，When 打开首页，Then 展示"我监督的"与"我被监督的"两组卡片
+- Given 对方 3 天没打卡，When 打开首页，Then 显示"对方已 3 天未打卡"
+- Given 我是监督者且额度为 0，When 打开首页，Then 显示"提醒次数已用完"
+- Given 收件箱有未读，When 打开首页，Then TabBar 显示红点
+
+---
+
+### ☐ T-017 小程序：邀请与接受
+
+**验收标准**
+- Given 我点"邀请 TA 监督我"，When 填写目标并提交，Then 生成邀请码并可分享
+- Given 监督者点"接受并开启提醒"，When 处理，Then **一次点击**拉起微信订阅弹窗并提交接受
+- Given 用户拒绝授权，When 接受，Then 仍然建立关系，但页面提示"对方完成时你只会收到站内提醒"
+- Given 邀请码已用过，When 打开，Then 显示明确错误
+
+**要点** `wx.requestSubscribeMessage` **必须在点击回调里调**（`AGENTS.md` §8）。
+
+---
+
+### ☐ T-018 小程序：打卡与改期
+
+**验收标准**
+- Given 打卡页，When 下一个目标为空，Then **提交按钮不可用**
+- Given 打卡成功，When 提交，Then 回到首页且显示新的当前目标与到期日
+- Given 目标已过期，When 打开打卡页，Then 提示"已过期，可补打"
+- Given 点改期，When 选择新日期，Then 提交成功且首页到期日已更新
+
+---
+
+### ☐ T-019 小程序：收件箱与事件详情
+
+**验收标准**
+- Given 收件箱有事件，When 打开，Then 列出事件并区分"完成/未完成"
+- Given 打开事件详情，When 查看，Then 显示对方昵称、目标、**打卡心得**、评论列表
+- Given 点"评论并确认"，When 处理，Then 弹出订阅弹窗，成功后额度 +1 并提示
+- Given 额度已用完，When 打开，Then 显示站内提示而非微信推送
+
+---
+
+## 阶段 F · 加固
+
+### ☐ T-020 输入校验与限流加固
+
+**背景** 把 `AGENTS.md` §13 落到代码上。
+
+**验收标准**
+- Given 任意写接口，When 高频调用，Then 触发 `429`
+- Given 接受邀请码接口，When 用同一 IP 连续试不同邀请码，Then 触发 `429`
+- Given 任意带字符串的入参，When 长度超限，Then HTTP 400 且 code 明确
+- Given 任意按 id 取实体的接口，When 请求者非成员，Then HTTP 403
+
+**测试要求** 每个限流点都要有测试（否则限流代码是死的）
+
+---
+
+## 依赖关系与建议顺序
+
+```
+T-001 ──► T-002 ──► T-003 ──► T-004 ──► T-005
+            │                    │         └─► T-006
+            │                    ▼
+            │                  T-007
+            │                    ▼
+            │                  T-008 ──► T-009
+            │                    │         │
+            │                    ▼         ▼
+            │                  T-010     T-011
+            │                    │
+            └────────────────────┴──► T-012 ──► T-013 ──► T-014
+                                                     │
+                                          T-015 ───┴──► T-016 ──► T-017 ──► T-018 ──► T-019
+                                                                                       │
+                                                                                 T-020
+```
+
+**关键路径**：`T-001 → T-002 → T-003 → T-004 → T-008 → T-009 → T-011`
+（这条链打通，"完成 + 未完成 + 通知"的核心闭环就成立了，MVP 的价值已可演示）
+
+**建议**：前 4 个后端任务（T-001 ~ T-004）做完就能跑通"两个人建立关系"。
+小程序的 T-015 可以与 T-005 并行（它只需要 T-002 的接口）。
+
+---
+
+## MVP 完成判定
+
+- [ ] 核心闭环可跑通：建关系 → 定目标 → 打卡 → 对方收到微信推送 → 对方评论并确认 → 额度 +1
+- [ ] 21:00 未完成能推送对方
+- [ ] 额度耗尽时降级站内且**不丢事件**
+- [ ] 9 个小程序页面全部可用
+- [ ] `mvn -q verify` 通过，覆盖率达标
+- [ ] `AGENTS.md` 全部红线通过自检

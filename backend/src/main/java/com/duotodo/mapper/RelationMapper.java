@@ -1,6 +1,8 @@
 package com.duotodo.mapper;
 
 import com.duotodo.entity.Relation;
+import com.duotodo.entity.RelationStatus;
+import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -24,4 +26,18 @@ public interface RelationMapper {
      * 额度 +1。用原子自增，**不**先查后写。
      */
     int incrementQuota(@Param("supervisedId") Long supervisedId, @Param("supervisorId") Long supervisorId);
+
+    /**
+     * 我作为被监督者的关系列表。
+     *
+     * <p>按当前用户过滤在 SQL 里完成 —— 禁止"先查全量再在内存里过滤"。
+     */
+    List<Relation> selectBySupervisedId(@Param("supervisedId") Long supervisedId,
+                                        @Param("activeStatus") RelationStatus activeStatus);
+
+    /**
+     * 我作为监督者的关系列表。
+     */
+    List<Relation> selectBySupervisorId(@Param("supervisorId") Long supervisorId,
+                                        @Param("activeStatus") RelationStatus activeStatus);
 }

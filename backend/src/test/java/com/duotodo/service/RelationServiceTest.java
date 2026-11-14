@@ -8,19 +8,25 @@ import static org.mockito.Mockito.when;
 
 import com.duotodo.common.BusinessException;
 import com.duotodo.common.ErrorCode;
+import com.duotodo.dto.MyRelationsView;
 import com.duotodo.dto.RelationView;
 import com.duotodo.entity.Goal;
 import com.duotodo.entity.GoalStatus;
 import com.duotodo.entity.Invitation;
 import com.duotodo.entity.Relation;
 import com.duotodo.entity.RelationStatus;
+import com.duotodo.entity.SysUser;
+import com.duotodo.mapper.CompletionMapper;
+import com.duotodo.mapper.EventMapper;
 import com.duotodo.mapper.GoalMapper;
 import com.duotodo.mapper.InvitationMapper;
 import com.duotodo.mapper.RelationMapper;
+import com.duotodo.mapper.SysUserMapper;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -51,6 +57,15 @@ class RelationServiceTest {
     private GoalMapper goalMapper;
 
     @Mock
+    private CompletionMapper completionMapper;
+
+    @Mock
+    private EventMapper eventMapper;
+
+    @Mock
+    private SysUserMapper sysUserMapper;
+
+    @Mock
     private InvitationService invitationService;
 
     private RelationService relationService;
@@ -58,7 +73,8 @@ class RelationServiceTest {
     @BeforeEach
     void setUp() {
         Clock fixed = Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
-        relationService = new RelationService(invitationMapper, relationMapper, goalMapper, invitationService, fixed);
+        relationService = new RelationService(invitationMapper, relationMapper, goalMapper, completionMapper,
+                eventMapper, sysUserMapper, invitationService, fixed);
         when(invitationService.loadUsable(CODE)).thenReturn(invitation());
         when(invitationMapper.markUsed(CODE, SUPERVISOR_ID)).thenReturn(1);
         when(relationMapper.insert(any(Relation.class))).thenAnswer(invocation -> {
@@ -70,6 +86,8 @@ class RelationServiceTest {
             return 1;
         });
     }
+
+    // ---------- 接受邀请 ----------
 
     @Test
     @DisplayName("接受邀请：建关系 + 建初始目标 + 初始额度 1")
@@ -142,6 +160,132 @@ class RelationServiceTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).getErrorCode())
                 .isEqualTo(ErrorCode.INVITATION_EXPIRED);
+    }
+
+    // ---------- 我的关系列表 ----------
+
+    @Test
+    @DisplayName("没有关系时两组都是空列表")
+    void listMyRelationsEmpty() {
+        when(relationMapper.selectBySupervisedId(SUPERVISED_ID, RelationStatus.ACTIVE)).thenReturn(List.of());
+        when(relationMapper.selectBySupervisorId(SUPERVISED_ID, RelationStatus.ACTIVE)).thenReturn(List.of());
+
+        MyRelationsView view = relationService.listMyRelations(SUPERVISED_ID);
+
+        assertThat(view.asSupervised()).isEmpty();
+        assertThat(view.asSupervisor()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("我作为被监督者：返回对方昵称与我的当前目标")
+    void listMyRelationsAsSupervised() {
+        when(relationMapper.selectBySupervisedId(SUPERVISED_ID, RelationStatus.ACTIVE))
+                .thenReturn(List.of(relation(SUPERVISED_ID, SUPERVISOR_ID, 1)));
+        when(relationMapper.selectBySupervisorId(SUPERVISED_ID, RelationStatus.ACTIVE)).thenReturn(List.of());
+        when(sysUserMapper.selectList(any())).thenReturn(List.of(user(SUPERVISOR_ID, "小明", "http://a")));
+        when(goalMapper.selectList(any())).thenReturn(List.of(goal(SUPERVISED_ID, SUPERVISOR_ID, "背单词")));
+
+        MyRelationsView view = relationService.listMyRelations(SUPERVISED_ID);
+
+        assertThat(view.asSupervised()).hasSize(1);
+        assertThat(view.asSupervised().get(0).supervisorNickname()).isEqualTo("小明");
+        assertThat(view.asSupervised().get(0).supervisorAvatarUrl()).isEqualTo("http://a");
+        assertThat(view.asSupervised().get(0).currentGoal().title()).isEqualTo("背单词");
+        assertThat(view.asSupervisor()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("我作为监督者：返回对方目标、剩余额度、未读数与对方多久没打卡")
+    void listMyRelationsAsSupervisor() {
+        when(relationMapper.selectBySupervisedId(SUPERVISED_ID, RelationStatus.ACTIVE)).thenReturn(List.of());
+        when(relationMapper.selectBySupervisorId(SUPERVISED_ID, RelationStatus.ACTIVE))
+                .thenReturn(List.of(relation(SUPERVISED_ID, SUPERVISED_ID, 3)));
+        when(sysUserMapper.selectList(any())).thenReturn(List.of(user(SUPERVISED_ID, "小红", "")));
+        when(goalMapper.selectList(any())).thenReturn(List.of(goal(SUPERVISED_ID, SUPERVISED_ID, "跑步")));
+        when(eventMapper.countUnread(SUPERVISED_ID, SUPERVISED_ID)).thenReturn(2L);
+        when(completionMapper.selectLastCompletedAt(SUPERVISED_ID, SUPERVISED_ID))
+                .thenReturn(NOW.minusDays(3).withHour(9));
+
+        MyRelationsView view = relationService.listMyRelations(SUPERVISED_ID);
+
+        assertThat(view.asSupervisor()).hasSize(1);
+        assertThat(view.asSupervisor().get(0).supervisedNickname()).isEqualTo("小红");
+        assertThat(view.asSupervisor().get(0).currentGoal().title()).isEqualTo("跑步");
+        assertThat(view.asSupervisor().get(0).remainingCount()).isEqualTo(3);
+        assertThat(view.asSupervisor().get(0).unreadCount()).isEqualTo(2L);
+        assertThat(view.asSupervisor().get(0).daysSinceLastCheckin()).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("对方从未打卡：daysSinceLastCheckin 为 null")
+    void listMyRelationsNeverCheckedIn() {
+        when(relationMapper.selectBySupervisedId(SUPERVISED_ID, RelationStatus.ACTIVE)).thenReturn(List.of());
+        when(relationMapper.selectBySupervisorId(SUPERVISED_ID, RelationStatus.ACTIVE))
+                .thenReturn(List.of(relation(SUPERVISED_ID, SUPERVISED_ID, 1)));
+        when(sysUserMapper.selectList(any())).thenReturn(List.of(user(SUPERVISED_ID, "小红", "")));
+        when(goalMapper.selectList(any())).thenReturn(List.of());
+        when(completionMapper.selectLastCompletedAt(SUPERVISED_ID, SUPERVISED_ID)).thenReturn(null);
+
+        MyRelationsView view = relationService.listMyRelations(SUPERVISED_ID);
+
+        assertThat(view.asSupervisor().get(0).daysSinceLastCheckin()).isNull();
+    }
+
+    @Test
+    @DisplayName("链断过（没有进行中的目标）：currentGoal 为 null")
+    void listMyRelationsWithBrokenChain() {
+        when(relationMapper.selectBySupervisedId(SUPERVISED_ID, RelationStatus.ACTIVE))
+                .thenReturn(List.of(relation(SUPERVISED_ID, SUPERVISOR_ID, 1)));
+        when(relationMapper.selectBySupervisorId(SUPERVISED_ID, RelationStatus.ACTIVE)).thenReturn(List.of());
+        when(sysUserMapper.selectList(any())).thenReturn(List.of(user(SUPERVISOR_ID, "小明", "")));
+        when(goalMapper.selectList(any())).thenReturn(List.of());
+
+        MyRelationsView view = relationService.listMyRelations(SUPERVISED_ID);
+
+        assertThat(view.asSupervised().get(0).currentGoal()).isNull();
+    }
+
+    @Test
+    @DisplayName("对方资料查不到：用默认昵称，不报错")
+    void listMyRelationsWithMissingProfile() {
+        when(relationMapper.selectBySupervisedId(SUPERVISED_ID, RelationStatus.ACTIVE))
+                .thenReturn(List.of(relation(SUPERVISED_ID, SUPERVISOR_ID, 1)));
+        when(relationMapper.selectBySupervisorId(SUPERVISED_ID, RelationStatus.ACTIVE)).thenReturn(List.of());
+        when(sysUserMapper.selectList(any())).thenReturn(List.of());
+        when(goalMapper.selectList(any())).thenReturn(List.of());
+
+        MyRelationsView view = relationService.listMyRelations(SUPERVISED_ID);
+
+        assertThat(view.asSupervised().get(0).supervisorNickname()).isEqualTo("微信用户");
+        assertThat(view.asSupervised().get(0).supervisorAvatarUrl()).isEmpty();
+    }
+
+    private Relation relation(Long supervisedId, Long supervisorId, int remainingCount) {
+        Relation relation = new Relation();
+        relation.setSupervisedId(supervisedId);
+        relation.setSupervisorId(supervisorId);
+        relation.setStatus(RelationStatus.ACTIVE);
+        relation.setRemainingCount(remainingCount);
+        return relation;
+    }
+
+    private Goal goal(Long supervisedId, Long supervisorId, String title) {
+        Goal goal = new Goal();
+        goal.setId(100L);
+        goal.setSupervisedId(supervisedId);
+        goal.setSupervisorId(supervisorId);
+        goal.setTitle(title);
+        goal.setDueDate(LocalDate.of(2026, 11, 14));
+        goal.setStatus(GoalStatus.ACTIVE);
+        return goal;
+    }
+
+    private SysUser user(Long id, String nickname, String avatarUrl) {
+        SysUser user = new SysUser();
+        user.setId(id);
+        user.setNickname(nickname);
+        user.setAvatarUrl(avatarUrl);
+        return user;
     }
 
     private Invitation invitation() {

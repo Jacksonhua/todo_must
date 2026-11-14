@@ -5,8 +5,7 @@
   <resultMap id="relationResult" type="com.duotodo.entity.Relation">
     <id     property="supervisedId"  column="supervised_id"/>
     <id     property="supervisorId"  column="supervisor_id"/>
-    <result property="status"        column="status"
-            typeHandler="com.duotodo.mapper.typehandler.RelationStatusTypeHandler"/>
+    <result property="status"        column="status"/>
     <result property="remainingCount" column="remaining_count"/>
     <result property="createdAt"     column="created_at"/>
     <result property="updatedAt"     column="updated_at"/>
@@ -22,7 +21,7 @@
     VALUES (
       #{supervisedId},
       #{supervisorId},
-      #{status, typeHandler=com.duotodo.mapper.typehandler.RelationStatusTypeHandler},
+      #{status},
       #{remainingCount},
       NOW(),
       NOW()
@@ -40,5 +39,17 @@
     SET `remaining_count` = `remaining_count` + 1
     WHERE `supervised_id` = #{supervisedId} AND `supervisor_id` = #{supervisorId}
   </update>
+
+  <select id="selectBySupervisedId" resultMap="relationResult">
+    SELECT <include refid="columns"/>
+    FROM `relation`
+    WHERE `supervised_id` = #{supervisedId} AND `status` = #{activeStatus}
+  </select>
+
+  <select id="selectBySupervisorId" resultMap="relationResult">
+    SELECT <include refid="columns"/>
+    FROM `relation`
+    WHERE `supervisor_id` = #{supervisorId} AND `status` = #{activeStatus}
+  </select>
 
 </mapper>

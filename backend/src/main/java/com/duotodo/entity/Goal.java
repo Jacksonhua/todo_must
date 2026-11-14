@@ -1,10 +1,8 @@
 package com.duotodo.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
-import com.duotodo.mapper.typehandler.GoalStatusTypeHandler;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import lombok.EqualsAndHashCode;
@@ -37,7 +35,6 @@ public class Goal {
     /** 到期日；当天 21:00 未完成就产生「未完成」事件。 */
     private LocalDate dueDate;
 
-    @TableField(typeHandler = GoalStatusTypeHandler.class)
     private GoalStatus status;
 
     private LocalDateTime createdAt;

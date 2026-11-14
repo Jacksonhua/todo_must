@@ -172,9 +172,22 @@
 
 ---
 
-### ☐ T-005 我的关系列表
+### ☑ T-005 我的关系列表
 
 **背景** 首页需要一次性拿到"我在哪些关系里、各自的链和状态"。
+
+> **已交付**：`GET /api/v1/me/relations`，分 `asSupervised` / `asSupervisor` 两组。
+> 按当前用户过滤在 SQL 里完成（`relation` 表走 XML Mapper），禁止"先查全量再内存过滤"。
+> `mvn -q verify` 通过，累计 86 个测试。
+>
+> **两处修正**：
+> - `daysSinceLastCheckin` 挪到 **`asSupervisor`** 组 —— 它是"对方在这条关系里多久没打卡"，
+>   只在我是监督者时才有意义（原来的任务单把它放错组了）
+> - **枚举机制统一为 `@EnumValue`**：原先手写的 TypeHandler 只覆盖了实体映射，
+>   **查询条件没覆盖** —— MyBatis-Plus 的默认枚举 handler 是 `CompositeEnumTypeHandler`，
+>   只有带 `@EnumValue` 的枚举才走码值映射，否则退回"按枚举名"，
+>   对着 TINYINT 列会**静默查错**（MySQL 把 `'ACTIVE'` 转成 0）。
+>   现在实体映射和查询条件用同一套机制。
 
 **验收标准**
 - Given 用户同时是 B 的被监督者和 C 的监督者，When `GET /me/relations`，Then 两类都返回

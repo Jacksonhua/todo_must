@@ -45,13 +45,19 @@ POST /invitations/{code}/accept
 ```
 GET    /me/relations
   → data: {
-      asSupervised: [ { supervisorId, supervisor: {nickname, avatarUrl},
-                        currentGoal: { id, title, dueDate, status },
-                        daysSinceLastCheckin } ],      // >0 时前端显示"对方已 N 天未打卡"
-      asSupervisor: [ { supervisedId, supervised: {nickname, avatarUrl},
-                         currentGoal: { id, title, dueDate, status },
-                         remainingCount, unreadCount } ]
+      asSupervised: [ { supervisorId, supervisorNickname, supervisorAvatarUrl,
+                        currentGoal: { id, title, dueDate, status } | null } ],
+      asSupervisor: [ { supervisedId, supervisedNickname, supervisedAvatarUrl,
+                        currentGoal: { id, title, dueDate, status } | null,
+                        remainingCount, unreadCount,
+                        daysSinceLastCheckin } ]      // null = 对方从未打卡
     }
+```
+
+> **两组里"对方"的身份相反**：作为被监督者时对方是监督者，作为监督者时对方是被监督者。
+> `daysSinceLastCheckin` 只在 `asSupervisor` 侧有意义 —— 那是"对方在这条关系里多久没打卡"，
+> 对应首页的"对方已 N 天未打卡"提示（断链时显式暴露，不静默）。
+> `currentGoal` 为 `null` 表示这条链**断了**（没有进行中的目标）。
 
 DELETE /relations/{supervisedId}
   // 任一方都可调用：被监督者 = 结束这条链；监督者 = 停止监督

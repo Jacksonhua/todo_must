@@ -1,4 +1,4 @@
-# API 清单
+﻿# API 清单
 
 REST · 前缀 `/api/v1` · 统一响应 `{ code, msg, data }` · 认证：`Authorization: Bearer <jwt>`
 
@@ -25,7 +25,7 @@ POST /relations/invitations
   // 邀请码有效期 7 天；分享卡片文案："XX 想请你监督 TA，TA 的目标是「…」"
 
 GET  /invitations/{code}
-  → data: { supervised: { nickname, avatarUrl }, goalTitle, expiresAt }   // 分享卡片落地页
+  → data: { supervisedNickname, supervisedAvatarUrl, goalTitle, expiresAt }   // 分享卡片落地页
 
 POST /invitations/{code}/accept
   body: { granted: boolean }           // 前端先调 wx.requestSubscribeMessage，再带结果上来
@@ -96,13 +96,15 @@ POST   /goals/{goalId}/postpone
 ## 收件箱（监督者视角）
 
 ```
-GET  /events?unread=true&page=&size=
+GET  /events?unread=true&page=1&size=20
   → data: { list: [ { id, type, goalTitle, note, createdAt, readAt, confirmedAt,
-                       supervised: { nickname, avatarUrl } } ], total }
+                       supervisedNickname, supervisedAvatarUrl } ],
+             total, page, size }
+  // 只返回"发给我的"事件；别人的事件一律 40301
 
 GET  /events/{eventId}
   → data: { id, type, goalTitle, note, completedAt, createdAt, confirmedAt,
-            supervised: { nickname, avatarUrl },
+            supervisedNickname, supervisedAvatarUrl,
             comments: [ { id, content, createdAt } ] }
 
 POST /events/{eventId}/interactions

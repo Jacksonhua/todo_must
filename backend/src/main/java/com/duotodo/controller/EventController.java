@@ -1,0 +1,65 @@
+package com.duotodo.controller;
+
+import com.duotodo.common.PageResult;
+import com.duotodo.common.R;
+import com.duotodo.dto.EventDetailView;
+import com.duotodo.dto.EventSummaryView;
+import com.duotodo.security.LoginUser;
+import com.duotodo.service.EventService;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * 收件箱接口（监督者视角）。
+ */
+@RestController
+@RequestMapping("/api/v1/events")
+@RequiredArgsConstructor
+@Validated
+public class EventController {
+
+    private static final int DEFAULT_SIZE = 20;
+    private static final int MAX_SIZE = 100;
+
+    private final EventService eventService;
+
+    /**
+     * 我的收件箱。
+     */
+    @GetMapping
+    public R<PageResult<EventSummaryView>> inbox(
+            @RequestParam(defaultValue = "true") boolean unread,
+            @RequestParam(defaultValue = "1") @Min(1) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(MAX_SIZE) int size,
+            @AuthenticationPrincipal LoginUser user) {
+        return R.ok(eventService.inbox(user.userId(), unread, page, size));
+    }
+
+    /**
+     * 事件详情 —— 目标、打卡心得、评论列表。
+     */
+    @GetMapping("/{eventId}")
+    public R<EventDetailView> detail(@PathVariable Long eventId,
+                                     @AuthenticationPrincipal LoginUser user) {
+        return R.ok(eventService.detail(user.userId(), eventId));
+    }
+
+    /**
+     * 标记已读（清红点）。
+     */
+    @PostMapping("/{eventId}/read")
+    public R<Void> markRead(@PathVariable Long eventId,
+                            @AuthenticationPrincipal LoginUser user) {
+        eventService.markRead(user.userId(), eventId);
+        return R.ok();
+    }
+}

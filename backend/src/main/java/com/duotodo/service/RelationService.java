@@ -134,6 +134,39 @@ public class RelationService {
     }
 
     /**
+     * 解散关系 / 停止监督。任一方都可以调用。
+     *
+     * <p>额度必须清零，链上还在进行中的目标必须终止 ——
+     * 但**历史事件与打卡记录保留**：那是可回看的记录，不是垃圾。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void dissolve(Long userId, Long supervisedId, Long supervisorId) {
+        Relation relation = relationMapper.selectByPair(supervisedId, supervisorId);
+        if (relation == null) {
+            throw new BusinessException(ErrorCode.RELATION_NOT_FOUND);
+        }
+        if (!relation.getSupervisedId().equals(userId) && !relation.getSupervisorId().equals(userId)) {
+            throw new BusinessException(ErrorCode.NOT_RELATION_MEMBER);
+        }
+        if (relation.getStatus() != RelationStatus.ACTIVE) {
+            throw new BusinessException(ErrorCode.RELATION_DISSOLVED);
+        }
+
+        relationMapper.dissolve(supervisedId, supervisorId, RelationStatus.DISSOLVED);
+
+        // 终止这条链上还在进行中的目标。
+        // 用「实体带值 + wrapper 只带条件」而不是 wrapper.set(...)：
+        // set() 会立刻解析列名，依赖 MyBatis-Plus 的 TableInfo 缓存，
+        // 单元测试里没有那个缓存会直接抛错。
+        Goal terminated = new Goal();
+        terminated.setStatus(GoalStatus.TERMINATED);
+        goalMapper.update(terminated, Wrappers.<Goal>lambdaUpdate()
+                .eq(Goal::getSupervisedId, supervisedId)
+                .eq(Goal::getSupervisorId, supervisorId)
+                .eq(Goal::getStatus, GoalStatus.ACTIVE));
+    }
+
+    /**
      * 创建初始目标：内容来自邀请，到期日是今天。
      */
     private Goal createInitialGoal(Invitation invitation, Long supervisorId) {

@@ -40,4 +40,12 @@ public interface RelationMapper {
      */
     List<Relation> selectBySupervisorId(@Param("supervisorId") Long supervisorId,
                                         @Param("activeStatus") RelationStatus activeStatus);
+
+    /**
+     * 解散关系：状态置为已解散，并把额度清零。
+     *
+     * <p>额度必须清零 —— 否则被监督者换了个新队友，手里还留着旧队友的额度。
+     */
+    int dissolve(@Param("supervisedId") Long supervisedId, @Param("supervisorId") Long supervisorId,
+                 @Param("dissolvedStatus") RelationStatus dissolvedStatus);
 }

@@ -16,7 +16,10 @@ public enum GoalStatus {
     COMPLETED(1),
 
     /** 已改期终止 —— 改期会终止旧目标并接上新的。 */
-    POSTPONED(2);
+    POSTPONED(2),
+
+    /** 关系解散导致终止。 */
+    TERMINATED(3);
 
     @EnumValue
     private final int code;

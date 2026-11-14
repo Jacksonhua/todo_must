@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.duotodo.common.BusinessException;
 import com.duotodo.common.ErrorCode;
 import com.duotodo.dto.MyRelationsView;
@@ -162,6 +163,68 @@ class RelationServiceTest {
                 .isEqualTo(ErrorCode.INVITATION_EXPIRED);
     }
 
+    // ---------- 解散关系 ----------
+
+    @Test
+    @DisplayName("被监督者解散关系：状态置为已解散、额度清零、进行中的目标终止")
+    void dissolveBySupervised() {
+        when(relationMapper.selectByPair(SUPERVISED_ID, SUPERVISOR_ID))
+                .thenReturn(relation(SUPERVISED_ID, SUPERVISOR_ID, RelationStatus.ACTIVE));
+
+        relationService.dissolve(SUPERVISED_ID, SUPERVISED_ID, SUPERVISOR_ID);
+
+        verify(relationMapper).dissolve(SUPERVISED_ID, SUPERVISOR_ID, RelationStatus.DISSOLVED);
+        ArgumentCaptor<Goal> goalCaptor = ArgumentCaptor.forClass(Goal.class);
+        verify(goalMapper).update(goalCaptor.capture(), any(LambdaUpdateWrapper.class));
+        assertThat(goalCaptor.getValue().getStatus()).isEqualTo(GoalStatus.TERMINATED);
+    }
+
+    @Test
+    @DisplayName("监督者停止监督：同样解散并清零额度")
+    void dissolveBySupervisor() {
+        when(relationMapper.selectByPair(SUPERVISED_ID, SUPERVISOR_ID))
+                .thenReturn(relation(SUPERVISED_ID, SUPERVISOR_ID, RelationStatus.ACTIVE));
+
+        relationService.dissolve(SUPERVISOR_ID, SUPERVISED_ID, SUPERVISOR_ID);
+
+        verify(relationMapper).dissolve(SUPERVISED_ID, SUPERVISOR_ID, RelationStatus.DISSOLVED);
+    }
+
+    @Test
+    @DisplayName("非关系成员解散 → 40301")
+    void dissolveByStranger() {
+        when(relationMapper.selectByPair(SUPERVISED_ID, SUPERVISOR_ID))
+                .thenReturn(relation(SUPERVISED_ID, SUPERVISOR_ID, RelationStatus.ACTIVE));
+
+        assertThatThrownBy(() -> relationService.dissolve(99L, SUPERVISED_ID, SUPERVISOR_ID))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.NOT_RELATION_MEMBER);
+    }
+
+    @Test
+    @DisplayName("解散不存在的关系 → 40401")
+    void dissolveMissingRelation() {
+        when(relationMapper.selectByPair(SUPERVISED_ID, SUPERVISOR_ID)).thenReturn(null);
+
+        assertThatThrownBy(() -> relationService.dissolve(SUPERVISED_ID, SUPERVISED_ID, SUPERVISOR_ID))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.RELATION_NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("重复解散 → 40903")
+    void dissolveTwice() {
+        when(relationMapper.selectByPair(SUPERVISED_ID, SUPERVISOR_ID))
+                .thenReturn(relation(SUPERVISED_ID, SUPERVISOR_ID, RelationStatus.DISSOLVED));
+
+        assertThatThrownBy(() -> relationService.dissolve(SUPERVISED_ID, SUPERVISED_ID, SUPERVISOR_ID))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.RELATION_DISSOLVED);
+    }
+
     // ---------- 我的关系列表 ----------
 
     @Test
@@ -180,7 +243,7 @@ class RelationServiceTest {
     @DisplayName("我作为被监督者：返回对方昵称与我的当前目标")
     void listMyRelationsAsSupervised() {
         when(relationMapper.selectBySupervisedId(SUPERVISED_ID, RelationStatus.ACTIVE))
-                .thenReturn(List.of(relation(SUPERVISED_ID, SUPERVISOR_ID, 1)));
+                .thenReturn(List.of(relation(SUPERVISED_ID, SUPERVISOR_ID, RelationStatus.ACTIVE)));
         when(relationMapper.selectBySupervisorId(SUPERVISED_ID, RelationStatus.ACTIVE)).thenReturn(List.of());
         when(sysUserMapper.selectList(any())).thenReturn(List.of(user(SUPERVISOR_ID, "小明", "http://a")));
         when(goalMapper.selectList(any())).thenReturn(List.of(goal(SUPERVISED_ID, SUPERVISOR_ID, "背单词")));
@@ -199,7 +262,7 @@ class RelationServiceTest {
     void listMyRelationsAsSupervisor() {
         when(relationMapper.selectBySupervisedId(SUPERVISED_ID, RelationStatus.ACTIVE)).thenReturn(List.of());
         when(relationMapper.selectBySupervisorId(SUPERVISED_ID, RelationStatus.ACTIVE))
-                .thenReturn(List.of(relation(SUPERVISED_ID, SUPERVISED_ID, 3)));
+                .thenReturn(List.of(relation(SUPERVISED_ID, SUPERVISED_ID, RelationStatus.ACTIVE, 3)));
         when(sysUserMapper.selectList(any())).thenReturn(List.of(user(SUPERVISED_ID, "小红", "")));
         when(goalMapper.selectList(any())).thenReturn(List.of(goal(SUPERVISED_ID, SUPERVISED_ID, "跑步")));
         when(eventMapper.countUnread(SUPERVISED_ID, SUPERVISED_ID)).thenReturn(2L);
@@ -221,7 +284,7 @@ class RelationServiceTest {
     void listMyRelationsNeverCheckedIn() {
         when(relationMapper.selectBySupervisedId(SUPERVISED_ID, RelationStatus.ACTIVE)).thenReturn(List.of());
         when(relationMapper.selectBySupervisorId(SUPERVISED_ID, RelationStatus.ACTIVE))
-                .thenReturn(List.of(relation(SUPERVISED_ID, SUPERVISED_ID, 1)));
+                .thenReturn(List.of(relation(SUPERVISED_ID, SUPERVISED_ID, RelationStatus.ACTIVE)));
         when(sysUserMapper.selectList(any())).thenReturn(List.of(user(SUPERVISED_ID, "小红", "")));
         when(goalMapper.selectList(any())).thenReturn(List.of());
         when(completionMapper.selectLastCompletedAt(SUPERVISED_ID, SUPERVISED_ID)).thenReturn(null);
@@ -235,7 +298,7 @@ class RelationServiceTest {
     @DisplayName("链断过（没有进行中的目标）：currentGoal 为 null")
     void listMyRelationsWithBrokenChain() {
         when(relationMapper.selectBySupervisedId(SUPERVISED_ID, RelationStatus.ACTIVE))
-                .thenReturn(List.of(relation(SUPERVISED_ID, SUPERVISOR_ID, 1)));
+                .thenReturn(List.of(relation(SUPERVISED_ID, SUPERVISOR_ID, RelationStatus.ACTIVE)));
         when(relationMapper.selectBySupervisorId(SUPERVISED_ID, RelationStatus.ACTIVE)).thenReturn(List.of());
         when(sysUserMapper.selectList(any())).thenReturn(List.of(user(SUPERVISOR_ID, "小明", "")));
         when(goalMapper.selectList(any())).thenReturn(List.of());
@@ -249,7 +312,7 @@ class RelationServiceTest {
     @DisplayName("对方资料查不到：用默认昵称，不报错")
     void listMyRelationsWithMissingProfile() {
         when(relationMapper.selectBySupervisedId(SUPERVISED_ID, RelationStatus.ACTIVE))
-                .thenReturn(List.of(relation(SUPERVISED_ID, SUPERVISOR_ID, 1)));
+                .thenReturn(List.of(relation(SUPERVISED_ID, SUPERVISOR_ID, RelationStatus.ACTIVE)));
         when(relationMapper.selectBySupervisorId(SUPERVISED_ID, RelationStatus.ACTIVE)).thenReturn(List.of());
         when(sysUserMapper.selectList(any())).thenReturn(List.of());
         when(goalMapper.selectList(any())).thenReturn(List.of());
@@ -260,11 +323,15 @@ class RelationServiceTest {
         assertThat(view.asSupervised().get(0).supervisorAvatarUrl()).isEmpty();
     }
 
-    private Relation relation(Long supervisedId, Long supervisorId, int remainingCount) {
+    private Relation relation(Long supervisedId, Long supervisorId, RelationStatus status) {
+        return relation(supervisedId, supervisorId, status, 1);
+    }
+
+    private Relation relation(Long supervisedId, Long supervisorId, RelationStatus status, int remainingCount) {
         Relation relation = new Relation();
         relation.setSupervisedId(supervisedId);
         relation.setSupervisorId(supervisorId);
-        relation.setStatus(RelationStatus.ACTIVE);
+        relation.setStatus(status);
         relation.setRemainingCount(remainingCount);
         return relation;
     }

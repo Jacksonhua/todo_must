@@ -59,9 +59,10 @@ GET    /me/relations
 > 对应首页的"对方已 N 天未打卡"提示（断链时显式暴露，不静默）。
 > `currentGoal` 为 `null` 表示这条链**断了**（没有进行中的目标）。
 
-DELETE /relations/{supervisedId}
+DELETE /relations/{supervisedId}/{supervisorId}
   // 任一方都可调用：被监督者 = 结束这条链；监督者 = 停止监督
-  // → status=2, remaining_count=0, 该链上未完成的目标 status=2；历史事件与打卡记录保留
+  // → status=已解散, remaining_count=0, 该链上未完成的目标 status=已终止；历史事件与打卡记录保留
+  // 用【有序对】定位：一个人可以同时被多个人监督，只给一个 id 会有歧义
 
 GET    /relations/{supervisedId}/current
   → data: { goal: { id, title, dueDate, status } | null }

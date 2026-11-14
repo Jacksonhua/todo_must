@@ -52,4 +52,10 @@
     WHERE `supervisor_id` = #{supervisorId} AND `status` = #{activeStatus}
   </select>
 
+  <update id="dissolve">
+    UPDATE `relation`
+    SET `status` = #{dissolvedStatus}, `remaining_count` = 0
+    WHERE `supervised_id` = #{supervisedId} AND `supervisor_id` = #{supervisorId}
+  </update>
+
 </mapper>

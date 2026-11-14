@@ -34,6 +34,8 @@
 | 状态 | 全局 `app.globalData` + 各页 `data`，**不引入状态管理库** |
 | 请求 | `utils/request.js` 统一封装 |
 | UI | 原生组件 + `wxss`；**不引入第三方 UI 库** |
+| 测试 | **零依赖**：`node:assert` + 极小测试器（`miniprogram/test/index.js`），**不引入 npm 包** |
+| 配置 | `config.js` 统一放后端地址、模板 id 等；**页面里不写死地址** |
 
 ### 基础设施
 

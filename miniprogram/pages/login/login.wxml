@@ -1,0 +1,19 @@
+<view class="login">
+  <view class="title">双人 Todo</view>
+  <view class="subtitle">两个人，互相盯着对方把每天的事做完</view>
+
+  <input
+    class="input nickname"
+    placeholder="你的昵称（可以留空）"
+    maxlength="32"
+    value="{{nickname}}"
+    bindinput="onNicknameInput"
+  />
+
+  <button
+    class="btn-primary enter"
+    bindtap="onSubmit"
+    loading="{{submitting}}"
+    disabled="{{submitting}}"
+  >进入</button>
+</view>

@@ -191,6 +191,11 @@ open target/site/jacoco/index.html
 
 前端小程序无构建步骤，用微信开发者工具打开 `miniprogram/` 目录即可。
 
+```bash
+# 前端测试（零依赖，Node 自带 assert）
+node miniprogram/test/index.js
+```
+
 ---
 
 ## 8. 缺陷处理

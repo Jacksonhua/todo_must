@@ -1,0 +1,83 @@
+// 展示用的格式化。
+//
+// 全局时区固定 Asia/Shanghai —— 后端给的时间和日期都按它算，
+// 前端**不要**用设备本地时区重新解释，否则跨时区会显示成别的日子。
+
+// 把 'YYYY-MM-DD' 渲染成 '今天' / '明天' / '11月20日'
+function dueLabel(dueDate) {
+  if (!dueDate) {
+    return ''
+  }
+  const today = new Date()
+  const todayKey = dateKey(today)
+  const tomorrowKey = dateKey(new Date(today.getTime() + 24 * 3600 * 1000))
+
+  if (dueDate === todayKey) {
+    return '今天'
+  }
+  if (dueDate === tomorrowKey) {
+    return '明天'
+  }
+  const parts = dueDate.split('-')
+  if (parts.length !== 3) {
+    return dueDate
+  }
+  return parseInt(parts[1], 10) + '月' + parseInt(parts[2], 10) + '日'
+}
+
+// 'YYYY-MM-DD'
+function dateKey(date) {
+  const y = date.getFullYear()
+  const m = pad(date.getMonth() + 1)
+  const d = pad(date.getDate())
+  return y + '-' + m + '-' + d
+}
+
+// 'YYYY-MM-DD'
+function todayKey() {
+  return dateKey(new Date())
+}
+
+// 'YYYY-MM-DD' —— 给日期选择器用
+function plusDays(dateKeyString, days) {
+  const parts = dateKeyString.split('-')
+  const date = new Date(
+    parseInt(parts[0], 10),
+    parseInt(parts[1], 10) - 1,
+    parseInt(parts[2], 10) + days
+  )
+  return dateKey(date)
+}
+
+// 'YYYY-MM-DDTHH:mm:ss' → 'MM-DD HH:mm'
+function timeLabel(value) {
+  if (!value) {
+    return ''
+  }
+  const normalized = String(value).replace('T', ' ')
+  return normalized.slice(5, 16)
+}
+
+// 距离今天多少天没打卡（null = 从未打卡）
+function daysSinceText(days) {
+  if (days === null || days === undefined) {
+    return '还没打过卡'
+  }
+  if (days <= 0) {
+    return '今天打过卡'
+  }
+  return '已经 ' + days + ' 天没打卡'
+}
+
+function pad(value) {
+  return value < 10 ? '0' + value : '' + value
+}
+
+module.exports = {
+  dueLabel: dueLabel,
+  dateKey: dateKey,
+  todayKey: todayKey,
+  plusDays: plusDays,
+  timeLabel: timeLabel,
+  daysSinceText: daysSinceText
+}

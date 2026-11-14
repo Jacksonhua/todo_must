@@ -1,0 +1,57 @@
+/* 全局样式。原生小程序，没有 UI 框架 —— 统一在这里定义颜色和间距变量。 */
+page {
+  background: #f5f5f5;
+  font-size: 28rpx;
+  color: #1a1a1a;
+  font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+}
+
+.card {
+  background: #ffffff;
+  border-radius: 16rpx;
+  padding: 28rpx;
+  margin: 24rpx;
+}
+
+.card-title {
+  font-size: 30rpx;
+  font-weight: 600;
+}
+
+.muted {
+  color: #999999;
+  font-size: 24rpx;
+}
+
+.btn-primary {
+  background: #2f6fed;
+  color: #ffffff;
+  border-radius: 44rpx;
+  font-size: 30rpx;
+}
+
+.btn-primary[disabled] {
+  background: #c3c9d6;
+}
+
+.btn-plain {
+  background: #ffffff;
+  color: #2f6fed;
+  border: 1rpx solid #2f6fed;
+  border-radius: 44rpx;
+  font-size: 30rpx;
+}
+
+.input {
+  background: #f5f5f5;
+  border-radius: 12rpx;
+  padding: 20rpx;
+  font-size: 28rpx;
+}
+
+.empty {
+  text-align: center;
+  color: #bbbbbb;
+  padding: 120rpx 0;
+  font-size: 26rpx;
+}

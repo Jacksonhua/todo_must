@@ -1,1 +1,42 @@
-<view class="empty">我的建设中</view>
+<view class="page">
+  <view wx:if="{{loading}}" class="empty">加载中…</view>
+
+  <block wx:else>
+    <view class="card profile">
+      <image wx:if="{{avatarUrl}}" class="avatar-lg" src="{{avatarUrl}}" mode="aspectFill" />
+      <view class="profile-info">
+        <view class="card-title">{{nickname}}</view>
+        <view class="muted">互相盯着对方把每天的事做完</view>
+      </view>
+    </view>
+
+    <view wx:if="{{asSupervised.length > 0}}" class="group">
+      <view class="group-title">监督我的人</view>
+      <view wx:for="{{asSupervised}}" wx:key="supervisorId" class="card row-item">
+        <text>{{item.supervisorNickname}}</text>
+      </view>
+    </view>
+
+    <view wx:if="{{asSupervisor.length > 0}}" class="group">
+      <view class="group-title">我监督的人</view>
+      <view wx:for="{{asSupervisor}}" wx:key="supervisedId" class="card row-item">
+        <text>{{item.supervisedNickname}}</text>
+        <text
+          class="link danger"
+          data-supervised="{{item.supervisedId}}"
+          data-supervisor="{{item.supervisorId}}"
+          bindtap="onDissolve"
+        >结束</text>
+      </view>
+    </view>
+
+    <view wx:if="{{asSupervised.length === 0 && asSupervisor.length === 0}}" class="empty">
+      还没有关系
+    </view>
+
+    <view class="footer">
+      <button class="btn-plain" bindtap="onInvite">邀请一个人监督我</button>
+      <button class="btn-plain danger" bindtap="onLogout">退出登录</button>
+    </view>
+  </block>
+</view>

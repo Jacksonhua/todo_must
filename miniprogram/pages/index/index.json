@@ -1,3 +1,5 @@
 {
-  "navigationBarTitleText": "双人 Todo"
+  "navigationBarTitleText": "双人 Todo",
+  "enablePullDownRefresh": true,
+  "backgroundTextStyle": "dark"
 }

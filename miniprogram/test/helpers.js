@@ -1,0 +1,84 @@
+// 测试用的桩：装一个假的 wx 和 Page，让页面模块能在 Node 里跑起来。
+
+/**
+ * 装一个 wx 桩。
+ *
+ * @param {Function} [responder] 收到 request options 时的回调（自己决定怎么响应）
+ */
+function stubWx(responder) {
+  const state = {
+    requestOptions: null,
+    toast: null,
+    modal: null,
+    navigateUrl: null,
+    switchTabUrl: null,
+    reLaunchUrl: null,
+    storage: {}
+  }
+  global.wx = {
+    request: function (options) {
+      state.requestOptions = options
+      if (responder) {
+        responder(options)
+      }
+    },
+    showToast: function (options) {
+      state.toast = options
+    },
+    showModal: function (options) {
+      state.modal = options
+    },
+    navigateTo: function (options) {
+      state.navigateUrl = options.url
+    },
+    switchTab: function (options) {
+      state.switchTabUrl = options.url
+    },
+    reLaunch: function (options) {
+      state.reLaunchUrl = options.url
+    },
+    stopPullDownRefresh: function () {},
+    setStorageSync: function (key, value) {
+      state.storage[key] = value
+    },
+    getStorageSync: function (key) {
+      return state.storage[key] || ''
+    },
+    removeStorageSync: function (key) {
+      delete state.storage[key]
+    }
+  }
+  return state
+}
+
+/**
+ * 加载一个页面模块，返回它的 Page 配置对象。
+ */
+function loadPage(relativePath) {
+  let config = null
+  global.Page = function (pageConfig) {
+    config = pageConfig
+  }
+  const absolute = require.resolve(relativePath)
+  delete require.cache[absolute]
+  require(absolute)
+  return config
+}
+
+/**
+ * 造一个页面实例：把 Page 配置的 data 和方法绑到一个对象上。
+ */
+function instantiate(config, data) {
+  const page = Object.assign({}, config)
+  page.data = Object.assign({}, config.data, data || {})
+  page.setData = function (patch) {
+    page.data = Object.assign({}, page.data, patch)
+  }
+  return page
+}
+
+module.exports = {
+  stubWx: stubWx,
+  loadPage: loadPage,
+  instantiate: instantiate
+}

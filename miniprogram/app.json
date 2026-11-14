@@ -3,7 +3,10 @@
     "pages/login/login",
     "pages/index/index",
     "pages/inbox/inbox",
-    "pages/mine/mine"
+    "pages/mine/mine",
+    "pages/invite/invite",
+    "pages/checkin/checkin",
+    "pages/relation/relation"
   ],
   "window": {
     "navigationBarBackgroundColor": "#ffffff",

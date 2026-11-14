@@ -1,1 +1,57 @@
-<view class="empty">首页建设中</view>
+<view class="page">
+  <view wx:if="{{loading}}" class="empty">加载中…</view>
+
+  <block wx:else>
+    <view wx:if="{{asSupervised.length === 0 && asSupervisor.length === 0}}" class="empty">
+      还没有关系。点下面的按钮，邀请一个人来监督你。
+    </view>
+
+    <view wx:if="{{asSupervised.length > 0}}" class="group">
+      <view class="group-title">我的目标</view>
+      <view wx:for="{{asSupervised}}" wx:key="supervisorId" class="card">
+        <view class="head">
+          <image wx:if="{{item.supervisorAvatarUrl}}" class="avatar" src="{{item.supervisorAvatarUrl}}" mode="aspectFill" />
+          <text class="card-title">{{item.supervisorNickname}}</text>
+        </view>
+
+        <view wx:if="{{item.hasGoal}}" class="goal">{{item.currentGoal.title}}</view>
+        <view wx:if="{{item.hasGoal}}" class="muted">{{item.dueLabel}}到期</view>
+
+        <button
+          wx:if="{{item.hasGoal}}"
+          class="btn-primary mini"
+          data-goalid="{{item.currentGoal.id}}"
+          bindtap="onCheckIn"
+        >去打卡</button>
+
+        <view wx:else class="muted broken">链断了 —— 还没有当前目标</view>
+      </view>
+    </view>
+
+    <view wx:if="{{asSupervisor.length > 0}}" class="group">
+      <view class="group-title">我监督的</view>
+      <view wx:for="{{asSupervisor}}" wx:key="supervisedId" class="card">
+        <view class="head">
+          <image wx:if="{{item.supervisedAvatarUrl}}" class="avatar" src="{{item.supervisedAvatarUrl}}" mode="aspectFill" />
+          <text class="card-title">{{item.supervisedNickname}}</text>
+          <text wx:if="{{item.unreadCount > 0}}" class="badge">{{item.unreadCount}}</text>
+        </view>
+
+        <view wx:if="{{item.hasGoal}}" class="goal">{{item.currentGoal.title}}</view>
+        <view class="muted">{{item.daysText}}</view>
+        <view class="muted">还能提醒 {{item.remainingCount}} 次</view>
+
+        <button
+          class="btn-plain mini"
+          data-supervised="{{item.supervisedId}}"
+          data-supervisor="{{item.supervisorId}}"
+          bindtap="onOpenRelation"
+        >看动态</button>
+      </view>
+    </view>
+
+    <view class="footer">
+      <button class="btn-plain" bindtap="onInvite">邀请一个人监督我</button>
+    </view>
+  </block>
+</view>

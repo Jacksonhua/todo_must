@@ -5,6 +5,7 @@
 //
 // 覆盖 AGENTS.md 要求的"统一请求的错误分支"，以及纯逻辑工具（日期格式化、错误码文案）。
 const assert = require('node:assert/strict')
+const helpers = require('./helpers.js')
 
 const cases = []
 
@@ -14,36 +15,7 @@ function test(name, fn) {
 
 /** 装一个 wx 桩，让 utils 里的模块能跑起来。 */
 function stubWx(responder) {
-  const state = {
-    requestOptions: null,
-    toast: null,
-    reLaunchUrl: null,
-    storage: {}
-  }
-  global.wx = {
-    request: function (options) {
-      state.requestOptions = options
-      if (responder) {
-        responder(options)
-      }
-    },
-    showToast: function (options) {
-      state.toast = options
-    },
-    reLaunch: function (options) {
-      state.reLaunchUrl = options.url
-    },
-    setStorageSync: function (key, value) {
-      state.storage[key] = value
-    },
-    getStorageSync: function (key) {
-      return state.storage[key] || ''
-    },
-    removeStorageSync: function (key) {
-      delete state.storage[key]
-    }
-  }
-  return state
+  return helpers.stubWx(responder)
 }
 
 // ---------- 统一请求封装 ----------
@@ -185,6 +157,11 @@ test('时间戳截取成月-日 时:分', function () {
 })
 
 // ---------- 跑起来 ----------
+
+// 页面逻辑的用例从另一个文件进来（页面模块在 require 时会调用全局 Page()）
+require('./pages.test.js').forEach(function (item) {
+  cases.push(item)
+})
 
 async function main() {
   let failed = 0

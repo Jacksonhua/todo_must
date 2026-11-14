@@ -3,22 +3,31 @@ package com.duotodo.service;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.duotodo.common.BusinessException;
 import com.duotodo.common.ErrorCode;
+import com.duotodo.domain.DueDatePolicy;
+import com.duotodo.dto.CompleteGoalView;
 import com.duotodo.dto.GoalView;
+import com.duotodo.entity.Completion;
+import com.duotodo.entity.Event;
+import com.duotodo.entity.EventType;
 import com.duotodo.entity.Goal;
 import com.duotodo.entity.GoalStatus;
 import com.duotodo.entity.Relation;
 import com.duotodo.entity.RelationStatus;
+import com.duotodo.mapper.CompletionMapper;
+import com.duotodo.mapper.EventMapper;
 import com.duotodo.mapper.GoalMapper;
 import com.duotodo.mapper.RelationMapper;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 目标链上的目标：查询、补建。
+ * 目标链上的目标：查询、补建、打卡。
  */
 @Service
 @RequiredArgsConstructor
@@ -26,7 +35,79 @@ public class GoalService {
 
     private final GoalMapper goalMapper;
     private final RelationMapper relationMapper;
+    private final CompletionMapper completionMapper;
+    private final EventMapper eventMapper;
     private final Clock clock;
+
+    /**
+     * 打卡：完成当前目标，**同时**接上下一个目标，并产生一次「完成」事件。
+     *
+     * <p>这是一个原子动作 —— 链条不可断是产品成立的前提。
+     * 下一条目标的到期日由 {@link DueDatePolicy} 决定，客户端没有资格决定日期。
+     *
+     * <p>本方法只负责写数据；推送由 T-009 在**事务提交后**做。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public CompleteGoalView complete(Long userId, Long goalId, String note, String nextTitle) {
+        if (nextTitle == null || nextTitle.isBlank()) {
+            // 链不可断：没有下一个目标就不算一次完整的打卡
+            throw new BusinessException(ErrorCode.NEXT_GOAL_REQUIRED);
+        }
+
+        Goal goal = goalMapper.selectById(goalId);
+        if (goal == null) {
+            throw new BusinessException(ErrorCode.GOAL_NOT_FOUND);
+        }
+        if (!goal.getSupervisedId().equals(userId)) {
+            throw new BusinessException(ErrorCode.NOT_GOAL_OWNER);
+        }
+        if (goal.getStatus() != GoalStatus.ACTIVE) {
+            throw new BusinessException(ErrorCode.GOAL_ALREADY_COMPLETED);
+        }
+
+        LocalDateTime now = LocalDateTime.now(clock);
+        LocalDate today = now.toLocalDate();
+
+        // 1. 打卡记录
+        Completion completion = new Completion();
+        completion.setGoalId(goalId);
+        completion.setNote(note == null ? "" : note);
+        completion.setCompletedAt(now);
+        try {
+            completionMapper.insert(completion);
+        } catch (DuplicateKeyException ex) {
+            // 并发打卡：唯一键 uk_goal 兜底
+            throw new BusinessException(ErrorCode.GOAL_ALREADY_COMPLETED);
+        }
+
+        // 2. 当前目标置为已完成（只写变化的字段）
+        Goal completed = new Goal();
+        completed.setId(goalId);
+        completed.setStatus(GoalStatus.COMPLETED);
+        completed.setCompletedAt(now);
+        goalMapper.updateById(completed);
+
+        // 3. 接上下一个目标
+        Goal next = new Goal();
+        next.setSupervisedId(goal.getSupervisedId());
+        next.setSupervisorId(goal.getSupervisorId());
+        next.setTitle(nextTitle);
+        next.setDueDate(DueDatePolicy.nextDueDate(goal.getDueDate(), today));
+        next.setStatus(GoalStatus.ACTIVE);
+        goalMapper.insert(next);
+
+        // 4. 产生「完成」事件；pushed 先留 false，推送由 T-009 在事务提交后做
+        Event event = new Event();
+        event.setSupervisedId(goal.getSupervisedId());
+        event.setSupervisorId(goal.getSupervisorId());
+        event.setType(EventType.COMPLETED);
+        event.setGoalId(goalId);
+        event.setCompletionId(completion.getId());
+        event.setPushed(false);
+        eventMapper.insert(event);
+
+        return new CompleteGoalView(completion.getId(), GoalView.from(next));
+    }
 
     /**
      * 这条关系当前的进行中目标。链断过时没有进行中的目标，返回 {@code null}。

@@ -78,8 +78,11 @@ GET    /relations/{supervisedId}/{supervisorId}/events?page=&size=
                        comments: [ { content, createdAt } ], confirmedAt } ] }
 
 POST   /goals/{goalId}/complete
-  body: { note, nextTitle }           // nextTitle 必填；下一条的到期日由服务端算
-  → data: { completionId, nextGoal: { id, title, dueDate } }
+  body: { note, nextTitle }           // nextTitle 必填（链不可断）；note 可空
+  → data: { completionId, nextGoal: { id, title, dueDate, status } }
+  // 完成当前目标 + 同时接上下一个目标 + 产生「完成」事件，一个事务
+  // 下一个目标的到期日 = max(当前到期日+1, 今天)，由服务端算，客户端没资格决定
+  // 校验：目标不存在 40402 · 不是自己的目标 40302 · 已完成 40901 · 没填下一个目标 42201
 
 POST   /goals/{goalId}/postpone
   body: { newDueDate }

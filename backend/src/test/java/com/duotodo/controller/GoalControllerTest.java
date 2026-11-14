@@ -1,0 +1,109 @@
+package com.duotodo.controller;
+
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.duotodo.common.BusinessException;
+import com.duotodo.common.ErrorCode;
+import com.duotodo.config.SecurityConfig;
+import com.duotodo.dto.CompleteGoalView;
+import com.duotodo.dto.GoalView;
+import com.duotodo.entity.GoalStatus;
+import com.duotodo.security.JwtService;
+import com.duotodo.service.GoalService;
+import java.time.LocalDate;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+
+@WebMvcTest(GoalController.class)
+@Import(SecurityConfig.class)
+class GoalControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockBean
+    private GoalService goalService;
+
+    @MockBean
+    private JwtService jwtService;
+
+    @BeforeEach
+    void setUp() {
+        when(jwtService.parseUserId("good-token")).thenReturn(7L);
+    }
+
+    @Test
+    @DisplayName("打卡需要令牌")
+    void completeRequiresToken() throws Exception {
+        mockMvc.perform(post("/api/v1/goals/100/complete")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"note\":\"好\",\"nextTitle\":\"跑步\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(40101));
+    }
+
+    @Test
+    @DisplayName("打卡：返回打卡记录 id 与接上的下一个目标")
+    void completeReturnsNextGoal() throws Exception {
+        when(goalService.complete(7L, 100L, "好", "跑步"))
+                .thenReturn(new CompleteGoalView(500L,
+                        new GoalView(101L, "跑步", LocalDate.of(2026, 11, 15), GoalStatus.ACTIVE)));
+
+        mockMvc.perform(post("/api/v1/goals/100/complete")
+                        .header("Authorization", "Bearer good-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"note\":\"好\",\"nextTitle\":\"跑步\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.completionId").value(500))
+                .andExpect(jsonPath("$.data.nextGoal.title").value("跑步"))
+                .andExpect(jsonPath("$.data.nextGoal.dueDate").value("2026-11-15"));
+    }
+
+    @Test
+    @DisplayName("打卡：下一个目标超 20 字 → 40002")
+    void completeRejectsTooLongNextTitle() throws Exception {
+        mockMvc.perform(post("/api/v1/goals/100/complete")
+                        .header("Authorization", "Bearer good-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nextTitle\":\"一二三四五六七八九十一二三四五六七八九十一二三\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40002));
+    }
+
+    @Test
+    @DisplayName("打卡：心得超 255 字 → 40002")
+    void completeRejectsTooLongNote() throws Exception {
+        mockMvc.perform(post("/api/v1/goals/100/complete")
+                        .header("Authorization", "Bearer good-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"note\":\"" + "字".repeat(300) + "\",\"nextTitle\":\"跑步\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40002));
+    }
+
+    @Test
+    @DisplayName("打卡：没填下一个目标 → 42201")
+    void completeRequiresNextGoal() throws Exception {
+        doThrow(new BusinessException(ErrorCode.NEXT_GOAL_REQUIRED))
+                .when(goalService).complete(7L, 100L, "好", "  ");
+
+        mockMvc.perform(post("/api/v1/goals/100/complete")
+                        .header("Authorization", "Bearer good-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"note\":\"好\",\"nextTitle\":\"  \"}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value(42201));
+    }
+}

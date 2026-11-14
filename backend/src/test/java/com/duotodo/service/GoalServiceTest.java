@@ -8,11 +8,17 @@ import static org.mockito.Mockito.when;
 
 import com.duotodo.common.BusinessException;
 import com.duotodo.common.ErrorCode;
+import com.duotodo.dto.CompleteGoalView;
 import com.duotodo.dto.GoalView;
+import com.duotodo.entity.Completion;
+import com.duotodo.entity.Event;
+import com.duotodo.entity.EventType;
 import com.duotodo.entity.Goal;
 import com.duotodo.entity.GoalStatus;
 import com.duotodo.entity.Relation;
 import com.duotodo.entity.RelationStatus;
+import com.duotodo.mapper.CompletionMapper;
+import com.duotodo.mapper.EventMapper;
 import com.duotodo.mapper.GoalMapper;
 import com.duotodo.mapper.RelationMapper;
 import java.time.Clock;
@@ -44,12 +50,18 @@ class GoalServiceTest {
     @Mock
     private RelationMapper relationMapper;
 
+    @Mock
+    private CompletionMapper completionMapper;
+
+    @Mock
+    private EventMapper eventMapper;
+
     private GoalService goalService;
 
     @BeforeEach
     void setUp() {
         Clock fixed = Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
-        goalService = new GoalService(goalMapper, relationMapper, fixed);
+        goalService = new GoalService(goalMapper, relationMapper, completionMapper, eventMapper, fixed);
         when(goalMapper.insert(any(Goal.class))).thenAnswer(invocation -> {
             invocation.<Goal>getArgument(0).setId(100L);
             return 1;
@@ -162,6 +174,135 @@ class GoalServiceTest {
                 .isEqualTo(ErrorCode.RELATION_DISSOLVED);
     }
 
+    // ---------- 打卡 ----------
+
+    @Test
+    @DisplayName("打卡：写打卡记录 + 目标完成 + 接上下一个目标 + 产生完成事件")
+    void completeDoesEverythingInOneGo() {
+        when(goalMapper.selectById(100L)).thenReturn(activeGoal());
+        when(completionMapper.insert(any(Completion.class))).thenAnswer(invocation -> {
+            invocation.<Completion>getArgument(0).setId(500L);
+            return 1;
+        });
+
+        CompleteGoalView view = goalService.complete(SUPERVISED_ID, 100L, "今天背了 20 个", "跑步 3 公里");
+
+        assertThat(view.completionId()).isEqualTo(500L);
+        assertThat(view.nextGoal().title()).isEqualTo("跑步 3 公里");
+        assertThat(view.nextGoal().dueDate()).isEqualTo(LocalDate.of(2026, 11, 15));
+        assertThat(view.nextGoal().status()).isEqualTo(GoalStatus.ACTIVE);
+
+        // 打卡记录
+        ArgumentCaptor<Completion> completionCaptor = ArgumentCaptor.forClass(Completion.class);
+        verify(completionMapper).insert(completionCaptor.capture());
+        assertThat(completionCaptor.getValue().getGoalId()).isEqualTo(100L);
+        assertThat(completionCaptor.getValue().getNote()).isEqualTo("今天背了 20 个");
+
+        // 当前目标置为已完成
+        ArgumentCaptor<Goal> completedCaptor = ArgumentCaptor.forClass(Goal.class);
+        verify(goalMapper).updateById(completedCaptor.capture());
+        assertThat(completedCaptor.getValue().getStatus()).isEqualTo(GoalStatus.COMPLETED);
+        assertThat(completedCaptor.getValue().getCompletedAt()).isNotNull();
+
+        // 接上的下一个目标
+        ArgumentCaptor<Goal> nextCaptor = ArgumentCaptor.forClass(Goal.class);
+        verify(goalMapper).insert(nextCaptor.capture());
+        assertThat(nextCaptor.getValue().getSupervisedId()).isEqualTo(SUPERVISED_ID);
+        assertThat(nextCaptor.getValue().getSupervisorId()).isEqualTo(SUPERVISOR_ID);
+        assertThat(nextCaptor.getValue().getStatus()).isEqualTo(GoalStatus.ACTIVE);
+
+        // 完成事件
+        ArgumentCaptor<Event> eventCaptor = ArgumentCaptor.forClass(Event.class);
+        verify(eventMapper).insert(eventCaptor.capture());
+        assertThat(eventCaptor.getValue().getType()).isEqualTo(EventType.COMPLETED);
+        assertThat(eventCaptor.getValue().getGoalId()).isEqualTo(100L);
+        assertThat(eventCaptor.getValue().getCompletionId()).isEqualTo(500L);
+        assertThat(eventCaptor.getValue().getPushed()).isFalse();
+    }
+
+    @Test
+    @DisplayName("打卡：心得留空时存空字符串，不存 null")
+    void completeWithoutNote() {
+        when(goalMapper.selectById(100L)).thenReturn(activeGoal());
+
+        goalService.complete(SUPERVISED_ID, 100L, null, "跑步");
+
+        ArgumentCaptor<Completion> captor = ArgumentCaptor.forClass(Completion.class);
+        verify(completionMapper).insert(captor.capture());
+        assertThat(captor.getValue().getNote()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("打卡：没填下一个目标 → 42201，链不可断")
+    void completeRequiresNextGoal() {
+        assertThatThrownBy(() -> goalService.complete(SUPERVISED_ID, 100L, "心得", "  "))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.NEXT_GOAL_REQUIRED);
+
+        verify(completionMapper, org.mockito.Mockito.never()).insert(any(Completion.class));
+    }
+
+    @Test
+    @DisplayName("打卡：目标不存在 → 40402")
+    void completeMissingGoal() {
+        when(goalMapper.selectById(100L)).thenReturn(null);
+
+        assertThatThrownBy(() -> goalService.complete(SUPERVISED_ID, 100L, null, "跑步"))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.GOAL_NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("打卡：不是自己的目标 → 40302")
+    void completeRejectedForOtherOwner() {
+        when(goalMapper.selectById(100L)).thenReturn(activeGoal());
+
+        assertThatThrownBy(() -> goalService.complete(SUPERVISOR_ID, 100L, null, "跑步"))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.NOT_GOAL_OWNER);
+    }
+
+    @Test
+    @DisplayName("打卡：目标已完成 → 40901")
+    void completeAlreadyCompletedGoal() {
+        Goal completed = activeGoal();
+        completed.setStatus(GoalStatus.COMPLETED);
+        when(goalMapper.selectById(100L)).thenReturn(completed);
+
+        assertThatThrownBy(() -> goalService.complete(SUPERVISED_ID, 100L, null, "跑步"))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.GOAL_ALREADY_COMPLETED);
+    }
+
+    @Test
+    @DisplayName("打卡：并发重复打卡被唯一键拦下 → 40901")
+    void completeConcurrentDuplicate() {
+        when(goalMapper.selectById(100L)).thenReturn(activeGoal());
+        when(completionMapper.insert(any(Completion.class)))
+                .thenThrow(new org.springframework.dao.DuplicateKeyException("uk_goal"));
+
+        assertThatThrownBy(() -> goalService.complete(SUPERVISED_ID, 100L, null, "跑步"))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.GOAL_ALREADY_COMPLETED);
+    }
+
+    @Test
+    @DisplayName("补打过期的目标：下一个目标定到今天")
+    void completeOverdueGoalResetsDueDate() {
+        Goal overdue = activeGoal();
+        overdue.setDueDate(LocalDate.of(2026, 11, 1));
+        when(goalMapper.selectById(100L)).thenReturn(overdue);
+
+        CompleteGoalView view = goalService.complete(SUPERVISED_ID, 100L, null, "跑步");
+
+        assertThat(view.nextGoal().dueDate()).isEqualTo(LocalDate.of(2026, 11, 14));
+    }
+
     private Goal activeGoal() {
         Goal goal = new Goal();
         goal.setId(100L);
@@ -171,9 +312,7 @@ class GoalServiceTest {
         goal.setDueDate(LocalDate.of(2026, 11, 14));
         goal.setStatus(GoalStatus.ACTIVE);
         return goal;
-    }
-
-    private Relation activeRelation() {
+    }    private Relation activeRelation() {
         Relation relation = relation();
         relation.setStatus(RelationStatus.ACTIVE);
         return relation;

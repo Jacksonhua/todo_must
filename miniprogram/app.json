@@ -7,6 +7,7 @@
     "pages/invite/invite",
     "pages/accept/accept",
     "pages/checkin/checkin",
+    "pages/postpone/postpone",
     "pages/relation/relation"
   ],
   "window": {

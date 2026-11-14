@@ -50,10 +50,20 @@ Page({
 
   onCheckIn: function (e) {
     var goalId = e.currentTarget.dataset.goalid
+    var title = e.currentTarget.dataset.title || ''
+    var dueDate = e.currentTarget.dataset.duedate || ''
     if (!goalId) {
       return
     }
-    wx.navigateTo({ url: '/pages/checkin/checkin?goalId=' + goalId })
+    wx.navigateTo({
+      url:
+        '/pages/checkin/checkin?goalId=' +
+        goalId +
+        '&title=' +
+        encodeURIComponent(title) +
+        '&dueDate=' +
+        dueDate
+    })
   },
 
   onOpenRelation: function (e) {

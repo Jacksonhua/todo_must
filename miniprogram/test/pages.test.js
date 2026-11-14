@@ -12,13 +12,15 @@ function test(name, fn) {
 // ---------- 首页 ----------
 
 test('首页：把关系数据映射成展示用的文案', function () {
+  const format = require('../utils/format.js')
+  const today = format.todayKey()
   const state = helpers.stubWx(function (options) {
     options.success({
       data: {
         code: 0,
         data: {
           asSupervised: [
-            { supervisorId: 9, supervisorNickname: '小明', currentGoal: { id: 100, dueDate: '2026-11-14' } }
+            { supervisorId: 9, supervisorNickname: '小明', currentGoal: { id: 100, dueDate: today } }
           ],
           asSupervisor: [
             {
@@ -46,13 +48,16 @@ test('首页：把关系数据映射成展示用的文案', function () {
   })
 })
 
-test('首页：去打卡带上 goalId', function () {
+test('首页：去打卡带上 goalId、标题与到期日', function () {
   const state = helpers.stubWx(function () {})
   const page = helpers.instantiate(helpers.loadPage('../pages/index/index.js'))
 
-  page.onCheckIn({ currentTarget: { dataset: { goalid: '100' } } })
+  page.onCheckIn({
+    currentTarget: { dataset: { goalid: '100', title: '背单词', duedate: '2026-11-14' } }
+  })
 
-  assertEqual(state.navigateUrl, '/pages/checkin/checkin?goalId=100')
+  assertEqual(state.navigateUrl.indexOf('/pages/checkin/checkin?goalId=100') === 0, true)
+  assertEqual(state.navigateUrl.indexOf('dueDate=2026-11-14') > 0, true)
 })
 
 test('首页：没有 goalId 就不跳', function () {

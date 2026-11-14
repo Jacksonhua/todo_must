@@ -39,6 +39,8 @@
           wx:if="{{item.hasGoal}}"
           class="btn btn-primary btn-block"
           data-goalid="{{item.currentGoal.id}}"
+          data-title="{{item.currentGoal.title}}"
+          data-duedate="{{item.currentGoal.dueDate}}"
           bindtap="onCheckIn"
         >去打卡</button>
 

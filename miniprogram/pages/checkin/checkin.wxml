@@ -1,1 +1,40 @@
-<view class="empty">打卡页建设中</view>
+<view class="page">
+  <view class="hero checkin-hero fade-in">
+    <view class="meta">{{dueLabel}}到期</view>
+    <view class="display">{{title}}</view>
+    <view class="hero-sub">完成了就打卡，顺手把明天的定上</view>
+  </view>
+
+  <view class="card">
+    <view class="field-label">今天怎么样</view>
+    <textarea
+      class="input textarea"
+      placeholder="想说点什么吗？（可不填）"
+      maxlength="255"
+      value="{{note}}"
+      bindinput="onNoteInput"
+    />
+
+    <view class="field-label required-label">
+      <text>明天的目标</text>
+      <text class="pill">必填</text>
+    </view>
+    <input
+      class="input"
+      placeholder="明天要做的事（最多 20 字）"
+      maxlength="20"
+      value="{{nextTitle}}"
+      bindinput="onNextTitleInput"
+    />
+    <view class="meta hint">链条不能断 —— 填了明天，21 点没做完对方就会收到提醒。</view>
+
+    <button
+      class="btn btn-primary btn-block submit"
+      bindtap="onSubmit"
+      loading="{{submitting}}"
+      disabled="{{!canSubmit || submitting}}"
+    >完成打卡</button>
+
+    <button class="btn btn-quiet btn-block" bindtap="onPostpone">今天真做不了，改期</button>
+  </view>
+</view>

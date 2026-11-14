@@ -168,6 +168,9 @@ require('./invite.test.js').forEach(function (item) {
 require('./avatar.test.js').forEach(function (item) {
   cases.push(item)
 })
+require('./checkin.test.js').forEach(function (item) {
+  cases.push(item)
+})
 
 async function main() {
   let failed = 0

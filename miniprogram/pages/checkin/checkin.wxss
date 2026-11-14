@@ -1,0 +1,39 @@
+.checkin-hero {
+  background: linear-gradient(135deg, #5b6cff 0%, #8a5bff 100%);
+  padding: 56rpx 32rpx 64rpx;
+  border-bottom-left-radius: 40rpx;
+  border-bottom-right-radius: 40rpx;
+  box-shadow: 0 16rpx 40rpx rgba(91, 108, 255, 0.22);
+}
+
+.checkin-hero .display {
+  margin: 8rpx 0;
+}
+
+.field-label {
+  font-size: 26rpx;
+  color: var(--ink-2);
+  margin: 32rpx 0 14rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.required-label .pill {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.textarea {
+  min-height: 160rpx;
+  width: 100%;
+}
+
+.hint {
+  margin-top: 14rpx;
+  line-height: 1.6;
+}
+
+.submit {
+  margin-top: 40rpx;
+}

@@ -1,0 +1,37 @@
+<view class="page">
+  <view class="hero postpone-hero fade-in">
+    <view class="meta">当前目标</view>
+    <view class="display">{{title}}</view>
+    <view class="hero-sub">改期不会消耗提醒额度，也不会打扰对方</view>
+  </view>
+
+  <view class="card">
+    <picker mode="date" value="{{newDueDate}}" start="{{todayKey}}" bindchange="onDateChange">
+      <view class="picker">
+        <text class="grow">新的到期日</text>
+        <text class="strong">{{newDueDate}}</text>
+        <text class="meta">›</text>
+      </view>
+    </picker>
+
+    <view class="divider"></view>
+
+    <view class="field-label">目标内容（不改就留空）</view>
+    <input
+      class="input"
+      placeholder="比如：挂号（最多 20 字）"
+      maxlength="20"
+      value="{{newTitle}}"
+      bindinput="onTitleInput"
+    />
+
+    <button
+      class="btn btn-accent btn-block submit"
+      bindtap="onSubmit"
+      loading="{{submitting}}"
+      disabled="{{submitting}}"
+    >改到这一天</button>
+
+    <button class="btn btn-quiet btn-block" bindtap="onBack">再想想</button>
+  </view>
+</view>

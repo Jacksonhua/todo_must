@@ -1,0 +1,27 @@
+.postpone-hero {
+  background: linear-gradient(135deg, #ff7a59 0%, #ffb25b 100%);
+  padding: 56rpx 32rpx 64rpx;
+  border-bottom-left-radius: 40rpx;
+  border-bottom-right-radius: 40rpx;
+  box-shadow: 0 16rpx 40rpx rgba(255, 122, 89, 0.24);
+}
+
+.postpone-hero .display {
+  margin: 8rpx 0;
+}
+
+.picker {
+  display: flex;
+  align-items: center;
+  padding: 12rpx 0;
+}
+
+.field-label {
+  font-size: 26rpx;
+  color: var(--ink-2);
+  margin: 0 0 14rpx;
+}
+
+.submit {
+  margin-top: 40rpx;
+}

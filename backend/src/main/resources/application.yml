@@ -65,6 +65,9 @@ app:
     session-key-ttl-days: 7
   invite:
     expire-days: 7
+  schedule:
+    # 到期检查：当天 21:00 判定"未完成"。时区固定 Asia/Shanghai。
+    expiry-cron: "0 0 21 * * ?"
   wechat:
     timeout-millis: 5000
     subscribe:

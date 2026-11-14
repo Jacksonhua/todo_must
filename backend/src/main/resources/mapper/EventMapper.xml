@@ -14,4 +14,11 @@
     UPDATE `event` SET `pushed` = 1 WHERE `id` = #{id}
   </update>
 
+  <!-- 确认：条件更新，只有还没确认过的才认领 -> 幂等 -->
+  <update id="confirmIfNotConfirmed">
+    UPDATE `event`
+    SET `confirmed_at` = #{confirmedAt}
+    WHERE `id` = #{id} AND `confirmed_at` IS NULL
+  </update>
+
 </mapper>

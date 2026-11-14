@@ -13,16 +13,19 @@ import com.duotodo.common.ErrorCode;
 import com.duotodo.common.PageResult;
 import com.duotodo.dto.EventDetailView;
 import com.duotodo.dto.EventSummaryView;
+import com.duotodo.dto.InteractionResult;
 import com.duotodo.entity.Comment;
 import com.duotodo.entity.Completion;
 import com.duotodo.entity.Event;
 import com.duotodo.entity.EventType;
 import com.duotodo.entity.Goal;
+import com.duotodo.entity.Relation;
 import com.duotodo.entity.SysUser;
 import com.duotodo.mapper.CommentMapper;
 import com.duotodo.mapper.CompletionMapper;
 import com.duotodo.mapper.EventMapper;
 import com.duotodo.mapper.GoalMapper;
+import com.duotodo.mapper.RelationMapper;
 import com.duotodo.mapper.SysUserMapper;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -64,12 +67,16 @@ class EventServiceTest {
     @Mock
     private SysUserMapper sysUserMapper;
 
+    @Mock
+    private RelationMapper relationMapper;
+
     private EventService eventService;
 
     @BeforeEach
     void setUp() {
         Clock fixed = Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
-        eventService = new EventService(eventMapper, goalMapper, completionMapper, commentMapper, sysUserMapper, fixed);
+        eventService = new EventService(eventMapper, goalMapper, completionMapper, commentMapper,
+                relationMapper, sysUserMapper, fixed);
     }
 
     // ---------- 收件箱 ----------
@@ -182,6 +189,88 @@ class EventServiceTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).getErrorCode())
                 .isEqualTo(ErrorCode.NOT_RELATION_MEMBER);
+    }
+
+    // ---------- 评论 + 确认 ----------
+
+    @Test
+    @DisplayName("评论并确认：写评论 + 首次确认 + 额度 +1")
+    void interactCommentsAndConfirms() {
+        when(eventMapper.selectById(EVENT_ID)).thenReturn(event());
+        when(eventMapper.confirmIfNotConfirmed(EVENT_ID, NOW)).thenReturn(1);
+        when(relationMapper.selectByPair(SUPERVISED_ID, USER_ID)).thenReturn(relation(2));
+
+        InteractionResult result = eventService.interact(USER_ID, EVENT_ID, "厉害", true);
+
+        assertThat(result.confirmed()).isTrue();
+        assertThat(result.remainingCount()).isEqualTo(2);
+
+        ArgumentCaptor<Comment> commentCaptor = ArgumentCaptor.forClass(Comment.class);
+        verify(commentMapper).insert(commentCaptor.capture());
+        assertThat(commentCaptor.getValue().getContent()).isEqualTo("厉害");
+        assertThat(commentCaptor.getValue().getEventId()).isEqualTo(EVENT_ID);
+
+        verify(relationMapper).incrementQuota(SUPERVISED_ID, USER_ID);
+    }
+
+    @Test
+    @DisplayName("重复确认：额度不再 +1（幂等）")
+    void interactIsIdempotent() {
+        when(eventMapper.selectById(EVENT_ID)).thenReturn(event());
+        // 已经确认过 → 条件更新一行都没改到
+        when(eventMapper.confirmIfNotConfirmed(EVENT_ID, NOW)).thenReturn(0);
+        when(relationMapper.selectByPair(SUPERVISED_ID, USER_ID)).thenReturn(relation(1));
+
+        InteractionResult result = eventService.interact(USER_ID, EVENT_ID, "厉害", true);
+
+        assertThat(result.confirmed()).isFalse();
+        verify(relationMapper, never()).incrementQuota(any(), any());
+    }
+
+    @Test
+    @DisplayName("拒绝微信授权：评论照写，但不加额度")
+    void interactWithoutGrant() {
+        when(eventMapper.selectById(EVENT_ID)).thenReturn(event());
+        when(relationMapper.selectByPair(SUPERVISED_ID, USER_ID)).thenReturn(relation(0));
+
+        InteractionResult result = eventService.interact(USER_ID, EVENT_ID, "厉害", false);
+
+        assertThat(result.confirmed()).isFalse();
+        verify(commentMapper).insert(any(Comment.class));
+        verify(eventMapper, never()).confirmIfNotConfirmed(any(), any());
+        verify(relationMapper, never()).incrementQuota(any(), any());
+    }
+
+    @Test
+    @DisplayName("只确认不评论：不写评论行")
+    void interactWithoutContent() {
+        when(eventMapper.selectById(EVENT_ID)).thenReturn(event());
+        when(eventMapper.confirmIfNotConfirmed(EVENT_ID, NOW)).thenReturn(1);
+        when(relationMapper.selectByPair(SUPERVISED_ID, USER_ID)).thenReturn(relation(1));
+
+        eventService.interact(USER_ID, EVENT_ID, "   ", true);
+
+        verify(commentMapper, never()).insert(any(Comment.class));
+        verify(relationMapper).incrementQuota(SUPERVISED_ID, USER_ID);
+    }
+
+    @Test
+    @DisplayName("评论别人的事件 → 40301")
+    void interactRejectsOtherSupervisor() {
+        when(eventMapper.selectById(EVENT_ID)).thenReturn(event());
+
+        assertThatThrownBy(() -> eventService.interact(99L, EVENT_ID, "厉害", true))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.NOT_RELATION_MEMBER);
+    }
+
+    private Relation relation(int remainingCount) {
+        Relation relation = new Relation();
+        relation.setSupervisedId(SUPERVISED_ID);
+        relation.setSupervisorId(USER_ID);
+        relation.setRemainingCount(remainingCount);
+        return relation;
     }
 
     @SuppressWarnings("unchecked")

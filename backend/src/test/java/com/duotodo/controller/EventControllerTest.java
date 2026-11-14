@@ -15,6 +15,7 @@ import com.duotodo.config.SecurityConfig;
 import com.duotodo.dto.CommentView;
 import com.duotodo.dto.EventDetailView;
 import com.duotodo.dto.EventSummaryView;
+import com.duotodo.dto.InteractionResult;
 import com.duotodo.entity.EventType;
 import com.duotodo.security.JwtService;
 import com.duotodo.service.EventService;
@@ -109,5 +110,30 @@ class EventControllerTest {
         mockMvc.perform(post("/api/v1/events/300/read").header("Authorization", "Bearer good-token"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(40301));
+    }
+
+    @Test
+    @DisplayName("评论并确认：返回是否首次确认与剩余额度")
+    void interactReturnsResult() throws Exception {
+        when(eventService.interact(9L, 300L, "厉害", true)).thenReturn(new InteractionResult(true, 2));
+
+        mockMvc.perform(post("/api/v1/events/300/interactions")
+                        .header("Authorization", "Bearer good-token")
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"厉害\",\"granted\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.confirmed").value(true))
+                .andExpect(jsonPath("$.data.remainingCount").value(2));
+    }
+
+    @Test
+    @DisplayName("评论并确认：缺少 granted → 40001")
+    void interactRequiresGranted() throws Exception {
+        mockMvc.perform(post("/api/v1/events/300/interactions")
+                        .header("Authorization", "Bearer good-token")
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"厉害\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001));
     }
 }

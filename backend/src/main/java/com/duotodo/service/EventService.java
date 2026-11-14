@@ -9,15 +9,18 @@ import com.duotodo.common.PageResult;
 import com.duotodo.dto.CommentView;
 import com.duotodo.dto.EventDetailView;
 import com.duotodo.dto.EventSummaryView;
+import com.duotodo.dto.InteractionResult;
 import com.duotodo.entity.Comment;
 import com.duotodo.entity.Completion;
 import com.duotodo.entity.Event;
 import com.duotodo.entity.Goal;
+import com.duotodo.entity.Relation;
 import com.duotodo.entity.SysUser;
 import com.duotodo.mapper.CommentMapper;
 import com.duotodo.mapper.CompletionMapper;
 import com.duotodo.mapper.EventMapper;
 import com.duotodo.mapper.GoalMapper;
+import com.duotodo.mapper.RelationMapper;
 import com.duotodo.mapper.SysUserMapper;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -45,6 +48,7 @@ public class EventService {
     private final GoalMapper goalMapper;
     private final CompletionMapper completionMapper;
     private final CommentMapper commentMapper;
+    private final RelationMapper relationMapper;
     private final SysUserMapper sysUserMapper;
     private final Clock clock;
 
@@ -111,6 +115,47 @@ public class EventService {
         update.setId(eventId);
         update.setReadAt(LocalDateTime.now(clock));
         eventMapper.updateById(update);
+    }
+
+    /**
+     * 评论 + 确认。
+     *
+     * <p>两件事在同一个动作里完成：
+     * <ul>
+     *   <li>写一条评论（内容为空就只评论不写）—— 评论是**流水**，同一事件下可以留多条</li>
+     *   <li>确认 = 授权"下次还通知我"，给订阅方 +1 额度</li>
+     * </ul>
+     *
+     * <p>**确认是幂等的**：一个事件只能被确认一次，重复提交不会重复加额度。
+     * 用 {@code AND confirmed_at IS NULL} 的条件更新保证，不靠先查后写。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public InteractionResult interact(Long userId, Long eventId, String content, boolean granted) {
+        Event event = requireOwnEvent(userId, eventId);
+        LocalDateTime now = LocalDateTime.now(clock);
+
+        if (content != null && !content.isBlank()) {
+            Comment comment = new Comment();
+            comment.setEventId(eventId);
+            comment.setSupervisorId(userId);
+            comment.setContent(content);
+            comment.setCreatedAt(now);
+            commentMapper.insert(comment);
+        }
+
+        boolean confirmed = false;
+        if (granted && eventMapper.confirmIfNotConfirmed(eventId, now) > 0) {
+            // 抢到了确认权 → 授予订阅方一次额度
+            relationMapper.incrementQuota(event.getSupervisedId(), event.getSupervisorId());
+            confirmed = true;
+        }
+
+        return new InteractionResult(confirmed, currentQuota(event));
+    }
+
+    private Integer currentQuota(Event event) {
+        Relation relation = relationMapper.selectByPair(event.getSupervisedId(), event.getSupervisorId());
+        return relation == null ? null : relation.getRemainingCount();
     }
 
     /**

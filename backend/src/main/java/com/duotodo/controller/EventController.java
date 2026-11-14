@@ -4,8 +4,11 @@ import com.duotodo.common.PageResult;
 import com.duotodo.common.R;
 import com.duotodo.dto.EventDetailView;
 import com.duotodo.dto.EventSummaryView;
+import com.duotodo.dto.InteractionRequest;
+import com.duotodo.dto.InteractionResult;
 import com.duotodo.security.LoginUser;
 import com.duotodo.service.EventService;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
@@ -14,6 +17,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -61,5 +65,19 @@ public class EventController {
                             @AuthenticationPrincipal LoginUser user) {
         eventService.markRead(user.userId(), eventId);
         return R.ok();
+    }
+
+    /**
+     * 评论 + 确认。
+     *
+     * <p>一次调用同时完成两件事：写一条评论、确认接收后续提醒（授予订阅方 +1 额度）。
+     * 确认是**幂等**的：一个事件只能确认一次，重复提交不会重复加额度。
+     */
+    @PostMapping("/{eventId}/interactions")
+    public R<InteractionResult> interact(@PathVariable Long eventId,
+                                         @Valid @RequestBody InteractionRequest request,
+                                         @AuthenticationPrincipal LoginUser user) {
+        return R.ok(eventService.interact(user.userId(), eventId, request.content(),
+                Boolean.TRUE.equals(request.granted())));
     }
 }

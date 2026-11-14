@@ -3,6 +3,8 @@ package com.duotodo.controller;
 import com.duotodo.common.R;
 import com.duotodo.dto.CompleteGoalRequest;
 import com.duotodo.dto.CompleteGoalView;
+import com.duotodo.dto.GoalView;
+import com.duotodo.dto.PostponeGoalRequest;
 import com.duotodo.security.LoginUser;
 import com.duotodo.service.GoalService;
 import jakarta.validation.Valid;
@@ -34,5 +36,17 @@ public class GoalController {
                                         @Valid @RequestBody CompleteGoalRequest request,
                                         @AuthenticationPrincipal LoginUser user) {
         return R.ok(goalService.complete(user.userId(), goalId, request.note(), request.nextTitle()));
+    }
+
+    /**
+     * 改期：声明当前目标不作数，指定新的到期日。
+     *
+     * <p>产生一条「改期」事件，**只在站内**，不推送、不消耗额度。
+     */
+    @PostMapping("/{goalId}/postpone")
+    public R<GoalView> postpone(@PathVariable Long goalId,
+                                 @Valid @RequestBody PostponeGoalRequest request,
+                                 @AuthenticationPrincipal LoginUser user) {
+        return R.ok(goalService.postpone(user.userId(), goalId, request.newDueDate(), request.title()));
     }
 }

@@ -117,6 +117,61 @@ public class GoalService {
     }
 
     /**
+     * 改期：声明当前目标不作数，并指定一个新的到期日。
+     *
+     * <p>旧目标被终止，接上一条新目标。产生一次「改期」事件 ——
+     * **只在站内，不推送、不消耗额度**（中性信息，监督者没有可执行的动作，
+     * 推送只会白烧额度）。
+     *
+     * <p>只有目标的归属人（被监督者）能改自己的期。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public GoalView postpone(Long userId, Long goalId, LocalDate newDueDate, String title) {
+        Goal goal = goalMapper.selectById(goalId);
+        if (goal == null) {
+            throw new BusinessException(ErrorCode.GOAL_NOT_FOUND);
+        }
+        if (!goal.getSupervisedId().equals(userId)) {
+            throw new BusinessException(ErrorCode.NOT_GOAL_OWNER);
+        }
+        if (goal.getStatus() != GoalStatus.ACTIVE) {
+            throw new BusinessException(ErrorCode.GOAL_ALREADY_COMPLETED);
+        }
+        if (newDueDate == null) {
+            throw new BusinessException(ErrorCode.PARAM_MISSING);
+        }
+        if (newDueDate.isBefore(LocalDate.now(clock))) {
+            throw new BusinessException(ErrorCode.DUE_DATE_IN_PAST);
+        }
+
+        // 旧目标终止
+        Goal postponed = new Goal();
+        postponed.setId(goalId);
+        postponed.setStatus(GoalStatus.POSTPONED);
+        goalMapper.updateById(postponed);
+
+        // 接上新目标：标题不填就沿用旧的
+        Goal next = new Goal();
+        next.setSupervisedId(goal.getSupervisedId());
+        next.setSupervisorId(goal.getSupervisorId());
+        next.setTitle(title == null || title.isBlank() ? goal.getTitle() : title);
+        next.setDueDate(newDueDate);
+        next.setStatus(GoalStatus.ACTIVE);
+        goalMapper.insert(next);
+
+        // 改期事件：只在站内。**不发布 EventRaised** —— 改了期不该消耗额度、也不推送
+        Event event = new Event();
+        event.setSupervisedId(goal.getSupervisedId());
+        event.setSupervisorId(goal.getSupervisorId());
+        event.setType(EventType.POSTPONED);
+        event.setGoalId(goalId);
+        event.setPushed(false);
+        eventMapper.insert(event);
+
+        return GoalView.from(next);
+    }
+
+    /**
      * 这条关系当前的进行中目标。链断过时没有进行中的目标，返回 {@code null}。
      */
     public GoalView currentGoalView(Long supervisedId, Long supervisorId) {

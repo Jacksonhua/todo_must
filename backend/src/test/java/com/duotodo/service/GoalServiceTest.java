@@ -312,6 +312,102 @@ class GoalServiceTest {
         assertThat(view.nextGoal().dueDate()).isEqualTo(LocalDate.of(2026, 11, 14));
     }
 
+    // ---------- 改期 ----------
+
+    @Test
+    @DisplayName("改期：旧目标终止 + 接上新目标 + 产生改期事件")
+    void postponeTerminatesOldAndCreatesNew() {
+        when(goalMapper.selectById(100L)).thenReturn(activeGoal());
+
+        GoalView view = goalService.postpone(SUPERVISED_ID, 100L, LocalDate.of(2026, 11, 20), null);
+
+        // 标题不填就沿用旧的
+        assertThat(view.title()).isEqualTo("背单词");
+        assertThat(view.dueDate()).isEqualTo(LocalDate.of(2026, 11, 20));
+        assertThat(view.status()).isEqualTo(GoalStatus.ACTIVE);
+
+        ArgumentCaptor<Goal> terminatedCaptor = ArgumentCaptor.forClass(Goal.class);
+        verify(goalMapper).updateById(terminatedCaptor.capture());
+        assertThat(terminatedCaptor.getValue().getStatus()).isEqualTo(GoalStatus.POSTPONED);
+
+        ArgumentCaptor<Goal> nextCaptor = ArgumentCaptor.forClass(Goal.class);
+        verify(goalMapper).insert(nextCaptor.capture());
+        assertThat(nextCaptor.getValue().getDueDate()).isEqualTo(LocalDate.of(2026, 11, 20));
+        assertThat(nextCaptor.getValue().getStatus()).isEqualTo(GoalStatus.ACTIVE);
+
+        ArgumentCaptor<Event> eventCaptor = ArgumentCaptor.forClass(Event.class);
+        verify(eventMapper).insert(eventCaptor.capture());
+        assertThat(eventCaptor.getValue().getType()).isEqualTo(EventType.POSTPONED);
+        assertThat(eventCaptor.getValue().getPushed()).isFalse();
+    }
+
+    @Test
+    @DisplayName("改期：可以顺便改标题")
+    void postponeCanAlsoChangeTitle() {
+        when(goalMapper.selectById(100L)).thenReturn(activeGoal());
+
+        GoalView view = goalService.postpone(SUPERVISED_ID, 100L, LocalDate.of(2026, 11, 20), "挂号");
+
+        assertThat(view.title()).isEqualTo("挂号");
+    }
+
+    @Test
+    @DisplayName("改期：改到过去的日期 → 42203")
+    void postponeRejectsPastDate() {
+        when(goalMapper.selectById(100L)).thenReturn(activeGoal());
+
+        assertThatThrownBy(() -> goalService.postpone(SUPERVISED_ID, 100L, LocalDate.of(2026, 11, 13), null))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.DUE_DATE_IN_PAST);
+    }
+
+    @Test
+    @DisplayName("改期：不是自己的目标 → 40302")
+    void postponeRejectedForOtherOwner() {
+        when(goalMapper.selectById(100L)).thenReturn(activeGoal());
+
+        assertThatThrownBy(() -> goalService.postpone(SUPERVISOR_ID, 100L, LocalDate.of(2026, 11, 20), null))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.NOT_GOAL_OWNER);
+    }
+
+    @Test
+    @DisplayName("改期：目标已完成 → 40901")
+    void postponeRejectedForCompletedGoal() {
+        Goal completed = activeGoal();
+        completed.setStatus(GoalStatus.COMPLETED);
+        when(goalMapper.selectById(100L)).thenReturn(completed);
+
+        assertThatThrownBy(() -> goalService.postpone(SUPERVISED_ID, 100L, LocalDate.of(2026, 11, 20), null))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.GOAL_ALREADY_COMPLETED);
+    }
+
+    @Test
+    @DisplayName("改期：目标不存在 → 40402")
+    void postponeMissingGoal() {
+        when(goalMapper.selectById(100L)).thenReturn(null);
+
+        assertThatThrownBy(() -> goalService.postpone(SUPERVISED_ID, 100L, LocalDate.of(2026, 11, 20), null))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.GOAL_NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("改期：不发布推送事件 —— 改了期不消耗额度、不推送")
+    void postponeDoesNotTriggerPush() {
+        when(goalMapper.selectById(100L)).thenReturn(activeGoal());
+
+        goalService.postpone(SUPERVISED_ID, 100L, LocalDate.of(2026, 11, 20), null);
+
+        verify(eventPublisher, org.mockito.Mockito.never())
+                .publishEvent(any(com.duotodo.domain.EventRaised.class));
+    }
+
     private Goal activeGoal() {
         Goal goal = new Goal();
         goal.setId(100L);

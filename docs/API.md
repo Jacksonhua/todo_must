@@ -85,8 +85,10 @@ POST   /goals/{goalId}/complete
   // 校验：目标不存在 40402 · 不是自己的目标 40302 · 已完成 40901 · 没填下一个目标 42201
 
 POST   /goals/{goalId}/postpone
-  body: { newDueDate }
-  → data: { goal: { id, title, dueDate } }   // 旧目标 status=2，产生「改期」事件（站内，不推送）
+  body: { newDueDate, title? }        // newDueDate 不能早于今天；title 不填则沿用旧标题
+  → data: { id, title, dueDate, status }
+  // 旧目标置为「已改期终止」+ 接上新目标 + 产生一条「改期」事件
+  // 改期事件【只在站内】：不推送、不消耗额度
 ```
 
 **约束**：`nextTitle` 必填，空则 400 —— 链不可断。`nextTitle` ≤ 20 字。

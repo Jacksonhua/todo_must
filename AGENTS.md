@@ -142,6 +142,10 @@
   | 集成测试 | SQL、唯一键、原子扣减、事务 | Testcontainers（MySQL + Redis） |
   | 接口测试 | 路由、鉴权、响应体 | MockMvc + Spring Security |
 - **[后端]** 测试**禁止**依赖真实时间、真实网络、真实微信；时间用注入的 `Clock`，微信用 mock。
+- **[后端]** 测试里**动过 `SecurityContextHolder` 就必须在 `@AfterEach` 清空**。
+  它是 `ThreadLocal`，同一个线程里会流到后面的测试类：JWT 过滤器看到"已认证"就跳过解析，
+  后面那个"令牌无效应返回 401"的用例会莫名其妙变成 200。
+  Controller 测试统一继承 `AbstractControllerTest`（已内置清理 + 限流 mock）。
 - **[后端]** 覆盖率门禁（JaCoCo）：整体行覆盖率 ≥ **70%**，
   `service` / `domain` 包 ≥ **85%**。
 - **[前端]** 关键页面至少覆盖：打卡页的"下一个目标为空不能提交"、

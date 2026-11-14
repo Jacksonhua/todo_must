@@ -21,6 +21,7 @@ public class AppProperties {
     private final Wx wx = new Wx();
     private final Invite invite = new Invite();
     private final Wechat wechat = new Wechat();
+    private final RateLimit rateLimit = new RateLimit();
 
     @Getter
     @Setter
@@ -115,5 +116,24 @@ public class AppProperties {
          * 微信 {@code thing} 字段就是 20 字 —— 超了返回 47003。
          */
         private int maxFieldLength = 20;
+    }
+
+    @Getter
+    @Setter
+    public static class RateLimit {
+
+        /** 写接口：每个用户每个接口在窗口内最多 N 次。 */
+        private int writeLimit = 20;
+
+        /** 写接口的限流窗口（秒）。 */
+        private int writeWindowSeconds = 60;
+
+        /**
+         * 接受邀请码：同一 IP + 邀请码 在窗口内最多 N 次 —— 防连续枚举邀请码。
+         */
+        private int invitationLimit = 5;
+
+        /** 邀请码枚举防护的窗口（秒）。 */
+        private int invitationWindowSeconds = 60;
     }
 }

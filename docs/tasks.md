@@ -596,9 +596,28 @@
 
 ## 阶段 F · 加固
 
-### ☐ T-020 输入校验与限流加固
+### ☑ T-020 输入校验与限流加固
 
 **背景** 把 `AGENTS.md` §13 落到代码上。
+
+> **已交付**：`RateLimiter`（Redis 滑动窗口 + Lua 脚本）、`RateLimitInterceptor`（写接口按
+> 用户+接口限流）、接受邀请码的 IP+邀请码 枚举防护、全部入参的长度上限校验。
+> `mvn -q verify` 通过，累计 185 个测试。
+>
+> **三个决定**：
+> - **滑动窗口用 Lua 脚本保证原子** —— 拆成「清理 → 计数 → 记本次」三条命令的话，
+>   并发请求会各自读到清理前的计数一起放行，限流就漏了
+> - **key 只用路径、不带查询串** —— 否则 key 的基数会被参数撑爆
+> - **限流用 `HandlerInterceptor` 而不是自建过滤器** —— 它做的是限流不是认证，
+>   认证仍然一律走 Spring Security 的过滤器链
+>
+> **踩到的两个坑**：
+> - `@WebMvcTest` 的切片白名单里**包含 `HandlerInterceptor`**，所以限流拦截器会被加载，
+>   而它依赖的 `RateLimiter`（`@Service`）和 `AppProperties`（靠 `@ConfigurationPropertiesScan`
+>   注册，切片里不生效）都被排除了 → 用共享基类 `AbstractControllerTest` 统一 mock
+> - **测试里动过 `SecurityContextHolder` 却没清** → 泄漏到后面的测试类，
+>   JWT 过滤器看到"已认证"就跳过解析，"令牌无效应 401"的用例变成 200。
+>   已写进 `AGENTS.md` §10
 
 **验收标准**
 - Given 任意写接口，When 高频调用，Then 触发 `429`

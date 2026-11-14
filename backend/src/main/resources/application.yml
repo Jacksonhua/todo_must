@@ -68,6 +68,13 @@ app:
   schedule:
     # 到期检查：当天 21:00 判定"未完成"。时区固定 Asia/Shanghai。
     expiry-cron: "0 0 21 * * ?"
+  rate-limit:
+    # 写接口：每个用户每个接口在窗口内最多 N 次
+    write-limit: 20
+    write-window-seconds: 60
+    # 接受邀请码：同一 IP + 邀请码 在窗口内最多 N 次，防连续枚举
+    invitation-limit: 5
+    invitation-window-seconds: 60
   wechat:
     timeout-millis: 5000
     subscribe:

@@ -34,7 +34,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(InvitationController.class)
 @Import(SecurityConfig.class)
-class InvitationControllerTest {
+class InvitationControllerTest extends AbstractControllerTest {
 
     @Autowired
     private MockMvc mockMvc;

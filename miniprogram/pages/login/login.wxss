@@ -1,23 +1,26 @@
 .login {
-  padding: 120rpx 48rpx;
+  min-height: 100vh;
+  background: linear-gradient(180deg, #eef0ff 0%, var(--bg) 42%);
 }
 
-.title {
-  font-size: 52rpx;
-  font-weight: 600;
-  margin-bottom: 16rpx;
+.login-hero {
+  padding: 120rpx 48rpx 64rpx;
+  text-align: center;
 }
 
-.subtitle {
-  color: #999999;
-  font-size: 26rpx;
-  margin-bottom: 64rpx;
+.login-emoji {
+  font-size: 88rpx;
+  line-height: 1;
+  margin-bottom: 24rpx;
 }
 
-.nickname {
-  margin-bottom: 40rpx;
+.login-sub {
+  margin-top: 16rpx;
+  font-size: 27rpx;
+  color: var(--ink-2);
+  line-height: 1.7;
 }
 
-.enter {
-  width: 100%;
+.login-input {
+  margin: 32rpx 0 40rpx;
 }

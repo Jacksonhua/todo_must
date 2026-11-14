@@ -1,57 +1,22 @@
-.page {
-  padding-bottom: 40rpx;
+.hero-sub {
+  margin-top: 10rpx;
+  font-size: 26rpx;
+  opacity: 0.85;
 }
 
-.group {
-  margin-top: 16rpx;
-}
-
-.group-title {
-  padding: 16rpx 32rpx 8rpx;
-  font-size: 24rpx;
-  color: #999999;
-}
-
-.head {
-  display: flex;
-  align-items: center;
-  margin-bottom: 16rpx;
-}
-
-.avatar {
-  width: 56rpx;
-  height: 56rpx;
-  border-radius: 50%;
-  margin-right: 16rpx;
-  background: #eeeeee;
-}
-
-.badge {
-  margin-left: 12rpx;
-  background: #e5484d;
-  color: #ffffff;
-  font-size: 20rpx;
-  border-radius: 20rpx;
-  padding: 2rpx 12rpx;
-}
-
-.goal {
-  font-size: 34rpx;
-  font-weight: 600;
-  margin-bottom: 8rpx;
+.status-row {
+  margin: 4rpx 0 24rpx;
 }
 
 .broken {
-  margin-top: 8rpx;
+  padding: 24rpx 0 8rpx;
+  text-align: center;
 }
 
-.mini {
-  margin-top: 20rpx;
-  font-size: 26rpx;
-  padding: 0;
-  line-height: 64rpx;
+.broken .empty-emoji {
+  font-size: 56rpx;
 }
 
 .footer {
-  padding: 32rpx;
+  padding: 32rpx 24rpx 8rpx;
 }

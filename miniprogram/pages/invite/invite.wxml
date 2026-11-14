@@ -1,7 +1,7 @@
 <view class="page">
-  <view wx:if="{{!code}}" class="card">
-    <view class="card-title">邀请一个人监督你</view>
-    <view class="muted">写下你今天要做的事，TA 接受之后就会盯着你。</view>
+  <view wx:if="{{!code}}" class="card card-pad-lg fade-in">
+    <view class="title">邀请一个人监督你</view>
+    <view class="meta">写下你今天要做的事，TA 接受之后就会盯着你。</view>
 
     <input
       class="input goal-input"
@@ -12,24 +12,28 @@
     />
 
     <button
-      class="btn-primary"
+      class="btn btn-primary btn-block"
       bindtap="onCreate"
       loading="{{submitting}}"
       disabled="{{submitting}}"
     >生成邀请码</button>
   </view>
 
-  <view wx:else class="card">
-    <view class="card-title">把邀请码发给 TA</view>
-    <view class="muted">TA 点开就能接受。有效期 7 天。</view>
+  <view wx:else class="card card-pad-lg fade-in">
+    <view class="title">把邀请码发给 TA</view>
+    <view class="meta">TA 点开就能接受，有效期 7 天。</view>
 
     <view class="code">{{code}}</view>
 
     <view class="actions">
-      <button class="btn-plain" bindtap="onCopy">复制邀请码</button>
-      <button class="btn-primary" open-type="share">发给 TA</button>
+      <button class="btn btn-ghost" bindtap="onCopy">复制</button>
+      <button class="btn btn-primary grow" open-type="share">发给 TA</button>
     </view>
 
-    <view class="muted">目标：{{title}}</view>
+    <view class="divider"></view>
+    <view class="row">
+      <text class="meta">你的目标</text>
+      <text class="grow ellipsis body strong" style="text-align: right">{{title}}</text>
+    </view>
   </view>
 </view>

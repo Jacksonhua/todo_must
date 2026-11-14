@@ -25,6 +25,12 @@ function dueLabel(dueDate) {
   return parseInt(parts[1], 10) + '月' + parseInt(parts[2], 10) + '日'
 }
 
+// '11月14日 周六'
+function dateLabel(date) {
+  const week = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][date.getDay()]
+  return date.getMonth() + 1 + '月' + date.getDate() + '日 ' + week
+}
+
 // 'YYYY-MM-DD'
 function dateKey(date) {
   const y = date.getFullYear()
@@ -75,6 +81,7 @@ function pad(value) {
 
 module.exports = {
   dueLabel: dueLabel,
+  dateLabel: dateLabel,
   dateKey: dateKey,
   todayKey: todayKey,
   plusDays: plusDays,

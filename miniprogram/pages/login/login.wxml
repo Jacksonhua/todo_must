@@ -1,19 +1,27 @@
 <view class="login">
-  <view class="title">双人 Todo</view>
-  <view class="subtitle">两个人，互相盯着对方把每天的事做完</view>
+  <view class="login-hero">
+    <view class="login-emoji">🤝</view>
+    <view class="display">双人 Todo</view>
+    <view class="login-sub">两个人，互相盯着对方<br/>把每天该做的事做完</view>
+  </view>
 
-  <input
-    class="input nickname"
-    placeholder="你的昵称（可以留空）"
-    maxlength="32"
-    value="{{nickname}}"
-    bindinput="onNicknameInput"
-  />
+  <view class="card card-pad-lg">
+    <view class="title">取个昵称（可以留空）</view>
+    <view class="meta">TA 看到的就是这个名字</view>
 
-  <button
-    class="btn-primary enter"
-    bindtap="onSubmit"
-    loading="{{submitting}}"
-    disabled="{{submitting}}"
-  >进入</button>
+    <input
+      class="input login-input"
+      placeholder="比如：小明"
+      maxlength="32"
+      value="{{nickname}}"
+      bindinput="onNicknameInput"
+    />
+
+    <button
+      class="btn btn-primary btn-block"
+      bindtap="onSubmit"
+      loading="{{submitting}}"
+      disabled="{{submitting}}"
+    >进入</button>
+  </view>
 </view>

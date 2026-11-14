@@ -1,6 +1,7 @@
 const request = require('../../utils/request.js')
 const auth = require('../../utils/auth.js')
 const config = require('../../config.js')
+const avatar = require('../../utils/avatar.js')
 
 // 邀请码暂存键：没登录时先存着，登录完再回来
 const PENDING_KEY = 'pendingInviteCode'
@@ -11,6 +12,7 @@ Page({
     nickname: '',
     goalTitle: '',
     expiresAt: '',
+    avatarInitial: '',
     loading: true,
     accepting: false
   },
@@ -40,11 +42,13 @@ Page({
     return request
       .get('/api/v1/invitations/' + this.data.code)
       .then(function (data) {
+        var face = avatar.avatarOf(data.nickname, data.supervisedId)
         self.setData({
           loading: false,
           nickname: data.nickname,
           goalTitle: data.goalTitle,
-          expiresAt: data.expiresAt
+          expiresAt: data.expiresAt,
+          avatarInitial: face.initial
         })
       })
       .catch(function () {

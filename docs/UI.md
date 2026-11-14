@@ -1,0 +1,86 @@
+# 视觉规范
+
+原生小程序没有 UI 框架，所以设计系统**只落两处**：
+`miniprogram/app.wxss`（变量 + 通用类）和本文件（规则）。
+页面只**组合**通用类，不重新造轮子。
+
+## 1. 颜色
+
+| 角色 | 值 | 用在哪 |
+|---|---|---|
+| 品牌色 | `#5b6cff` → `#8a5bff` 渐变 | 主按钮、渐变头图、"我的"一侧的小圆点 |
+| 监督侧 | `#ff7a59` → `#ffb25b` 渐变 | "我监督的"一侧、主行动按钮 |
+| 文字 | `#141824` / `#5c6172` / `#9aa0b0` | 标题 / 正文 / 辅助 |
+| 背景 | `#f5f6fb` | 页面底色 |
+| 卡片 | `#ffffff` | 卡片面 |
+| 语义 | 成功 `#22c07d` · 警告 `#f5a524` · 危险 `#e5484d` | 标签、状态 |
+
+**两侧要用不同色**：一眼分清"我的目标"和"我监督的"，是这个页面最重要的信息结构。
+
+## 2. 圆角 / 阴影 / 间距
+
+- 圆角：卡片 `32rpx` · 容器 `24rpx` · 小块 `14rpx` · 胶囊 `999rpx`
+- 阴影：`0 12rpx 32rpx rgba(24,30,60,.07)`（卡片）· `0 4rpx 16rpx rgba(24,30,60,.05)`（轻）
+- 间距：8 / 12 / 16 / 24 / 32 / 40 / 48
+- 页面左右留白 **24rpx**（卡片自己带 margin），卡片内边距 **32rpx**
+
+## 3. 排版
+
+| 类 | 字号 | 用途 |
+|---|---|---|
+| `.display` | 44rpx / 700 | 渐变头图主标题、头像旁昵称 |
+| `.title` | 34rpx / 600 | 卡片标题 |
+| `.body` | 28rpx | 正文 |
+| `.meta` | 24rpx / 灰 | 辅助说明 |
+| `.muted` | 26rpx / 灰 | 弱提示 |
+
+行高 1.6。
+
+## 4. 通用组件类
+
+```
+.card            白色圆角卡片 + 阴影
+.card-pad-lg     大内边距（表单类）
+.row .grow .row-between   布局
+.section .section-title   分组（小圆点 .dot-brand / .dot-accent）
+.goal-box        目标块（.accent 变体给监督侧）
+.pill            标签（.pill-ok / .pill-warn / .pill-danger / .pill-accent）
+.btn .btn-primary .btn-accent .btn-ghost .btn-quiet .btn-danger
+.btn-block .btn-small
+.avatar .avatar-lg .avatar-sm
+.empty .empty-card .empty-emoji .empty-title .empty-text
+.fade-in         入场动效
+```
+
+**按钮必须给按压反馈**（`.btn:active` 已带缩放）—— 静态界面在手机上很"木"。
+
+## 5. 头像兜底
+
+大部分人不设微信头像。**没头像就显示昵称第一个字 + 稳定配色**：
+
+```js
+const avatar = require('../../utils/avatar.js')
+const face = avatar.avatarOf(nickname, userId)
+// face.initial / face.background
+```
+
+- 首字按**码点**取（emoji 不能劈成半个）。
+- 配色由 id 决定 → 同一个人每次进来颜色一致，不会闪。
+
+## 6. 文案原则
+
+- **面向用户**，不是面向开发者。后端的 `message` 是给开发者看的（会带 id），用户文案在
+  `utils/errors.js` 里按错误码映射。
+- 空态要给**下一步**："还没有搭子" + 一句解释 + 一个按钮。不要只写"暂无数据"。
+- 断链要**说出来**："链断了 —— 你和 XX 之间还没有当前目标"，不要安静地不显示。
+- 时间说人话："今天到期" "已经 3 天没打卡"，不要甩 ISO 字符串。
+
+## 7. 新页面检查清单
+
+- [ ] 用 `app.wxss` 的通用类，不自己写圆角/阴影/颜色
+- [ ] 左右留白 24rpx
+- [ ] 有头像的地方用 `avatar.avatarOf` 兜底
+- [ ] 空态有 emoji + 标题 + 解释 + 按钮
+- [ ] 按钮有按压反馈
+- [ ] 文案是给用户看的
+- [ ] `node miniprogram/test/index.js` 通过

@@ -1,11 +1,14 @@
 const request = require('../../utils/request.js')
 const auth = require('../../utils/auth.js')
+const avatar = require('../../utils/avatar.js')
 
 Page({
   data: {
     loading: true,
     nickname: '',
     avatarUrl: '',
+    avatarInitial: '',
+    avatarBg: '',
     asSupervised: [],
     asSupervisor: []
   },
@@ -20,10 +23,13 @@ Page({
       .then(function (results) {
         var me = results[0]
         var relations = results[1]
+        var face = avatar.avatarOf(me.nickname, me.userId)
         self.setData({
           loading: false,
           nickname: me.nickname,
           avatarUrl: me.avatarUrl,
+          avatarInitial: face.initial,
+          avatarBg: face.background,
           asSupervised: relations.asSupervised || [],
           asSupervisor: relations.asSupervisor || []
         })

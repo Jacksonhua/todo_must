@@ -1,14 +1,19 @@
-.goal {
-  font-size: 36rpx;
+.accept-hero {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 28rpx;
+}
+
+.accept-avatar {
+  width: 128rpx;
+  height: 128rpx;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #ff7a59, #ffb25b);
+  color: #ffffff;
+  font-size: 52rpx;
   font-weight: 600;
-  margin: 24rpx 0;
-}
-
-.accept {
-  margin-top: 40rpx;
-}
-
-.tip {
-  margin-top: 24rpx;
-  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 12rpx 28rpx rgba(255, 122, 89, 0.28);
 }

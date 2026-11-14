@@ -13,6 +13,10 @@ function stubWx(responder) {
     navigateUrl: null,
     switchTabUrl: null,
     reLaunchUrl: null,
+    subscribeOptions: null,
+    subscribeResponder: null,
+    loginOptions: null,
+    loginResponder: null,
     storage: {}
   }
   global.wx = {
@@ -20,6 +24,20 @@ function stubWx(responder) {
       state.requestOptions = options
       if (responder) {
         responder(options)
+      }
+    },
+    requestSubscribeMessage: function (options) {
+      state.subscribeOptions = options
+      if (state.subscribeResponder) {
+        state.subscribeResponder(options)
+      }
+    },
+    login: function (options) {
+      state.loginOptions = options
+      if (state.loginResponder) {
+        state.loginResponder(options)
+      } else {
+        options.success({ code: 'wx-code' })
       }
     },
     showToast: function (options) {

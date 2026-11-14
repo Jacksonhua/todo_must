@@ -162,6 +162,9 @@ test('时间戳截取成月-日 时:分', function () {
 require('./pages.test.js').forEach(function (item) {
   cases.push(item)
 })
+require('./invite.test.js').forEach(function (item) {
+  cases.push(item)
+})
 
 async function main() {
   let failed = 0

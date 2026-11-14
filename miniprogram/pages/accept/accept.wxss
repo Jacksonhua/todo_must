@@ -1,0 +1,14 @@
+.goal {
+  font-size: 36rpx;
+  font-weight: 600;
+  margin: 24rpx 0;
+}
+
+.accept {
+  margin-top: 40rpx;
+}
+
+.tip {
+  margin-top: 24rpx;
+  text-align: center;
+}

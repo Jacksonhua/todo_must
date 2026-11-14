@@ -5,6 +5,7 @@
     "pages/inbox/inbox",
     "pages/mine/mine",
     "pages/invite/invite",
+    "pages/accept/accept",
     "pages/checkin/checkin",
     "pages/relation/relation"
   ],

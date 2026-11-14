@@ -1,0 +1,20 @@
+<view class="page">
+  <view wx:if="{{loading}}" class="empty">加载中…</view>
+
+  <view wx:else class="card">
+    <view class="card-title">{{nickname}} 想请你监督 TA</view>
+
+    <view class="goal">{{goalTitle}}</view>
+
+    <view class="muted">接受之后，TA 每天完成或没完成，你都会收到提醒。</view>
+
+    <button
+      class="btn-primary accept"
+      bindtap="onAccept"
+      loading="{{accepting}}"
+      disabled="{{accepting}}"
+    >接受并开启提醒</button>
+
+    <view class="muted tip">接受时会弹一次微信授权 —— 那是提醒能发到你微信的前提。</view>
+  </view>
+</view>

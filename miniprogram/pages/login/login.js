@@ -38,6 +38,13 @@ Page({
           })
           .then(function (data) {
             auth.save(data.token)
+            // 登录前是从分享链接进来的？登录完回到那个邀请码
+            var pending = wx.getStorageSync('pendingInviteCode')
+            if (pending) {
+              wx.removeStorageSync('pendingInviteCode')
+              wx.reLaunch({ url: '/pages/accept/accept?code=' + pending })
+              return
+            }
             wx.switchTab({ url: '/pages/index/index' })
           })
           .catch(function () {

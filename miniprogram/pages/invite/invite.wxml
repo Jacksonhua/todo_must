@@ -1,1 +1,35 @@
-<view class="empty">邀请页建设中</view>
+<view class="page">
+  <view wx:if="{{!code}}" class="card">
+    <view class="card-title">邀请一个人监督你</view>
+    <view class="muted">写下你今天要做的事，TA 接受之后就会盯着你。</view>
+
+    <input
+      class="input goal-input"
+      placeholder="今天要做的事（最多 20 字）"
+      maxlength="20"
+      value="{{title}}"
+      bindinput="onTitleInput"
+    />
+
+    <button
+      class="btn-primary"
+      bindtap="onCreate"
+      loading="{{submitting}}"
+      disabled="{{submitting}}"
+    >生成邀请码</button>
+  </view>
+
+  <view wx:else class="card">
+    <view class="card-title">把邀请码发给 TA</view>
+    <view class="muted">TA 点开就能接受。有效期 7 天。</view>
+
+    <view class="code">{{code}}</view>
+
+    <view class="actions">
+      <button class="btn-plain" bindtap="onCopy">复制邀请码</button>
+      <button class="btn-primary" open-type="share">发给 TA</button>
+    </view>
+
+    <view class="muted">目标：{{title}}</view>
+  </view>
+</view>

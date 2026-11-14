@@ -15,6 +15,8 @@ function stubWx(responder) {
     reLaunchUrl: null,
     subscribeOptions: null,
     subscribeResponder: null,
+    tabBadge: null,
+    tabBadgeRemoved: null,
     loginOptions: null,
     loginResponder: null,
     storage: {}
@@ -51,6 +53,12 @@ function stubWx(responder) {
     },
     switchTab: function (options) {
       state.switchTabUrl = options.url
+    },
+    setTabBarBadge: function (options) {
+      state.tabBadge = options
+    },
+    removeTabBarBadge: function (options) {
+      state.tabBadgeRemoved = options
     },
     reLaunch: function (options) {
       state.reLaunchUrl = options.url

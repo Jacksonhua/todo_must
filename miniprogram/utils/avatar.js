@@ -24,10 +24,22 @@ function initial(nickname) {
 }
 
 /**
- * 根据 id 选一个稳定的颜色。
+ * 根据 seed 选一个稳定的颜色。
+ *
+ * <p>seed 可以是数字 id，也可以是字符串（用昵称）—— 后者让**同一个人**在各处
+ * （收件箱、时间线、详情）始终是同一个颜色，即使接口没返回 id。
  */
 function colorOf(seed) {
-  const n = Math.abs(Number(seed) || 0)
+  let n
+  if (typeof seed === 'number') {
+    n = Math.abs(seed)
+  } else {
+    n = 0
+    const text = String(seed || '')
+    for (let i = 0; i < text.length; i++) {
+      n = (n * 31 + text.charCodeAt(i)) >>> 0
+    }
+  }
   return PALETTE[n % PALETTE.length]
 }
 

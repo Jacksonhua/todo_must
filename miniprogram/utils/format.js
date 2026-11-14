@@ -64,7 +64,18 @@ function timeLabel(value) {
   return normalized.slice(5, 16)
 }
 
-// 距离今天多少天没打卡（null = 从未打卡）
+// 事件类型 → 给人看的话
+const EVENT_LABELS = {
+  COMPLETED: '完成了',
+  NOT_COMPLETED: '还没完成',
+  POSTPONED: '改期了'
+}
+
+function eventLabel(type) {
+  return EVENT_LABELS[type] || '有新动态'
+}
+
+// '距离今天多少天没打卡（null = 从未打卡）'
 function daysSinceText(days) {
   if (days === null || days === undefined) {
     return '还没打过卡'
@@ -86,5 +97,6 @@ module.exports = {
   todayKey: todayKey,
   plusDays: plusDays,
   timeLabel: timeLabel,
-  daysSinceText: daysSinceText
+  daysSinceText: daysSinceText,
+  eventLabel: eventLabel
 }

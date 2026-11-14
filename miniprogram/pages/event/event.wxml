@@ -1,0 +1,49 @@
+<view class="page">
+  <view class="card detail-card fade-in">
+    <view class="row">
+      <view class="avatar" style="background: {{avatarBg}}">{{avatarInitial}}</view>
+      <view class="grow">
+        <view class="title ellipsis">{{supervisedNickname}}</view>
+        <view class="meta">{{label}} · {{createdAt}}</view>
+      </view>
+    </view>
+
+    <view class="goal-box {{label === '完成了' ? '' : 'accent'}}">
+      <view class="goal-title">{{goalTitle}}</view>
+      <view wx:if="{{completedAt}}" class="goal-due">{{completedAt}} 完成</view>
+    </view>
+
+    <view wx:if="{{note}}" class="note">“{{note}}”</view>
+  </view>
+
+  <view class="section">
+    <view class="section-title"><text class="dot dot-accent"></text>评论</view>
+
+    <view wx:if="{{comments.length === 0}}" class="empty" style="padding: 40rpx 0">还没有评论</view>
+
+    <view wx:for="{{comments}}" wx:key="id" class="card comment-card">
+      <view class="row-between">
+        <text class="strong">{{supervisedNickname}}</text>
+        <text class="meta">{{item.timeText}}</text>
+      </view>
+      <view class="comment-body">{{item.content}}</view>
+    </view>
+  </view>
+
+  <view class="footer-bar">
+    <input
+      class="input grow comment-input"
+      placeholder="说点什么…"
+      maxlength="255"
+      value="{{content}}"
+      bindinput="onContentInput"
+      bindconfirm="onSubmit"
+    />
+    <button
+      class="btn {{confirmedAt ? 'btn-ghost' : 'btn-accent'}} comment-btn"
+      bindtap="onSubmit"
+      loading="{{submitting}}"
+      disabled="{{submitting}}"
+    >{{confirmedAt ? '评论' : '评论并确认'}}</button>
+  </view>
+</view>

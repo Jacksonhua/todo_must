@@ -10,6 +10,7 @@ import com.duotodo.dto.CommentView;
 import com.duotodo.dto.EventDetailView;
 import com.duotodo.dto.EventSummaryView;
 import com.duotodo.dto.InteractionResult;
+import com.duotodo.dto.RelationEventView;
 import com.duotodo.entity.Comment;
 import com.duotodo.entity.Completion;
 import com.duotodo.entity.Event;
@@ -156,6 +157,69 @@ public class EventService {
     private Integer currentQuota(Event event) {
         Relation relation = relationMapper.selectByPair(event.getSupervisedId(), event.getSupervisorId());
         return relation == null ? null : relation.getRemainingCount();
+    }
+
+    /**
+     * 关系时间线 —— 这条链上发生过的全部事件，双方都可见（含评论）。
+     *
+     * <p>被监督者也要能看到监督者对自己那条链的评论 —— 这是"互相监督"的另一半。
+     */
+    public PageResult<RelationEventView> relationTimeline(Long userId, Long supervisedId,
+                                                         Long supervisorId, int page, int size) {
+        requireMembership(userId, supervisedId, supervisorId);
+
+        Page<Event> events = eventMapper.selectPage(new Page<>(page, size),
+                Wrappers.<Event>lambdaQuery()
+                        .eq(Event::getSupervisedId, supervisedId)
+                        .eq(Event::getSupervisorId, supervisorId)
+                        .orderByDesc(Event::getCreatedAt));
+
+        Map<Long, Goal> goals = loadGoals(events.getRecords());
+        Map<Long, Completion> completions = loadCompletions(events.getRecords());
+        Map<Long, List<Comment>> commentsByEvent = loadComments(events.getRecords());
+
+        List<RelationEventView> list = events.getRecords().stream()
+                .map(event -> {
+                    Goal goal = goals.get(event.getGoalId());
+                    Completion completion = event.getCompletionId() == null
+                            ? null : completions.get(event.getCompletionId());
+                    return new RelationEventView(
+                            event.getId(),
+                            event.getType(),
+                            goal == null ? "" : goal.getTitle(),
+                            completion == null ? "" : completion.getNote(),
+                            completion == null ? null : completion.getCompletedAt(),
+                            event.getCreatedAt(),
+                            event.getConfirmedAt(),
+                            commentsByEvent.getOrDefault(event.getId(), List.of()).stream()
+                                    .map(comment -> new CommentView(comment.getId(), comment.getContent(),
+                                            comment.getCreatedAt()))
+                                    .toList());
+                })
+                .toList();
+
+        return PageResult.of(list, events.getTotal(), page, size);
+    }
+
+    /**
+     * 段内双方都能看这条关系。
+     */
+    private void requireMembership(Long userId, Long supervisedId, Long supervisorId) {
+        if (!Objects.equals(userId, supervisedId) && !Objects.equals(userId, supervisorId)) {
+            throw new BusinessException(ErrorCode.NOT_RELATION_MEMBER);
+        }
+    }
+
+    private Map<Long, List<Comment>> loadComments(List<Event> events) {
+        Set<Long> eventIds = events.stream().map(Event::getId).filter(Objects::nonNull).collect(Collectors.toSet());
+        if (eventIds.isEmpty()) {
+            return Map.of();
+        }
+        return commentMapper.selectList(Wrappers.<Comment>lambdaQuery()
+                        .in(Comment::getEventId, eventIds)
+                        .orderByAsc(Comment::getCreatedAt))
+                .stream()
+                .collect(Collectors.groupingBy(Comment::getEventId));
     }
 
     /**

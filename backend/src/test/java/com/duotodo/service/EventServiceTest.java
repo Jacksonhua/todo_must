@@ -14,6 +14,7 @@ import com.duotodo.common.PageResult;
 import com.duotodo.dto.EventDetailView;
 import com.duotodo.dto.EventSummaryView;
 import com.duotodo.dto.InteractionResult;
+import com.duotodo.dto.RelationEventView;
 import com.duotodo.entity.Comment;
 import com.duotodo.entity.Completion;
 import com.duotodo.entity.Event;
@@ -260,6 +261,48 @@ class EventServiceTest {
         when(eventMapper.selectById(EVENT_ID)).thenReturn(event());
 
         assertThatThrownBy(() -> eventService.interact(99L, EVENT_ID, "厉害", true))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.NOT_RELATION_MEMBER);
+    }
+
+    // ---------- 关系时间线 ----------
+
+    @Test
+    @DisplayName("时间线：返回这条链上的事件与评论")
+    void relationTimelineReturnsEventsWithComments() {
+        when(eventMapper.selectPage(any(Page.class), any())).thenReturn(pageOf(event()));
+        when(goalMapper.selectList(any())).thenReturn(List.of(goal()));
+        when(completionMapper.selectList(any())).thenReturn(List.of(completion()));
+        when(commentMapper.selectList(any())).thenReturn(List.of(comment()));
+
+        PageResult<RelationEventView> result =
+                eventService.relationTimeline(USER_ID, SUPERVISED_ID, USER_ID, 1, 20);
+
+        assertThat(result.getTotal()).isEqualTo(1);
+        assertThat(result.getList()).hasSize(1);
+        RelationEventView view = result.getList().get(0);
+        assertThat(view.goalTitle()).isEqualTo("背单词");
+        assertThat(view.comments()).hasSize(1);
+        assertThat(view.comments().get(0).content()).isEqualTo("厉害");
+    }
+
+    @Test
+    @DisplayName("时间线：被监督者也能看（能看到对方对我这条链的评论）")
+    void relationTimelineVisibleToSupervised() {
+        when(eventMapper.selectPage(any(Page.class), any())).thenReturn(pageOf(event()));
+        when(goalMapper.selectList(any())).thenReturn(List.of());
+        when(completionMapper.selectList(any())).thenReturn(List.of());
+        when(commentMapper.selectList(any())).thenReturn(List.of());
+
+        assertThat(eventService.relationTimeline(SUPERVISED_ID, SUPERVISED_ID, USER_ID, 1, 20).getList())
+                .hasSize(1);
+    }
+
+    @Test
+    @DisplayName("时间线：非段内成员 → 40301")
+    void relationTimelineRejectsStranger() {
+        assertThatThrownBy(() -> eventService.relationTimeline(99L, SUPERVISED_ID, USER_ID, 1, 20))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).getErrorCode())
                 .isEqualTo(ErrorCode.NOT_RELATION_MEMBER);

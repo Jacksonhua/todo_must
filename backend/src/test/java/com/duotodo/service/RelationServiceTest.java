@@ -69,13 +69,16 @@ class RelationServiceTest {
     @Mock
     private InvitationService invitationService;
 
+    @Mock
+    private GoalService goalService;
+
     private RelationService relationService;
 
     @BeforeEach
     void setUp() {
         Clock fixed = Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
         relationService = new RelationService(invitationMapper, relationMapper, goalMapper, completionMapper,
-                eventMapper, sysUserMapper, invitationService, fixed);
+                eventMapper, sysUserMapper, invitationService, goalService, fixed);
         when(invitationService.loadUsable(CODE)).thenReturn(invitation());
         when(invitationMapper.markUsed(CODE, SUPERVISOR_ID)).thenReturn(1);
         when(relationMapper.insert(any(Relation.class))).thenAnswer(invocation -> {
@@ -246,7 +249,7 @@ class RelationServiceTest {
                 .thenReturn(List.of(relation(SUPERVISED_ID, SUPERVISOR_ID, RelationStatus.ACTIVE)));
         when(relationMapper.selectBySupervisorId(SUPERVISED_ID, RelationStatus.ACTIVE)).thenReturn(List.of());
         when(sysUserMapper.selectList(any())).thenReturn(List.of(user(SUPERVISOR_ID, "小明", "http://a")));
-        when(goalMapper.selectList(any())).thenReturn(List.of(goal(SUPERVISED_ID, SUPERVISOR_ID, "背单词")));
+        when(goalService.currentGoalView(SUPERVISED_ID, SUPERVISOR_ID)).thenReturn(goalView("背单词"));
 
         MyRelationsView view = relationService.listMyRelations(SUPERVISED_ID);
 
@@ -264,7 +267,7 @@ class RelationServiceTest {
         when(relationMapper.selectBySupervisorId(SUPERVISED_ID, RelationStatus.ACTIVE))
                 .thenReturn(List.of(relation(SUPERVISED_ID, SUPERVISED_ID, RelationStatus.ACTIVE, 3)));
         when(sysUserMapper.selectList(any())).thenReturn(List.of(user(SUPERVISED_ID, "小红", "")));
-        when(goalMapper.selectList(any())).thenReturn(List.of(goal(SUPERVISED_ID, SUPERVISED_ID, "跑步")));
+        when(goalService.currentGoalView(SUPERVISED_ID, SUPERVISED_ID)).thenReturn(goalView("跑步"));
         when(eventMapper.countUnread(SUPERVISED_ID, SUPERVISED_ID)).thenReturn(2L);
         when(completionMapper.selectLastCompletedAt(SUPERVISED_ID, SUPERVISED_ID))
                 .thenReturn(NOW.minusDays(3).withHour(9));
@@ -286,7 +289,7 @@ class RelationServiceTest {
         when(relationMapper.selectBySupervisorId(SUPERVISED_ID, RelationStatus.ACTIVE))
                 .thenReturn(List.of(relation(SUPERVISED_ID, SUPERVISED_ID, RelationStatus.ACTIVE)));
         when(sysUserMapper.selectList(any())).thenReturn(List.of(user(SUPERVISED_ID, "小红", "")));
-        when(goalMapper.selectList(any())).thenReturn(List.of());
+        when(goalService.currentGoalView(SUPERVISED_ID, SUPERVISED_ID)).thenReturn(null);
         when(completionMapper.selectLastCompletedAt(SUPERVISED_ID, SUPERVISED_ID)).thenReturn(null);
 
         MyRelationsView view = relationService.listMyRelations(SUPERVISED_ID);
@@ -301,7 +304,7 @@ class RelationServiceTest {
                 .thenReturn(List.of(relation(SUPERVISED_ID, SUPERVISOR_ID, RelationStatus.ACTIVE)));
         when(relationMapper.selectBySupervisorId(SUPERVISED_ID, RelationStatus.ACTIVE)).thenReturn(List.of());
         when(sysUserMapper.selectList(any())).thenReturn(List.of(user(SUPERVISOR_ID, "小明", "")));
-        when(goalMapper.selectList(any())).thenReturn(List.of());
+        when(goalService.currentGoalView(SUPERVISED_ID, SUPERVISOR_ID)).thenReturn(null);
 
         MyRelationsView view = relationService.listMyRelations(SUPERVISED_ID);
 
@@ -315,7 +318,7 @@ class RelationServiceTest {
                 .thenReturn(List.of(relation(SUPERVISED_ID, SUPERVISOR_ID, RelationStatus.ACTIVE)));
         when(relationMapper.selectBySupervisorId(SUPERVISED_ID, RelationStatus.ACTIVE)).thenReturn(List.of());
         when(sysUserMapper.selectList(any())).thenReturn(List.of());
-        when(goalMapper.selectList(any())).thenReturn(List.of());
+        when(goalService.currentGoalView(SUPERVISED_ID, SUPERVISOR_ID)).thenReturn(null);
 
         MyRelationsView view = relationService.listMyRelations(SUPERVISED_ID);
 
@@ -345,6 +348,10 @@ class RelationServiceTest {
         goal.setDueDate(LocalDate.of(2026, 11, 14));
         goal.setStatus(GoalStatus.ACTIVE);
         return goal;
+    }
+
+    private com.duotodo.dto.GoalView goalView(String title) {
+        return com.duotodo.dto.GoalView.from(goal(SUPERVISED_ID, SUPERVISOR_ID, title));
     }
 
     private SysUser user(Long id, String nickname, String avatarUrl) {

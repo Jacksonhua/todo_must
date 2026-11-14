@@ -23,6 +23,7 @@ public enum ErrorCode {
     // 403 无权限
     FORBIDDEN(40300, "无权限"),
     NOT_RELATION_MEMBER(40301, "你不是这条关系的成员"),
+    NOT_GOAL_OWNER(40302, "只有目标的归属人才能定目标"),
 
     // 404 资源不存在
     RELATION_NOT_FOUND(40401, "关系不存在"),

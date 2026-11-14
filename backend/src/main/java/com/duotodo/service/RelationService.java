@@ -55,6 +55,7 @@ public class RelationService {
     private final EventMapper eventMapper;
     private final SysUserMapper sysUserMapper;
     private final InvitationService invitationService;
+    private final GoalService goalService;
     private final Clock clock;
 
     /**
@@ -116,7 +117,7 @@ public class RelationService {
                         relation.getSupervisorId(),
                         nicknameOf(profiles.get(relation.getSupervisorId())),
                         avatarOf(profiles.get(relation.getSupervisorId())),
-                        currentGoalView(relation.getSupervisedId(), relation.getSupervisorId())))
+                        goalService.currentGoalView(relation.getSupervisedId(), relation.getSupervisorId())))
                 .toList();
 
         List<AsSupervisorView> asSupervisor = supervisorRelations.stream()
@@ -124,7 +125,7 @@ public class RelationService {
                         relation.getSupervisedId(),
                         nicknameOf(profiles.get(relation.getSupervisedId())),
                         avatarOf(profiles.get(relation.getSupervisedId())),
-                        currentGoalView(relation.getSupervisedId(), relation.getSupervisorId()),
+                        goalService.currentGoalView(relation.getSupervisedId(), relation.getSupervisorId()),
                         relation.getRemainingCount(),
                         eventMapper.countUnread(relation.getSupervisorId(), relation.getSupervisedId()),
                         daysSinceLastCheckin(relation.getSupervisedId(), relation.getSupervisorId())))
@@ -178,17 +179,6 @@ public class RelationService {
         goal.setStatus(GoalStatus.ACTIVE);
         goalMapper.insert(goal);
         return goal;
-    }
-
-    /**
-     * 这条关系当前的进行中目标。链断过时没有进行中的目标，返回 {@code null}。
-     */
-    private GoalView currentGoalView(Long supervisedId, Long supervisorId) {
-        List<Goal> goals = goalMapper.selectList(Wrappers.<Goal>lambdaQuery()
-                .eq(Goal::getSupervisedId, supervisedId)
-                .eq(Goal::getSupervisorId, supervisorId)
-                .eq(Goal::getStatus, GoalStatus.ACTIVE));
-        return goals.isEmpty() ? null : GoalView.from(goals.get(0));
     }
 
     /**

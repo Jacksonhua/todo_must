@@ -244,9 +244,18 @@
 
 ## 阶段 C · 目标链
 
-### ☐ T-007 当前目标查询与补建
+### ☑ T-007 当前目标查询与补建
 
 **背景** 打卡页要先拿到"我现在承诺的是什么"。
+
+> **已交付**：`GET /api/v1/relations/{supervisedId}/{supervisorId}/current`、
+> `POST /api/v1/relations/{supervisedId}/{supervisorId}/goals`。
+> 段内双方都能查；**只有目标归属人（被监督者）能定目标**（40302）。
+> `mvn -q verify` 通过，累计 108 个测试。
+>
+> **顺带重构**：目标标题的请求体抽成共用 DTO `GoalTitleRequest`
+> （生成邀请码、创建目标用同一份），原来的 `CreateInvitationRequest` 删除。
+> 当前目标查询从 `RelationService` 挪到新的 `GoalService` —— 目标的操作归目标管。
 
 **验收标准**
 - Given 关系下有进行中的目标，When `GET /relations/{id}/current`，Then 返回该目标

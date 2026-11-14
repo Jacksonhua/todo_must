@@ -1,0 +1,189 @@
+package com.duotodo.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.duotodo.common.BusinessException;
+import com.duotodo.common.ErrorCode;
+import com.duotodo.dto.GoalView;
+import com.duotodo.entity.Goal;
+import com.duotodo.entity.GoalStatus;
+import com.duotodo.entity.Relation;
+import com.duotodo.entity.RelationStatus;
+import com.duotodo.mapper.GoalMapper;
+import com.duotodo.mapper.RelationMapper;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
+class GoalServiceTest {
+
+    private static final Long SUPERVISED_ID = 7L;
+    private static final Long SUPERVISOR_ID = 9L;
+    private static final LocalDateTime NOW = LocalDateTime.of(2026, 11, 14, 10, 0);
+
+    @Mock
+    private GoalMapper goalMapper;
+
+    @Mock
+    private RelationMapper relationMapper;
+
+    private GoalService goalService;
+
+    @BeforeEach
+    void setUp() {
+        Clock fixed = Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
+        goalService = new GoalService(goalMapper, relationMapper, fixed);
+        when(goalMapper.insert(any(Goal.class))).thenAnswer(invocation -> {
+            invocation.<Goal>getArgument(0).setId(100L);
+            return 1;
+        });
+    }
+
+    // ---------- 查当前目标 ----------
+
+    @Test
+    @DisplayName("查当前目标：链上有进行中的目标就返回它")
+    void currentGoalReturnsActiveGoal() {
+        when(goalMapper.selectList(any())).thenReturn(List.of(activeGoal()));
+
+        GoalView view = goalService.currentGoal(SUPERVISED_ID, SUPERVISED_ID, SUPERVISOR_ID);
+
+        assertThat(view).isNotNull();
+        assertThat(view.title()).isEqualTo("背单词");
+        assertThat(view.status()).isEqualTo(GoalStatus.ACTIVE);
+    }
+
+    @Test
+    @DisplayName("查当前目标：链断过（没有进行中的目标）→ null")
+    void currentGoalReturnsNullWhenChainBroken() {
+        when(goalMapper.selectList(any())).thenReturn(List.of());
+
+        assertThat(goalService.currentGoal(SUPERVISED_ID, SUPERVISED_ID, SUPERVISOR_ID)).isNull();
+    }
+
+    @Test
+    @DisplayName("查当前目标：非关系成员 → 40301")
+    void currentGoalRejectsStranger() {
+        assertThatThrownBy(() -> goalService.currentGoal(99L, SUPERVISED_ID, SUPERVISOR_ID))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.NOT_RELATION_MEMBER);
+    }
+
+    @Test
+    @DisplayName("查当前目标：监督者也能看")
+    void currentGoalVisibleToSupervisor() {
+        when(goalMapper.selectList(any())).thenReturn(List.of(activeGoal()));
+
+        assertThat(goalService.currentGoal(SUPERVISOR_ID, SUPERVISED_ID, SUPERVISOR_ID)).isNotNull();
+    }
+
+    // ---------- 补建目标 ----------
+
+    @Test
+    @DisplayName("补建目标：创建一条到期日=今天的进行中目标")
+    void createGoalBuildsActiveGoal() {
+        when(relationMapper.selectByPair(SUPERVISED_ID, SUPERVISOR_ID)).thenReturn(activeRelation());
+        when(goalMapper.selectList(any())).thenReturn(List.of());
+
+        GoalView view = goalService.createGoal(SUPERVISED_ID, SUPERVISED_ID, SUPERVISOR_ID, "跑步");
+
+        assertThat(view.title()).isEqualTo("跑步");
+        assertThat(view.dueDate()).isEqualTo(LocalDate.of(2026, 11, 14));
+        assertThat(view.status()).isEqualTo(GoalStatus.ACTIVE);
+
+        ArgumentCaptor<Goal> captor = ArgumentCaptor.forClass(Goal.class);
+        verify(goalMapper).insert(captor.capture());
+        assertThat(captor.getValue().getSupervisedId()).isEqualTo(SUPERVISED_ID);
+        assertThat(captor.getValue().getSupervisorId()).isEqualTo(SUPERVISOR_ID);
+    }
+
+    @Test
+    @DisplayName("补建目标：链上已有进行中的目标 → 40904")
+    void createGoalRejectedWhenActiveGoalExists() {
+        when(relationMapper.selectByPair(SUPERVISED_ID, SUPERVISOR_ID)).thenReturn(activeRelation());
+        when(goalMapper.selectList(any())).thenReturn(List.of(activeGoal()));
+
+        assertThatThrownBy(() -> goalService.createGoal(SUPERVISED_ID, SUPERVISED_ID, SUPERVISOR_ID, "跑步"))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.GOAL_ALREADY_EXISTS);
+    }
+
+    @Test
+    @DisplayName("补建目标：只有目标归属人（被监督者）能定 → 40302")
+    void createGoalRejectedForSupervisor() {
+        when(relationMapper.selectByPair(SUPERVISED_ID, SUPERVISOR_ID)).thenReturn(activeRelation());
+
+        assertThatThrownBy(() -> goalService.createGoal(SUPERVISOR_ID, SUPERVISED_ID, SUPERVISOR_ID, "跑步"))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.NOT_GOAL_OWNER);
+    }
+
+    @Test
+    @DisplayName("补建目标：关系不存在 → 40401")
+    void createGoalRejectedWhenRelationMissing() {
+        when(relationMapper.selectByPair(SUPERVISED_ID, SUPERVISOR_ID)).thenReturn(null);
+
+        assertThatThrownBy(() -> goalService.createGoal(SUPERVISED_ID, SUPERVISED_ID, SUPERVISOR_ID, "跑步"))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.RELATION_NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("补建目标：关系已解散 → 40903")
+    void createGoalRejectedWhenRelationDissolved() {
+        Relation dissolved = relation();
+        dissolved.setStatus(RelationStatus.DISSOLVED);
+        when(relationMapper.selectByPair(SUPERVISED_ID, SUPERVISOR_ID)).thenReturn(dissolved);
+
+        assertThatThrownBy(() -> goalService.createGoal(SUPERVISED_ID, SUPERVISED_ID, SUPERVISOR_ID, "跑步"))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.RELATION_DISSOLVED);
+    }
+
+    private Goal activeGoal() {
+        Goal goal = new Goal();
+        goal.setId(100L);
+        goal.setSupervisedId(SUPERVISED_ID);
+        goal.setSupervisorId(SUPERVISOR_ID);
+        goal.setTitle("背单词");
+        goal.setDueDate(LocalDate.of(2026, 11, 14));
+        goal.setStatus(GoalStatus.ACTIVE);
+        return goal;
+    }
+
+    private Relation activeRelation() {
+        Relation relation = relation();
+        relation.setStatus(RelationStatus.ACTIVE);
+        return relation;
+    }
+
+    private Relation relation() {
+        Relation relation = new Relation();
+        relation.setSupervisedId(SUPERVISED_ID);
+        relation.setSupervisorId(SUPERVISOR_ID);
+        relation.setRemainingCount(1);
+        return relation;
+    }
+}

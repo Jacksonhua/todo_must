@@ -64,14 +64,15 @@ DELETE /relations/{supervisedId}/{supervisorId}
   // → status=已解散, remaining_count=0, 该链上未完成的目标 status=已终止；历史事件与打卡记录保留
   // 用【有序对】定位：一个人可以同时被多个人监督，只给一个 id 会有歧义
 
-GET    /relations/{supervisedId}/current
-  → data: { goal: { id, title, dueDate, status } | null }
+GET    /relations/{supervisedId}/{supervisorId}/current
+  → data: { id, title, dueDate, status } | null     // null = 链断了
 
-POST   /relations/{supervisedId}/goals
+POST   /relations/{supervisedId}/{supervisorId}/goals
   body: { title }                     // ≤ 20 字；仅当该关系下没有进行中的目标时可调用（补建兜底）
-  → data: { goal: { id, title, dueDate } }
+  → data: { id, title, dueDate, status }
+  // 只有【目标归属人】（被监督者）能定自己的目标 —— 监督者调用返回 40302
 
-GET    /relations/{supervisedId}/events?page=&size=
+GET    /relations/{supervisedId}/{supervisorId}/events?page=&size=
   // 这条链的事件流，双方都可见，含评论
   → data: { list: [ { id, type, goalTitle, note, completedAt, createdAt,
                        comments: [ { content, createdAt } ], confirmedAt } ] }

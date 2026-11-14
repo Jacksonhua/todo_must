@@ -20,6 +20,7 @@ public class AppProperties {
     private final Jwt jwt = new Jwt();
     private final Wx wx = new Wx();
     private final Invite invite = new Invite();
+    private final Wechat wechat = new Wechat();
 
     @Getter
     @Setter
@@ -72,5 +73,47 @@ public class AppProperties {
 
         /** 邀请码有效期（天）。 */
         private int expireDays = 7;
+    }
+
+    @Getter
+    @Setter
+    public static class Wechat {
+
+        /** 调用微信接口的超时（毫秒）。超时是硬要求 —— 不能让微信拖垮我们的线程。 */
+        private int timeoutMillis = 5000;
+
+        private final Subscribe subscribe = new Subscribe();
+    }
+
+    @Getter
+    @Setter
+    public static class Subscribe {
+
+        /** 订阅消息模板 id（微信后台申请）。 */
+        private String templateId = "";
+
+        /**
+         * 模板字段名。**必须**与微信后台申请模板时选定的字段一致，
+         * 否则微信返回 47003 参数错误。
+         */
+        private String fieldName = "thing1";
+
+        private String fieldGoal = "thing2";
+
+        private String fieldTime = "time3";
+
+        private String fieldStatus = "thing4";
+
+        /** 落地页路径；{@code {eventId}} 会被替换成实际的事件 id。 */
+        private String page = "pages/event/event?eventId={eventId}";
+
+        /** 时间字段格式。 */
+        private String timeFormat = "yyyy年M月d日 HH:mm";
+
+        /**
+         * 模板里单个字段的长度上限。
+         * 微信 {@code thing} 字段就是 20 字 —— 超了返回 47003。
+         */
+        private int maxFieldLength = 20;
     }
 }

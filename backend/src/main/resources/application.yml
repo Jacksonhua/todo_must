@@ -65,6 +65,18 @@ app:
     session-key-ttl-days: 7
   invite:
     expire-days: 7
+  wechat:
+    timeout-millis: 5000
+    subscribe:
+      # 模板 id 与字段名必须与微信后台申请的一致，否则返回 47003
+      template-id: ${WX_SUBSCRIBE_TEMPLATE_ID:}
+      field-name: thing1
+      field-goal: thing2
+      field-time: time3
+      field-status: thing4
+      page: "pages/event/event?eventId={eventId}"
+      time-format: "yyyy年M月d日 HH:mm"
+      max-field-length: 20
 
 management:
   endpoints:

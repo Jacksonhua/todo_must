@@ -28,6 +28,15 @@ public interface RelationMapper {
     int incrementQuota(@Param("supervisedId") Long supervisedId, @Param("supervisorId") Long supervisorId);
 
     /**
+     * 额度 -1。用带条件的原子更新，**扣到才推**。
+     *
+     * <p>{@code AND remaining_count > 0} 保证并发下不会扣成负数。
+     *
+     * @return 扣成功返回 1；额度不足返回 0
+     */
+    int decrementQuota(@Param("supervisedId") Long supervisedId, @Param("supervisorId") Long supervisorId);
+
+    /**
      * 我作为被监督者的关系列表。
      *
      * <p>按当前用户过滤在 SQL 里完成 —— 禁止"先查全量再在内存里过滤"。

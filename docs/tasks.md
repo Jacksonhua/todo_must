@@ -318,9 +318,26 @@
 
 ---
 
-### ☐ T-009 额度扣减与微信推送
+### ☑ T-009 额度扣减与微信推送
 
 **背景** 事件产生之后要送到对方微信上。这是整个产品唯一的外发通道。
+
+> **已交付**：`NotifyService` + `EventPushListener`。
+> `mvn -q verify` 通过，累计 140 个测试。
+>
+> **三个关键点**：
+> - **额度在【尝试推送时】扣，失败不回补** —— 扣减用带条件的原子 SQL
+>   （`WHERE remaining_count > 0`），并发下不为负。服务端计数因此永远 ≤ 微信真实计数：
+>   偏高 → 每次推送都 43101、微信推送永久失效；偏低 → 偶尔少推一条（可接受）
+> - **推送发生在【事务提交后】** —— `@TransactionalEventListener(AFTER_COMMIT)`，
+>   不能出现"微信收到通知但事务回滚了"。`fallbackExecution = true` 让无事务时也能推
+> - **模板字段全部截断到 20 字**（微信 `thing` 上限）—— 昵称按**码点**截断，
+>   不把 emoji 劈成半个；**打卡心得不进模板**（超长 47003、敏感词 45168）
+>
+> **微信 SDK 的两个坑**：
+> - 超时不能直接设 `HttpClientBuilder`（WxJava 要的是自己的 `ApacheHttpClientBuilder` 包装），
+>   得用 `DefaultApacheHttpClientBuilder` 的 setter
+> - `setMaxRetryTimes(0)` —— "错过就错过"，SDK 默认的重试只会放大失败
 
 **验收标准**
 - Given 有额度且发送成功，When 推送，Then `remaining_count` 减 1、事件 `pushed=1`

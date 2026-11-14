@@ -13,22 +13,35 @@ import com.baomidou.mybatisplus.annotation.EnumValue;
 public enum EventType {
 
     /** 完成。 */
-    COMPLETED(1),
+    COMPLETED(1, "已完成"),
 
     /** 未完成：到期日 21:00 仍未完成。 */
-    NOT_COMPLETED(2),
+    NOT_COMPLETED(2, "未完成"),
 
     /** 改期：主人声明当前目标不作数并指定了新日期。 */
-    POSTPONED(3);
+    POSTPONED(3, "已改期");
 
     @EnumValue
     private final int code;
 
-    EventType(int code) {
+    /**
+     * 微信模板里的状态文案。
+     *
+     * <p>这条文案由**后端**维护 —— 它要出现在微信推送里，而微信推送是后端发的。
+     * （接口响应里的面向用户文案仍然是前端的职责。）
+     */
+    private final String label;
+
+    EventType(int code, String label) {
         this.code = code;
+        this.label = label;
     }
 
     public int getCode() {
         return code;
+    }
+
+    public String getLabel() {
+        return label;
     }
 }

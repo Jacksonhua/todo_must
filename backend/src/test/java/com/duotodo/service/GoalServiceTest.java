@@ -35,6 +35,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DuplicateKeyException;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -56,12 +58,16 @@ class GoalServiceTest {
     @Mock
     private EventMapper eventMapper;
 
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
+
     private GoalService goalService;
 
     @BeforeEach
     void setUp() {
         Clock fixed = Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
-        goalService = new GoalService(goalMapper, relationMapper, completionMapper, eventMapper, fixed);
+        goalService = new GoalService(goalMapper, relationMapper, completionMapper, eventMapper,
+                eventPublisher, fixed);
         when(goalMapper.insert(any(Goal.class))).thenAnswer(invocation -> {
             invocation.<Goal>getArgument(0).setId(100L);
             return 1;
@@ -218,6 +224,9 @@ class GoalServiceTest {
         assertThat(eventCaptor.getValue().getGoalId()).isEqualTo(100L);
         assertThat(eventCaptor.getValue().getCompletionId()).isEqualTo(500L);
         assertThat(eventCaptor.getValue().getPushed()).isFalse();
+
+        // 事件被抬起来 → 由监听器在事务提交后推送
+        verify(eventPublisher).publishEvent(any(com.duotodo.domain.EventRaised.class));
     }
 
     @Test

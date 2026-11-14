@@ -10,4 +10,8 @@
       AND `read_at` IS NULL
   </select>
 
+  <update id="markPushed">
+    UPDATE `event` SET `pushed` = 1 WHERE `id` = #{id}
+  </update>
+
 </mapper>

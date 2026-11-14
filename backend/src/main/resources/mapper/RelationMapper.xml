@@ -40,6 +40,15 @@
     WHERE `supervised_id` = #{supervisedId} AND `supervisor_id` = #{supervisorId}
   </update>
 
+  <!-- 额度扣减：带条件，扣到才推。并发下不会扣成负数。 -->
+  <update id="decrementQuota">
+    UPDATE `relation`
+    SET `remaining_count` = `remaining_count` - 1
+    WHERE `supervised_id` = #{supervisedId}
+      AND `supervisor_id` = #{supervisorId}
+      AND `remaining_count` > 0
+  </update>
+
   <select id="selectBySupervisedId" resultMap="relationResult">
     SELECT <include refid="columns"/>
     FROM `relation`

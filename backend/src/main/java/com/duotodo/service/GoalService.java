@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.duotodo.common.BusinessException;
 import com.duotodo.common.ErrorCode;
 import com.duotodo.domain.DueDatePolicy;
+import com.duotodo.domain.EventRaised;
 import com.duotodo.dto.CompleteGoalView;
 import com.duotodo.dto.GoalView;
 import com.duotodo.entity.Completion;
@@ -22,6 +23,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,6 +39,7 @@ public class GoalService {
     private final RelationMapper relationMapper;
     private final CompletionMapper completionMapper;
     private final EventMapper eventMapper;
+    private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
     /**
@@ -96,7 +99,7 @@ public class GoalService {
         next.setStatus(GoalStatus.ACTIVE);
         goalMapper.insert(next);
 
-        // 4. 产生「完成」事件；pushed 先留 false，推送由 T-009 在事务提交后做
+        // 4. 产生「完成」事件；pushed 先留 false，推送在事务提交后由监听器做
         Event event = new Event();
         event.setSupervisedId(goal.getSupervisedId());
         event.setSupervisorId(goal.getSupervisorId());
@@ -105,6 +108,10 @@ public class GoalService {
         event.setCompletionId(completion.getId());
         event.setPushed(false);
         eventMapper.insert(event);
+
+        // 在事务里发布，由监听器在【事务提交后】推送 —— 不能推了却回滚
+        eventPublisher.publishEvent(new EventRaised(event.getId(), goal.getSupervisedId(),
+                goal.getSupervisorId(), EventType.COMPLETED, goalId));
 
         return new CompleteGoalView(completion.getId(), GoalView.from(next));
     }

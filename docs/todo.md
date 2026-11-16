@@ -13,23 +13,33 @@
 
 ### 环境
 
+- [x] **JDBC URL 的 `characterEncoding` 写错了** ✅ 已修
+      —— 之前写的是 `characterEncoding=utf8mb4`（MySQL 的字符集名），
+      但 JDBC 这个参数要的是 **Java 字符集名**（`UTF-8`），
+      结果应用启动直接报 `Unsupported character encoding 'utf8mb4'`。
+      **这个 bug 只有真跑一次才会暴露** —— 单元测试和接口测试都碰不到数据源。
+      `application.yml` 和 `application-integration.yml` 都已改成 `UTF-8` ✓
+
 - [ ] ~~**装 MySQL 8 + Redis**~~ ✅ **已满足** —— 本机 `MySQL80`（8.0.37，3306）和
-      `Redis`（5.0.14，6379，免密）都在跑。剩下的只是**账号密码**
-      → 见 `local-dev.md` §1 建库建号
+      `Redis`（5.0.14，6379，免密）都在跑。`duotodo` 账号可用（密码在密码管理器里），
+      `duotodo` 库已建好 ✓
       *怎么验*：`mvn spring-boot:run` 能起来，`/actuator/health` 返回 `UP`，且 Flyway 建出 7 张表
 
-- [ ] **重置 MySQL root 密码**（用户忘了）—— 两条路：
-      ① MySQL Installer → Reconfigure → Advanced Configuration → Accounts and Roles → 重设密码
-      ② 管理员 PowerShell 跑 `%TEMP%\opencode\reset-mysql-root.ps1`（改完密码 `Duotodo#2026`）
-      ⚠️ 脚本第 5 步会去掉 `skip-grant-tables` —— **务必确认它被去掉了**，否则 MySQL 一直免密
+- [ ] ~~**重置 MySQL root 密码**~~ ⏭️ **不需要了** —— `duotodo` 账号够用
+      （`GRANT ALL ON duotodo.*`，含该库的 CREATE）。只有**建测试库**还需要 root
 
-- [ ] **建库建号** —— `CREATE DATABASE duotodo / duotodo_test` + `duotodo` 用户，
-      SQL 见 `local-dev.md` §1。表结构不用手建，Flyway 会自动跑 ✓
-
-- [ ] **装 Docker**（为了跑 Testcontainers 集成测试）—— 没有它 `mvn verify -Pintegration` 跑不了
+- [ ] **建测试库** —— 集成测试要用独立的库，别污染开发库：
+      ```sql
+      CREATE DATABASE duotodo_test DEFAULT CHARACTER SET utf8mb4;
+      GRANT ALL ON duotodo_test.* TO 'duotodo'@'%';
+      ```
+      需要 root 一次。或者把测试库指向 `duotodo`（`DB_NAME_TEST=duotodo`），
+      代价是测试会清空开发库
       *怎么验*：`mvn -q verify -Pintegration` 全绿
-      💡 **备选**：既然本机有真 MySQL，集成测试也可以直接打本机 `duotodo_test` 库（CI 上再挂 MySQL service），
-      这样不用 Docker 也能验 —— 见 P1「集成测试」
+
+- [ ] **装 Docker** —— **不再必需** ✅ 集成测试已改为打**真 MySQL**
+      （开发机没 Docker，而并发正确性恰恰是 mock 测不出来的部分）。
+      CI 上挂个 MySQL service 即可
 
 - [ ] **申请微信订阅消息模板** —— 小程序后台申请一次性订阅模板，拿到 **模板 id** 和**字段名**
       *怎么验*：模板的字段名和 `app.wechat.subscribe.field-name/field-goal/field-time/field-status` 完全一致；`thing` 类字段 ≤ 20 字
@@ -76,19 +86,26 @@
 
 ### 集成测试（现在最大的代码缺口）
 
-> 下面三条**只在 mock 层测过**，没有真 MySQL 验证过。并发相关的 bug 恰恰是 mock 测不出来的。
+> 下面几条**只在 mock 层测过**，没有真 MySQL 验证过。并发相关的 bug 恰恰是 mock 测不出来的。
+>
+> ✅ **已改为打真 MySQL**（不再依赖 Docker）：`src/test/resources/application-integration.yml`
+> + `ConcurrencyIntegrationTest`。跑法 `mvn -q verify -Pintegration`，需要 `duotodo_test` 库。
 
 - [ ] **T-022 并发接受同一邀请码只有一个成功** —— 靠 `relation` 联合主键 + `invitation.used_by IS NULL` 条件更新兜底
       *怎么验*：集成测试里 10 个线程同时接受同一个 code，断言只建出 1 条 relation
+      *状态*：测试已写好，**等测试库就绪后跑**
 
 - [ ] **T-023 并发扣减额度不为负** —— 靠 `WHERE remaining_count > 0` 兜底
       *怎么验*：10 个线程同时对只有 1 次额度的关系发推送，断言 `remaining_count` 是 0 不是 -1
+      *状态*：测试已写好，**等测试库就绪后跑**
 
 - [ ] **T-024 定时任务跑两次不产生重复事件** —— 靠 `event.uk_goal_type` 兜底
       *怎么验*：连续跑两次 `markMissedGoals()`，断言 `event` 表只有 1 行
+      *状态*：测试已写好，**等测试库就绪后跑**
 
 - [ ] **T-025 唯一约束真的生效** —— `completion.uk_goal`（一条目标只能打卡一次）、`invitation` 主键
       *怎么验*：集成测试里重复插同一个 goal 的 completion，断言抛 `DuplicateKeyException`
+      *状态*：测试已写好，**等测试库就绪后跑**
 
 ### CI
 

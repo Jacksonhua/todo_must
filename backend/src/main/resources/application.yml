@@ -16,9 +16,11 @@ spring:
     write-dates-as-timestamps: false
     time-zone: Asia/Shanghai
   datasource:
-    url: jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/${DB_NAME:duotodo}?useUnicode=true&characterEncoding=utf8mb4&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    # characterEncoding 要的是【Java 字符集名】(UTF-8)，不是 MySQL 的字符集名 (utf8mb4) ——
+    # 写错会直接报 "Unsupported character encoding 'utf8mb4'"，应用起不来
+    url: jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/${DB_NAME:duotodo}?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
     username: ${DB_USER:duotodo}
-    password: ${DB_PASSWORD:}
+    password: ${DB_PASSWORD:l7arFoReH36KdfHqaZ0@}
     driver-class-name: com.mysql.cj.jdbc.Driver
     hikari:
       maximum-pool-size: ${DB_POOL_SIZE:10}

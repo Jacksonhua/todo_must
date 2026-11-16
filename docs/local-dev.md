@@ -93,10 +93,17 @@ mvn spring-boot:run    # 启动
 ## 4. 起小程序
 
 1. 微信开发者工具 → 导入项目 → 目录选 `miniprogram/`
-2. `miniprogram/config.js` 里把 `BASE_URL` 改成 `http://127.0.0.1:8080`
-   （真机调试要改成局域网 IP；生产要 HTTPS 域名）
-3. `miniprogram/config.js` 里把 `SUBSCRIBE_TEMPLATE_ID` 填上（和后端一致）
-4. 工具栏 → 详情 → **本地设置 → 不校验合法域名**（开发时勾上，否则 `127.0.0.1` 会被拦）
+2. **如果报"不在 request 合法域名列表中"** —— 二选一：
+   - 项目里已经把 `project.config.json` 的 `urlCheck` 设成 `false`（**重新编译一次**即可生效）；
+   - 或者手动勾：开发者工具 → **详情 → 本地设置 → 不校验合法域名、web-view（业务域名）、TLS 版本以及 HTTPS 证书**
+3. `miniprogram/config.js` 里改 `BASE_URL`：
+   - **模拟器**：`http://127.0.0.1:8080`（默认就是）
+   - **真机调试**：改成**电脑的局域网 IP**，比如 `http://192.168.1.4:8080`
+     （手机访问不到 `127.0.0.1`；查 IP：PowerShell 里 `ipconfig`）
+     后端默认监听所有网卡，**不用**改后端配置；手机和电脑要在同一个 Wi-Fi 下
+4. `miniprogram/config.js` 里把 `SUBSCRIBE_TEMPLATE_ID` 填上（和后端一致）；
+   留空的话前端会跳过订阅弹窗直接建关系（本地开发方便，但没有微信推送）
+5. **后端要先起来**（§3），否则小程序会报"网络好像不太通"
 
 ---
 

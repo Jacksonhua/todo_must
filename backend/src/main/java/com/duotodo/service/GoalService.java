@@ -57,16 +57,7 @@ public class GoalService {
             throw new BusinessException(ErrorCode.NEXT_GOAL_REQUIRED);
         }
 
-        Goal goal = goalMapper.selectById(goalId);
-        if (goal == null) {
-            throw new BusinessException(ErrorCode.GOAL_NOT_FOUND);
-        }
-        if (!goal.getSupervisedId().equals(userId)) {
-            throw new BusinessException(ErrorCode.NOT_GOAL_OWNER);
-        }
-        if (goal.getStatus() != GoalStatus.ACTIVE) {
-            throw new BusinessException(ErrorCode.GOAL_ALREADY_COMPLETED);
-        }
+        Goal goal = getGoal(userId, goalId);
 
         LocalDateTime now = LocalDateTime.now(clock);
         LocalDate today = now.toLocalDate();
@@ -116,6 +107,20 @@ public class GoalService {
         return new CompleteGoalView(completion.getId(), GoalView.from(next));
     }
 
+    private Goal getGoal(Long userId, Long goalId) {
+        Goal goal = goalMapper.selectById(goalId);
+        if (goal == null) {
+            throw new BusinessException(ErrorCode.GOAL_NOT_FOUND);
+        }
+        if (!goal.getSupervisedId().equals(userId)) {
+            throw new BusinessException(ErrorCode.NOT_GOAL_OWNER);
+        }
+        if (goal.getStatus() != GoalStatus.ACTIVE) {
+            throw new BusinessException(ErrorCode.GOAL_ALREADY_COMPLETED);
+        }
+        return goal;
+    }
+
     /**
      * 改期：声明当前目标不作数，并指定一个新的到期日。
      *
@@ -127,16 +132,7 @@ public class GoalService {
      */
     @Transactional(rollbackFor = Exception.class)
     public GoalView postpone(Long userId, Long goalId, LocalDate newDueDate, String title) {
-        Goal goal = goalMapper.selectById(goalId);
-        if (goal == null) {
-            throw new BusinessException(ErrorCode.GOAL_NOT_FOUND);
-        }
-        if (!goal.getSupervisedId().equals(userId)) {
-            throw new BusinessException(ErrorCode.NOT_GOAL_OWNER);
-        }
-        if (goal.getStatus() != GoalStatus.ACTIVE) {
-            throw new BusinessException(ErrorCode.GOAL_ALREADY_COMPLETED);
-        }
+        Goal goal = getGoal(userId, goalId);
         if (newDueDate == null) {
             throw new BusinessException(ErrorCode.PARAM_MISSING);
         }

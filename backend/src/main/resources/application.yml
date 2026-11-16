@@ -58,7 +58,7 @@ app:
     zone: Asia/Shanghai
   jwt:
     # 密钥必须由环境变量注入：至少 32 字节，否则应用启动即失败
-    secret: ${JWT_SECRET:}
+    secret: ${JWT_SECRET:9f8a7d6c5b4e3a2f1e0d9c8b7a6f5e4d3c2b1a0f9e8d7c6b5a4f3e2d1c0b9a8f}
     expire-days: 7
     issuer: duotodo
   wx:

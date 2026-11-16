@@ -13,11 +13,23 @@
 
 ### 环境
 
-- [ ] **装 MySQL 8 + Redis** —— 后端启动的硬前提。`DB_HOST/DB_PORT/DB_NAME/DB_USER/DB_PASSWORD`、`REDIS_HOST/REDIS_PORT/REDIS_PASSWORD` 全部走环境变量（`AGENTS.md` §4：凭据不入库）
+- [ ] ~~**装 MySQL 8 + Redis**~~ ✅ **已满足** —— 本机 `MySQL80`（8.0.37，3306）和
+      `Redis`（5.0.14，6379，免密）都在跑。剩下的只是**账号密码**
+      → 见 `local-dev.md` §1 建库建号
       *怎么验*：`mvn spring-boot:run` 能起来，`/actuator/health` 返回 `UP`，且 Flyway 建出 7 张表
 
-- [ ] **装 Docker**（为了跑集成测试）—— 没有它 `mvn verify -Pintegration` 跑不了
+- [ ] **重置 MySQL root 密码**（用户忘了）—— 两条路：
+      ① MySQL Installer → Reconfigure → Advanced Configuration → Accounts and Roles → 重设密码
+      ② 管理员 PowerShell 跑 `%TEMP%\opencode\reset-mysql-root.ps1`（改完密码 `Duotodo#2026`）
+      ⚠️ 脚本第 5 步会去掉 `skip-grant-tables` —— **务必确认它被去掉了**，否则 MySQL 一直免密
+
+- [ ] **建库建号** —— `CREATE DATABASE duotodo / duotodo_test` + `duotodo` 用户，
+      SQL 见 `local-dev.md` §1。表结构不用手建，Flyway 会自动跑 ✓
+
+- [ ] **装 Docker**（为了跑 Testcontainers 集成测试）—— 没有它 `mvn verify -Pintegration` 跑不了
       *怎么验*：`mvn -q verify -Pintegration` 全绿
+      💡 **备选**：既然本机有真 MySQL，集成测试也可以直接打本机 `duotodo_test` 库（CI 上再挂 MySQL service），
+      这样不用 Docker 也能验 —— 见 P1「集成测试」
 
 - [ ] **申请微信订阅消息模板** —— 小程序后台申请一次性订阅模板，拿到 **模板 id** 和**字段名**
       *怎么验*：模板的字段名和 `app.wechat.subscribe.field-name/field-goal/field-time/field-status` 完全一致；`thing` 类字段 ≤ 20 字

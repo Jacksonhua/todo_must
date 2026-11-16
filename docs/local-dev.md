@@ -173,9 +173,11 @@ node miniprogram/test/index.js   # 前端测试（零依赖）
 
 | 现象 | 原因 |
 |---|---|
+| **Cannot send network request to localhost** | **系统代理开着**（Clash Verge 等），开发者工具把请求塞给了代理，代理连不上 localhost。<br/>修：开发者工具 **「···」→ 设置 → 安全 → 代理设置 → 选「不代理」**；或关掉代理软件的「系统代理」开关；或 `config.js` 改用局域网 IP |
 | 启动报「未配置 app.jwt.secret」 | `JWT_SECRET` 没设或短于 32 字节 —— 这是**故意的**，弱密钥比不启动更糟 |
 | 启动报「端口 3306 连接失败」 | `DB_*` 不对，或 MySQL 服务没起 |
 | 微信弹窗不出现 | `SUBSCRIBE_TEMPLATE_ID` 没配（前端 `config.js`）→ 前端会跳过弹窗直接建关系 |
 | 推送报 `47003` | 模板 id 或**字段名**和微信后台对不上 —— 看 `docs/todo.md` 的 P0 |
 | 推送报 `43101` | 微信侧额度用完了（服务端计数偏高）→ 看 `docs/todo.md` 的技术债「额度对账」 |
 | 小程序请求 404/域名非法 | 开发者工具没勾「不校验合法域名」，或 `config.js` 的地址错了 |
+| 真机调试连不上 | 手机访问不到 `127.0.0.1` —— `config.js` 改成电脑的局域网 IP（`ipconfig` 查） |

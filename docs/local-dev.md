@@ -93,17 +93,24 @@ mvn spring-boot:run    # 启动
 ## 4. 起小程序
 
 1. 微信开发者工具 → 导入项目 → 目录选 `miniprogram/`
-2. **如果报"不在 request 合法域名列表中"** —— 二选一：
-   - 项目里已经把 `project.config.json` 的 `urlCheck` 设成 `false`（**重新编译一次**即可生效）；
-   - 或者手动勾：开发者工具 → **详情 → 本地设置 → 不校验合法域名、web-view（业务域名）、TLS 版本以及 HTTPS 证书**
-3. `miniprogram/config.js` 里改 `BASE_URL`：
+2. **必做：详情 → 本地设置 → 勾选「不校验合法域名、web-view（业务域名）、TLS 版本以及 HTTPS 证书」**
+   —— 不勾会报 `request:fail url not in domain list` 或
+   `Cannot send network request to localhost`，而且 **Network 面板里看不到任何请求**
+   （请求在离开开发者工具之前就被拦了）
+   > `project.config.json` 里的 `urlCheck: false` 理论上是等价的，但**开发者工具的 UI 设置优先级更高**，
+   > 存在用户目录里，会覆盖项目文件 —— 所以**必须手动勾**
+3. **必做：配 AppID** —— `project.config.json` 的 `appid` 填你的真实 AppID
+   （开发者工具里「详情 → 基本信息」也能改）。游客模式（`touristappid`）下 `wx.login` 不可用，
+   登录请求根本发不出去
+4. `miniprogram/config.js` 里改 `BASE_URL`：
    - **模拟器**：`http://127.0.0.1:8080`（默认就是）
    - **真机调试**：改成**电脑的局域网 IP**，比如 `http://192.168.1.4:8080`
      （手机访问不到 `127.0.0.1`；查 IP：PowerShell 里 `ipconfig`）
      后端默认监听所有网卡，**不用**改后端配置；手机和电脑要在同一个 Wi-Fi 下
-4. `miniprogram/config.js` 里把 `SUBSCRIBE_TEMPLATE_ID` 填上（和后端一致）；
+5. `miniprogram/config.js` 里把 `SUBSCRIBE_TEMPLATE_ID` 填上（和后端一致）；
    留空的话前端会跳过订阅弹窗直接建关系（本地开发方便，但没有微信推送）
-5. **后端要先起来**（§3），否则小程序会报"网络好像不太通"
+6. **后端要先起来**（§3），否则小程序会报"网络好像不太通"
+7. 改完 `config.js` 要**重新编译**，否则跑的还是旧 bundle
 
 ---
 

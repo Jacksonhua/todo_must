@@ -27,8 +27,9 @@ Page({
     wx.login({
       success: function (loginRes) {
         if (!loginRes.code) {
+          // 拿不到 code 基本只有一个原因：AppID 没配（游客模式下 wx.login 不可用）
           this.setData({ submitting: false })
-          wx.showToast({ title: '拿不到登录凭证', icon: 'none' })
+          wx.showToast({ title: '拿不到登录凭证，请检查 AppID 配置', icon: 'none' })
           return
         }
         request
@@ -53,7 +54,7 @@ Page({
       }.bind(this),
       fail: function () {
         this.setData({ submitting: false })
-        wx.showToast({ title: '登录失败，再试一次', icon: 'none' })
+        wx.showToast({ title: '登录失败，请检查 AppID 配置', icon: 'none' })
       }
     })
   }

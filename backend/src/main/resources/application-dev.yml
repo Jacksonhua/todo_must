@@ -3,3 +3,14 @@ logging:
   level:
     com.duotodo: DEBUG
     com.duotodo.mapper: DEBUG
+
+# 开发期打开 Tomcat 访问日志：调小程序联调时能直接看到请求有没有到后端、
+# 是什么路径、什么状态码。日志落在 target/tomcat-access.log。
+server:
+  tomcat:
+    accesslog:
+      enabled: true
+      directory: ${user.dir}/target
+      prefix: tomcat-access
+      suffix: .log
+      pattern: '%h %l %u %t "%r" %s %b %Dms'

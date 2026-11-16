@@ -180,7 +180,8 @@ node miniprogram/test/index.js   # 前端测试（零依赖）
 
 | 现象 | 原因 |
 |---|---|
-| **Cannot send network request to localhost** | **系统代理开着**（Clash Verge 等），开发者工具把请求塞给了代理，代理连不上 localhost。<br/>修：开发者工具 **「···」→ 设置 → 安全 → 代理设置 → 选「不代理」**；或关掉代理软件的「系统代理」开关；或 `config.js` 改用局域网 IP |
+| **Cannot send network request to localhost** | **Windows 系统代理开着**（Clash Verge 等）。开发者工具的渲染进程会把"连自己的本地代理"也交给系统代理，Clash 拒绝转发 localhost → 这句报错。<br/>**而且 Network 面板里一条请求都没有、8080 端口上一点连接都没有** —— 请求死在开发者工具内部，连 TCP 都没建。<br/>修：`Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings' -Name ProxyEnable -Value 0`，然后**完全退出开发者工具再打开**。<br/>💡 **真机调试不受影响**（真机直连电脑的局域网 IP，不经过开发者工具的代理）—— 所以手机能用、模拟器不能用，就是这个原因 |
+| 开发者工具 → 本地设置 里找不到「不校验合法域名」 | 新版 UI 位置变了。**关键是让模拟器能发请求**：关掉系统代理后，通常不用勾也能通。真机则完全不需要这个开关 |
 | 启动报「未配置 app.jwt.secret」 | `JWT_SECRET` 没设或短于 32 字节 —— 这是**故意的**，弱密钥比不启动更糟 |
 | 启动报「端口 3306 连接失败」 | `DB_*` 不对，或 MySQL 服务没起 |
 | 微信弹窗不出现 | `SUBSCRIBE_TEMPLATE_ID` 没配（前端 `config.js`）→ 前端会跳过弹窗直接建关系 |

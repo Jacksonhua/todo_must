@@ -4,7 +4,7 @@
 }
 
 .login-hero {
-  padding: 120rpx 48rpx 64rpx;
+  padding: 140rpx 48rpx 72rpx;
   text-align: center;
 }
 
@@ -19,8 +19,4 @@
   font-size: 27rpx;
   color: var(--ink-2);
   line-height: 1.7;
-}
-
-.login-input {
-  margin: 32rpx 0 40rpx;
 }

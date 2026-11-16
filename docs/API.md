@@ -2,6 +2,21 @@
 
 REST · 前缀 `/api/v1` · 统一响应 `{ code, msg, data }` · 认证：`Authorization: Bearer <jwt>`
 
+## 当前用户
+
+```
+POST /users/profile
+  body: { nickname?, avatarUrl? }     // 都可空；avatarUrl 必须是服务端发出去的 /uploads/ 路径
+  → data: { userId, nickname, avatarUrl }
+
+POST /users/avatar                   (multipart，字段名 file)
+  → data: { url }                    // 相对路径，如 /uploads/xxx.png；前端拼自己的域名
+```
+
+> 微信的 `chooseAvatar` 给的是**手机本地临时路径**，必须上传上来才能存。
+> 服务端只接受 `/uploads/` 开头的路径（防止客户端塞任意 URL）。
+> 上限 2MB，只接受 png/jpg/jpeg/gif/webp。
+
 ## 认证
 
 ```

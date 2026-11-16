@@ -43,6 +43,12 @@ spring:
           max-idle: 8
           min-idle: 1
 
+  servlet:
+    multipart:
+      # 头像上传上限，和 app.upload.max-avatar-bytes 保持一致
+      max-file-size: 2MB
+      max-request-size: 4MB
+
 mybatis-plus:
   mapper-locations: classpath*:/mapper/**/*.xml
   configuration:
@@ -62,8 +68,8 @@ app:
     expire-days: 7
     issuer: duotodo
   wx:
-    appid: ${WX_APPID:}
-    secret: ${WX_SECRET:}
+    appid: ${WX_APPID:wx91271f406653953a}
+    secret: ${WX_SECRET:c1e345792079f4d496065213c025f541}
     session-key-ttl-days: 7
   invite:
     expire-days: 7

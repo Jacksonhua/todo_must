@@ -11,6 +11,52 @@
       </view>
     </view>
 
+    <!-- 设置资料 -->
+    <view class="section fade-in">
+      <view class="section-title"><text class="dot dot-brand"></text>我的资料</view>
+
+      <view wx:if="{{!editing}}" class="card">
+        <view class="row-between">
+          <view class="grow">
+            <view class="title">昵称与头像</view>
+            <view class="meta">现在是「{{nickname}}」</view>
+          </view>
+          <button class="btn btn-ghost btn-small" bindtap="onEdit">修改</button>
+        </view>
+      </view>
+
+      <view wx:else class="card">
+        <view class="field-label">头像</view>
+        <view class="row">
+          <image wx:if="{{draftAvatar}}" class="avatar avatar-lg avatar-img" src="{{draftAvatar}}" mode="aspectFill" />
+          <view wx:else class="avatar avatar-lg" style="background: {{avatarBg}}">{{avatarInitial}}</view>
+          <button class="btn btn-ghost btn-small" open-type="chooseAvatar" bind:chooseavatar="onChooseAvatar">
+            选微信头像
+          </button>
+        </view>
+
+        <view class="field-label">昵称</view>
+        <input
+          class="input"
+          type="nickname"
+          placeholder="点一下可以从微信昵称里选"
+          maxlength="32"
+          value="{{draftNickname}}"
+          bindinput="onNicknameInput"
+        />
+
+        <view class="actions">
+          <button class="btn btn-quiet grow" bindtap="onCancel">算了</button>
+          <button
+            class="btn btn-primary grow"
+            bindtap="onSave"
+            loading="{{saving}}"
+            disabled="{{saving}}"
+          >保存</button>
+        </view>
+      </view>
+    </view>
+
     <view wx:if="{{asSupervised.length > 0}}" class="section fade-in">
       <view class="section-title"><text class="dot dot-brand"></text>监督我的人</view>
       <view wx:for="{{asSupervised}}" wx:key="supervisorId" class="card">

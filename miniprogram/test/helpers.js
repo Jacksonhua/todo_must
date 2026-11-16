@@ -8,6 +8,8 @@
 function stubWx(responder) {
   const state = {
     requestOptions: null,
+    uploadOptions: null,
+    uploadResponder: null,
     toast: null,
     modal: null,
     navigateUrl: null,
@@ -26,6 +28,12 @@ function stubWx(responder) {
       state.requestOptions = options
       if (responder) {
         responder(options)
+      }
+    },
+    uploadFile: function (options) {
+      state.uploadOptions = options
+      if (state.uploadResponder) {
+        state.uploadResponder(options)
       }
     },
     requestSubscribeMessage: function (options) {

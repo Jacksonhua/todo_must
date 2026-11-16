@@ -22,6 +22,7 @@ public class AppProperties {
     private final Invite invite = new Invite();
     private final Wechat wechat = new Wechat();
     private final RateLimit rateLimit = new RateLimit();
+    private final Upload upload = new Upload();
 
     @Getter
     @Setter
@@ -135,5 +136,19 @@ public class AppProperties {
 
         /** 邀请码枚举防护的窗口（秒）。 */
         private int invitationWindowSeconds = 60;
+    }
+
+    @Getter
+    @Setter
+    public static class Upload {
+
+        /** 头像存哪（本地目录）。多实例部署要换成对象存储。 */
+        private String directory = "uploads";
+
+        /** 头像的 URL 前缀。客户端只允许提交这个前缀开头的路径。 */
+        private String urlPrefix = "/uploads/";
+
+        /** 单张头像的大小上限（字节）。 */
+        private long maxAvatarBytes = 2L * 1024 * 1024;
     }
 }

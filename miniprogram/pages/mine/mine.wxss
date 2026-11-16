@@ -7,6 +7,25 @@
   font-size: 40rpx;
 }
 
+.field-label {
+  font-size: 26rpx;
+  color: var(--ink-2);
+  margin: 32rpx 0 14rpx;
+}
+
+.actions {
+  display: flex;
+  margin-top: 36rpx;
+}
+
+.actions .btn {
+  margin-right: 20rpx;
+}
+
+.actions .btn:last-child {
+  margin-right: 0;
+}
+
 .footer {
   padding: 32rpx 24rpx 8rpx;
 }

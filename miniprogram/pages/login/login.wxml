@@ -6,16 +6,8 @@
   </view>
 
   <view class="card card-pad-lg">
-    <view class="title">取个昵称（可以留空）</view>
-    <view class="meta">TA 看到的就是这个名字</view>
-
-    <input
-      class="input login-input"
-      placeholder="比如：小明"
-      maxlength="32"
-      value="{{nickname}}"
-      bindinput="onNicknameInput"
-    />
+    <view class="title">不用填什么</view>
+    <view class="meta">进来之后，昵称和头像在「我的」里一键就能改成你微信里的那个</view>
 
     <button
       class="btn btn-primary btn-block"

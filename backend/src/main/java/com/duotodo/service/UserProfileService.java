@@ -1,0 +1,46 @@
+package com.duotodo.service;
+
+import com.duotodo.common.AppProperties;
+import com.duotodo.common.BusinessException;
+import com.duotodo.common.ErrorCode;
+import com.duotodo.dto.UserProfileRequest;
+import com.duotodo.dto.UserView;
+import com.duotodo.entity.SysUser;
+import com.duotodo.mapper.SysUserMapper;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * 当前用户的资料：昵称与头像。
+ */
+@Service
+@RequiredArgsConstructor
+public class UserProfileService {
+
+    private final SysUserMapper sysUserMapper;
+    private final AppProperties appProperties;
+
+    @Transactional(rollbackFor = Exception.class)
+    public UserView updateProfile(Long userId, UserProfileRequest request) {
+        SysUser user = sysUserMapper.selectById(userId);
+        if (user == null) {
+            throw new BusinessException(ErrorCode.USER_NOT_FOUND);
+        }
+
+        if (request.nickname() != null && !request.nickname().isBlank()) {
+            user.setNickname(request.nickname().trim());
+        }
+        if (request.avatarUrl() != null && !request.avatarUrl().isBlank()) {
+            // 头像路径必须是我们自己发出去的（/uploads/ 开头）——
+            // 否则客户端可以塞任意 URL 进来
+            if (!request.avatarUrl().startsWith(appProperties.getUpload().getUrlPrefix())) {
+                throw new BusinessException(ErrorCode.AVATAR_PATH_INVALID);
+            }
+            user.setAvatarUrl(request.avatarUrl());
+        }
+
+        sysUserMapper.updateById(user);
+        return new UserView(user.getId(), user.getNickname(), user.getAvatarUrl());
+    }
+}

@@ -54,7 +54,14 @@ public enum ErrorCode {
 
     // 503 外部依赖失败
     WECHAT_API_ERROR(50301, "微信接口调用失败"),
-    QUOTA_DEDUCT_FAILED(50302, "额度扣减失败");
+    QUOTA_DEDUCT_FAILED(50302, "额度扣减失败"),
+
+    // 422 头像相关（放在 422 段：都是"请求内容不合法"）
+    AVATAR_EMPTY(42206, "头像文件是空的"),
+    AVATAR_TOO_LARGE(42207, "头像太大了"),
+    AVATAR_TYPE_NOT_ALLOWED(42208, "只支持 png/jpg/gif/webp"),
+    AVATAR_PATH_INVALID(42209, "头像路径不合法"),
+    AVATAR_STORE_FAILED(42210, "头像保存失败");
 
     private final int code;
     private final String defaultMessage;

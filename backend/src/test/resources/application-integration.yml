@@ -1,0 +1,33 @@
+# 集成测试配置：打**真实的** MySQL（不是 Testcontainers）。
+#
+# 为什么不用 Testcontainers：开发机上没有 Docker，而并发相关的正确性
+# （唯一键、条件扣减、幂等）恰恰是 mock 测不出来、必须打真库验的部分。
+#
+# 跑法：
+#   mvn -q verify -Pintegration
+#   库/账号走环境变量，默认 duotodo_test / duotodo
+spring:
+  datasource:
+    # characterEncoding 是【Java 字符集名】(UTF-8)，不是 MySQL 的字符集名 (utf8mb4)
+    url: jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/${DB_NAME_TEST:duotodo_test}?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: ${DB_USER:duotodo}
+    password: ${DB_PASSWORD:}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 20
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    # 测试库每次跑都从干净状态开始
+    clean-disabled: false
+
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+
+logging:
+  level:
+    com.duotodo: INFO

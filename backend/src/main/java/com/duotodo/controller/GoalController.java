@@ -3,6 +3,7 @@ package com.duotodo.controller;
 import com.duotodo.common.R;
 import com.duotodo.dto.CompleteGoalRequest;
 import com.duotodo.dto.CompleteGoalView;
+import com.duotodo.dto.GoalTitleRequest;
 import com.duotodo.dto.GoalView;
 import com.duotodo.dto.PostponeGoalRequest;
 import com.duotodo.security.LoginUser;
@@ -48,5 +49,18 @@ public class GoalController {
                                  @Valid @RequestBody PostponeGoalRequest request,
                                  @AuthenticationPrincipal LoginUser user) {
         return R.ok(goalService.postpone(user.userId(), goalId, request.newDueDate(), request.title()));
+    }
+
+    /**
+     * 改当前目标的标题。
+     *
+     * <p>打卡后当前目标就是「明天那一条」，用户常常想顺手改个措辞。
+     * 只改标题：不动到期日、不产生事件、不推送。
+     */
+    @PostMapping("/{goalId}/title")
+    public R<GoalView> rename(@PathVariable Long goalId,
+                              @Valid @RequestBody GoalTitleRequest request,
+                              @AuthenticationPrincipal LoginUser user) {
+        return R.ok(goalService.renameGoal(user.userId(), goalId, request.title()));
     }
 }

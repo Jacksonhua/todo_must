@@ -62,6 +62,12 @@ public class GoalService {
         LocalDateTime now = LocalDateTime.now(clock);
         LocalDate today = now.toLocalDate();
 
+        // 只能打**今天的**卡。今天打完卡之后，当前目标就是明天那一条；
+        // 不拦的话用户能在同一天里连着打卡，把链条一路顶到后天、大后天。
+        if (goal.getDueDate() != null && goal.getDueDate().isAfter(today)) {
+            throw new BusinessException(ErrorCode.GOAL_NOT_DUE_YET);
+        }
+
         // 1. 打卡记录
         Completion completion = new Completion();
         completion.setGoalId(goalId);
@@ -119,6 +125,33 @@ public class GoalService {
             throw new BusinessException(ErrorCode.GOAL_ALREADY_COMPLETED);
         }
         return goal;
+    }
+
+    /**
+     * 改当前目标的标题。
+     *
+     * <p>打完今天的卡后，当前目标就变成「明天那一条」。用户经常想顺手改一下措辞
+     * （"背单词" → "背 50 个"），但**不该为此产生改期事件** ——
+     * 日期没动，监督者也没有可执行的动作。所以这里只写 title 一列。
+     *
+     * <p>只有目标的归属人（被监督者）能改。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public GoalView renameGoal(Long userId, Long goalId, String title) {
+        if (title == null || title.isBlank()) {
+            throw new BusinessException(ErrorCode.GOAL_TITLE_EMPTY);
+        }
+        Goal goal = getGoal(userId, goalId);
+        String trimmed = title.trim();
+
+        // 只写变化的字段 —— 不能把整行覆盖回去，status/completedAt 会被冲掉
+        Goal patch = new Goal();
+        patch.setId(goalId);
+        patch.setTitle(trimmed);
+        goalMapper.updateById(patch);
+
+        goal.setTitle(trimmed);
+        return GoalView.from(goal);
     }
 
     /**

@@ -146,4 +146,45 @@ class GoalControllerTest extends AbstractControllerTest {
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value(42203));
     }
+
+    @Test
+    @DisplayName("改标题：返回改过的目标")
+    void renameReturnsGoal() throws Exception {
+        when(goalService.renameGoal(7L, 100L, "背 50 个"))
+                .thenReturn(new GoalView(100L, "背 50 个", LocalDate.of(2026, 11, 15), GoalStatus.ACTIVE));
+
+        mockMvc.perform(post("/api/v1/goals/100/title")
+                        .header("Authorization", "Bearer good-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"背 50 个\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.title").value("背 50 个"))
+                // 只改标题，到期日不动
+                .andExpect(jsonPath("$.data.dueDate").value("2026-11-15"));
+    }
+
+    @Test
+    @DisplayName("改标题：空标题 → 40001")
+    void renameRequiresTitle() throws Exception {
+        mockMvc.perform(post("/api/v1/goals/100/title")
+                        .header("Authorization", "Bearer good-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"  \"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40001));
+    }
+
+    @Test
+    @DisplayName("打卡：还没到期 → 42211")
+    void completeRejectsFutureGoal() throws Exception {
+        doThrow(new BusinessException(ErrorCode.GOAL_NOT_DUE_YET))
+                .when(goalService).complete(7L, 100L, null, "跑步");
+
+        mockMvc.perform(post("/api/v1/goals/100/complete")
+                        .header("Authorization", "Bearer good-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nextTitle\":\"跑步\"}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value(42211));
+    }
 }

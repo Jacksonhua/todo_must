@@ -172,6 +172,100 @@ test('首页：我监督的卡片带着 supervisorId —— 否则看动态会�
   })
 })
 
+test('首页：还没到期的目标不给打卡按钮 —— 今天打完卡后当前目标是明天那条', function () {
+  const format = require('../utils/format.js')
+  const today = format.todayKey()
+  const tomorrow = format.plusDays(today, 1)
+
+  helpers.stubWx(function (options) {
+    options.success({
+      data: {
+        code: 0,
+        data: {
+          asSupervised: [
+            { supervisorId: 9, supervisorNickname: '小明', currentGoal: { id: 100, dueDate: today, title: '背单词' } },
+            { supervisorId: 10, supervisorNickname: '小红', currentGoal: { id: 200, dueDate: tomorrow, title: '跑步' } }
+          ],
+          asSupervisor: []
+        }
+      }
+    })
+  })
+  const page = helpers.instantiate(helpers.loadPage('../pages/index/index.js'))
+
+  return page.load().then(function () {
+    // 今天到期 → 可以打
+    assertEqual(page.data.asSupervised[0].canCheckIn, true)
+    // 明天到期 → 不能提前打，否则能在同一天里把链条一路顶到后天
+    assertEqual(page.data.asSupervised[1].canCheckIn, false)
+  })
+})
+
+test('首页：过期没打的目标仍然可以补打', function () {
+  const format = require('../utils/format.js')
+  const yesterday = format.plusDays(format.todayKey(), -1)
+
+  helpers.stubWx(function (options) {
+    options.success({
+      data: {
+        code: 0,
+        data: {
+          asSupervised: [
+            { supervisorId: 9, supervisorNickname: '小明', currentGoal: { id: 100, dueDate: yesterday, title: '背单词' } }
+          ],
+          asSupervisor: []
+        }
+      }
+    })
+  })
+  const page = helpers.instantiate(helpers.loadPage('../pages/index/index.js'))
+
+  return page.load().then(function () {
+    assertEqual(page.data.asSupervised[0].canCheckIn, true)
+  })
+})
+
+test('首页：改明天的目标 —— 只提交标题，不动到期日', function () {
+  const requests = []
+  helpers.stubWx(function (options) {
+    requests.push(options)
+    options.success({ data: { code: 0, data: {} } })
+  })
+  const page = helpers.instantiate(helpers.loadPage('../pages/index/index.js'))
+
+  page.onEditGoal({ currentTarget: { dataset: { goalid: 100, title: '跑步' } } })
+  assertEqual(page.data.editingGoalId, 100)
+  assertEqual(page.data.draftTitle, '跑步')
+
+  page.onDraftTitleInput({ detail: { value: '  跑 5 公里  ' } })
+  return page.onSaveTitle({ currentTarget: { dataset: { goalid: 100 } } }).then(function () {
+    const save = requests.filter(function (r) {
+      return r.url.indexOf('/title') > 0
+    })[0]
+    assertEqual(save !== undefined, true)
+    assertEqual(save.url.indexOf('/api/v1/goals/100/title') > 0, true)
+    // 去首尾空格，且只有 title 一个字段
+    assertEqual(save.data.title, '跑 5 公里')
+    assertEqual(Object.keys(save.data).length, 1)
+    assertEqual(page.data.editingGoalId, '')
+  })
+})
+
+test('首页：标题留空就不发请求', function () {
+  const requests = []
+  helpers.stubWx(function (options) {
+    requests.push(options)
+    options.success({ data: { code: 0, data: {} } })
+  })
+  const page = helpers.instantiate(helpers.loadPage('../pages/index/index.js'))
+
+  page.onEditGoal({ currentTarget: { dataset: { goalid: 100, title: '跑步' } } })
+  page.onDraftTitleInput({ detail: { value: '   ' } })
+  page.onSaveTitle({ currentTarget: { dataset: { goalid: 100 } } })
+
+  assertEqual(requests.length, 0)
+})
+
 // ---------- 我的 ----------
 
 test('我的：加载当前用户与关系', function () {

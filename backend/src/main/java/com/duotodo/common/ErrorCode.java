@@ -64,7 +64,16 @@ public enum ErrorCode {
     AVATAR_TOO_LARGE(42207, "头像太大了"),
     AVATAR_TYPE_NOT_ALLOWED(42208, "只支持 png/jpg/gif/webp"),
     AVATAR_PATH_INVALID(42209, "头像路径不合法"),
-    AVATAR_STORE_FAILED(42210, "头像保存失败");
+    AVATAR_STORE_FAILED(42210, "头像保存失败"),
+
+    /**
+     * 还没到这一天就打卡。
+     *
+     * <p>今天打完卡之后，当前目标就是**明天**那一条。如果不拦，
+     * 用户可以在同一天里连续打卡，把目标链一路顶到后天、大后天 ——
+     * 「每天一个目标」这件事就没了。
+     */
+    GOAL_NOT_DUE_YET(42211, "还没到这一天，不能提前打卡");
 
     private final int code;
     private final String defaultMessage;

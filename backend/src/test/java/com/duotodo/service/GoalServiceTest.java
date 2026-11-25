@@ -3,6 +3,7 @@ package com.duotodo.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -310,6 +311,92 @@ class GoalServiceTest {
         CompleteGoalView view = goalService.complete(SUPERVISED_ID, 100L, null, "跑步");
 
         assertThat(view.nextGoal().dueDate()).isEqualTo(LocalDate.of(2026, 11, 14));
+    }
+
+    @Test
+    @DisplayName("打卡：明天的目标不能提前打 → 42211")
+    void completeRejectedForFutureGoal() {
+        Goal tomorrow = activeGoal();
+        tomorrow.setDueDate(LocalDate.of(2026, 11, 15));
+        when(goalMapper.selectById(100L)).thenReturn(tomorrow);
+
+        assertThatThrownBy(() -> goalService.complete(SUPERVISED_ID, 100L, null, "跑步"))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.GOAL_NOT_DUE_YET);
+
+        // 一条记录都不能写：不能因为"打完再说"把链条往前顶
+        verify(completionMapper, never()).insert(any(Completion.class));
+        verify(goalMapper, never()).insert(any(Goal.class));
+    }
+
+    @Test
+    @DisplayName("打卡：今天到期的可以打（边界）")
+    void completeAllowedOnDueDate() {
+        Goal today = activeGoal();
+        today.setDueDate(LocalDate.of(2026, 11, 14));
+        when(goalMapper.selectById(100L)).thenReturn(today);
+
+        CompleteGoalView view = goalService.complete(SUPERVISED_ID, 100L, null, "跑步");
+
+        assertThat(view.nextGoal().dueDate()).isEqualTo(LocalDate.of(2026, 11, 15));
+    }
+
+    // ---------- 改目标标题 ----------
+
+    @Test
+    @DisplayName("改标题：只改标题，到期日和状态不动，也不产生事件")
+    void renameChangesOnlyTitle() {
+        when(goalMapper.selectById(100L)).thenReturn(activeGoal());
+
+        GoalView view = goalService.renameGoal(SUPERVISED_ID, 100L, "  背 50 个  ");
+
+        // 去掉首尾空格
+        assertThat(view.title()).isEqualTo("背 50 个");
+        assertThat(view.dueDate()).isEqualTo(LocalDate.of(2026, 11, 14));
+        assertThat(view.status()).isEqualTo(GoalStatus.ACTIVE);
+
+        ArgumentCaptor<Goal> captor = ArgumentCaptor.forClass(Goal.class);
+        verify(goalMapper).updateById(captor.capture());
+        // 只写 id + title，不碰 status/completedAt
+        assertThat(captor.getValue().getId()).isEqualTo(100L);
+        assertThat(captor.getValue().getTitle()).isEqualTo("背 50 个");
+        assertThat(captor.getValue().getStatus()).isNull();
+
+        verify(eventMapper, never()).insert(any(Event.class));
+    }
+
+    @Test
+    @DisplayName("改标题：空标题 → 42202")
+    void renameRejectsBlankTitle() {
+        assertThatThrownBy(() -> goalService.renameGoal(SUPERVISED_ID, 100L, "   "))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.GOAL_TITLE_EMPTY);
+    }
+
+    @Test
+    @DisplayName("改标题：不是自己的目标 → 40302")
+    void renameRejectedForOtherOwner() {
+        when(goalMapper.selectById(100L)).thenReturn(activeGoal());
+
+        assertThatThrownBy(() -> goalService.renameGoal(SUPERVISOR_ID, 100L, "跑步"))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.NOT_GOAL_OWNER);
+    }
+
+    @Test
+    @DisplayName("改标题：已经打过卡的目标不能改 → 40901")
+    void renameRejectedForCompletedGoal() {
+        Goal done = activeGoal();
+        done.setStatus(GoalStatus.COMPLETED);
+        when(goalMapper.selectById(100L)).thenReturn(done);
+
+        assertThatThrownBy(() -> goalService.renameGoal(SUPERVISED_ID, 100L, "跑步"))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.GOAL_ALREADY_COMPLETED);
     }
 
     // ---------- 改期 ----------

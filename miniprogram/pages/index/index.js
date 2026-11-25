@@ -11,6 +11,10 @@ Page({
     todayLabel: '',
     greeting: '',
     heroText: '找个搭子，做个约定',
+    // 正在改标题的那条目标（内联编辑）
+    editingGoalId: '',
+    draftTitle: '',
+    savingTitle: false,
     asSupervised: [],
     asSupervisor: []
   },
@@ -111,14 +115,69 @@ Page({
 
   onInvite: function () {
     wx.navigateTo({ url: '/pages/invite/invite' })
+  },
+
+  // ---------- 改明天那条目标的标题 ----------
+
+  onEditGoal: function (e) {
+    this.setData({
+      editingGoalId: e.currentTarget.dataset.goalid,
+      draftTitle: e.currentTarget.dataset.title || ''
+    })
+  },
+
+  onDraftTitleInput: function (e) {
+    this.setData({ draftTitle: e.detail.value })
+  },
+
+  onCancelEdit: function () {
+    this.setData({ editingGoalId: '', draftTitle: '' })
+  },
+
+  /**
+   * 只改标题：不动到期日、不产生事件、不推送。
+   *
+   * <p>打完今天的卡之后，当前目标就是「明天那一条」，用户常想顺手改个措辞。
+   */
+  onSaveTitle: function (e) {
+    var self = this
+    var goalId = e.currentTarget.dataset.goalid
+    var title = (this.data.draftTitle || '').trim()
+    if (!goalId) {
+      return
+    }
+    if (!title) {
+      wx.showToast({ title: '目标不能为空', icon: 'none' })
+      return
+    }
+    if (this.data.savingTitle) {
+      return
+    }
+    this.setData({ savingTitle: true })
+
+    return request
+      .post('/api/v1/goals/' + goalId + '/title', { title: title })
+      .then(function () {
+        self.setData({ savingTitle: false, editingGoalId: '', draftTitle: '' })
+        wx.showToast({ title: '改好了', icon: 'success' })
+        self.load()
+      })
+      .catch(function () {
+        self.setData({ savingTitle: false })
+      })
   }
 })
 
 function mapSupervised(item) {
   var face = avatar.avatarOf(item.supervisorNickname, item.supervisorId)
+  var goal = item.currentGoal
   return Object.assign({}, item, {
-    hasGoal: !!item.currentGoal,
-    dueLabel: format.dueLabel(item.currentGoal ? item.currentGoal.dueDate : null),
+    hasGoal: !!goal,
+    dueLabel: format.dueLabel(goal ? goal.dueDate : null),
+    // 只有**到期日不晚于今天**的目标才能打卡。
+    // 今天打完卡后当前目标就是明天那一条 —— 不拦的话用户能连着打，
+    // 把链条一路顶到后天。后端也会拒（42211），这里只是别把按钮亮出来。
+    canCheckIn: !!goal && goal.dueDate <= format.todayKey(),
     // 服务端存的是相对路径（/uploads/xxx.jpg），<image src> 要绝对地址
     supervisorAvatarUrl: url.absolute(item.supervisorAvatarUrl),
     supervisorAvatarInitial: face.initial,

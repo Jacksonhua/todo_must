@@ -169,7 +169,11 @@ view, text, button, input, textarea {
 .avatar-lg { width: 112rpx; height: 112rpx; font-size: 44rpx; margin-right: 28rpx; }
 .avatar-sm { width: 52rpx; height: 52rpx; font-size: 24rpx; margin-right: 14rpx; }
 
-.avatar-img { border-radius: 50%; }
+/*
+ * <image> 用 .avatar 那套 flex 居中是不对的 —— 图片是单元素，
+ * 不是"里面放个字母的容器"。给它 block 让宽高直接生效。
+ */
+.avatar-img { display: block; border-radius: 50%; }
 
 /* ---------- 标签 ---------- */
 

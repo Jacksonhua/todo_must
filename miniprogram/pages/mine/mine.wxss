@@ -37,3 +37,11 @@
 .link {
   font-size: 26rpx;
 }
+
+/* 版本戳：只在排查"手机上是不是旧包"时看，所以要小、要淡 */
+.build-stamp {
+  text-align: center;
+  margin-top: 8rpx;
+  font-size: 22rpx;
+  opacity: 0.6;
+}

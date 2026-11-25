@@ -869,6 +869,61 @@ AppSecret / DB 口令 / JWT 密钥已经进了 git 历史（`8dc3836` 及之后�
 
 ---
 
+### ☑ T-030 头像还是空白：这次是"手机根本没请求那张图"
+
+**背景** T-027 修完头像（相对路径 → 绝对地址）之后，用户报"还是有问题，返回
+`url: "/uploads/c2f43da3....jpg"`，但是显示空白"。
+
+**排查过程（这次没靠猜）**
+
+后端开了 Tomcat 访问日志，里面带**来源 IP**。翻 `tomcat-access.2026-11-25.log`：
+
+```
+192.168.1.3  POST /api/v1/users/avatar   200   ← 手机：上传成功
+192.168.1.3  POST /api/v1/users/profile  200
+192.168.1.3  GET  /api/v1/auth/me        200   ← 返回 143 字节，带 avatarUrl
+192.168.1.3  GET  /api/v1/me/relations   200
+（此后没有任何 /uploads 请求）
+
+127.0.0.1    GET  /uploads/c2f43da3....jpg  200 5150   ← 我的 curl
+192.168.1.4  GET  /uploads/c2f43da3....jpg  200 5150   ← 我的 curl
+```
+
+结论直接成立：**手机从头到尾没请求过这张图。**
+
+`<image src="/uploads/xxx.jpg">` 在小程序里会被当成**包内本地文件**，
+不联网、直接失败、留一个空白圆 —— 所以服务端日志里一条请求都没有。
+而 `/auth/me` 明明返回了 avatarUrl、`absolute()` 明明写了却没生效，
+只有一个解释：**手机上跑的是 T-027 之前的包**（那版存的是 `draftAvatar`，没过 `absolute()`）。
+
+**所以真正的教训不是"再修一次代码"，是"没有手段区分'代码没改对'和'包没更新'"。**
+
+**这一轮改了什么**
+
+1. **`config.js` 加版本戳** `APP_VERSION` / `BUILD_TIME`，「我的」页底部显示
+   `v1.0.5 · 2026-11-25 22:00`。手机上对不上就是旧包，不用再猜
+2. **`<image>` 全挂 `binderror`**，失败就退回渐变首字母头像，并把失败地址打到 vConsole。
+   永远不留空白圆 —— 空白既难看，又让人以为"头像功能坏了"
+3. **`/uploads/**` 的响应头去掉了 `charset`**：
+   `server.servlet.encoding.force: true` 会把 `charset=UTF-8` 加到**所有**响应上，
+   连 JPEG 都变成 `Content-Type: image/jpeg;charset=UTF-8`。
+   图片是二进制，带 charset 是错的；配合 Spring Security 默认的
+   `X-Content-Type-Options: nosniff`（"别猜，严格信这个头"），部分客户端会直接放弃解码。
+   改成 `force-request: true` + `force-response: false`，JSON 仍然是 UTF-8（RFC 8259 默认）
+4. `.avatar-img` 加 `display: block` —— `<image>` 不是"里面放个字母的容器"，
+   套 `.avatar` 那套 flex 居中没意义
+
+**验收标准**
+- Given 头像加载失败，When 渲染，Then 显示渐变首字母，不留空白圆
+- Given 「我的」页，When 看底部，Then 有版本号和构建时间
+- Given `/uploads/xxx.jpg`，When 看响应头，Then `Content-Type: image/jpeg`（无 charset）
+- Given 接口返回 JSON，When 看响应体，Then 中文正常
+
+**排查手册** 已写进 `docs/local-dev.md` §5.6：**先看访问日志里有没有手机的请求**，
+没有就去查包，不要查网络。
+
+---
+
 ## 依赖关系与建议顺序
 
 ```

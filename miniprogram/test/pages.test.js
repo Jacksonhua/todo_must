@@ -110,8 +110,46 @@ test('首页：头像相对路径转成绝对地址', function () {
   })
 })
 
-test('首页：我监督的卡片带着 supervisorId —— 否则看动态会拼出 undefined', function () {
-  const state = helpers.stubWx(function (options) {
+test('首页：头像加载失败 → 退回首字母，不留一个空白圆', function () {
+  helpers.stubWx(function () {})
+  const page = helpers.instantiate(helpers.loadPage('../pages/index/index.js'), {
+    asSupervisor: [
+      {
+        supervisedId: 7,
+        supervisedAvatarUrl: 'http://x/uploads/a.png',
+        supervisedAvatarInitial: '红'
+      }
+    ],
+    asSupervised: []
+  })
+
+  page.onAvatarError({
+    currentTarget: { dataset: { index: 0, side: 'supervisor' } },
+    detail: { errMsg: 'GET http://x/uploads/a.png 403' }
+  })
+
+  assertEqual(page.data.asSupervisor[0].supervisedAvatarUrl, '')
+  // 首字母兜底必须还在，否则退化成空白
+  assertEqual(page.data.asSupervisor[0].supervisedAvatarInitial, '红')
+})
+
+test('首页：头像加载失败时不动别的卡片', function () {
+  helpers.stubWx(function () {})
+  const page = helpers.instantiate(helpers.loadPage('../pages/index/index.js'), {
+    asSupervised: [
+      { supervisorId: 9, supervisorAvatarUrl: 'http://x/uploads/ok.png' },
+      { supervisorId: 10, supervisorAvatarUrl: 'http://x/uploads/bad.png' }
+    ],
+    asSupervisor: []
+  })
+
+  page.onAvatarError({ currentTarget: { dataset: { index: 1, side: 'supervised' } }, detail: {} })
+
+  assertEqual(page.data.asSupervised[0].supervisorAvatarUrl, 'http://x/uploads/ok.png')
+  assertEqual(page.data.asSupervised[1].supervisorAvatarUrl, '')
+})
+
+test('首页：我监督的卡片带着 supervisorId —— 否则看动态会拼出 undefined', function () {  const state = helpers.stubWx(function (options) {
     options.success({
       data: {
         code: 0,
@@ -169,6 +207,31 @@ test('我的：头像相对路径转成绝对地址，保存时提交相对路�
     assertEqual(page.data.avatarUrl, config.BASE_URL + '/uploads/a.png')
     assertEqual(page.data.avatarPath, '/uploads/a.png')
   })
+})
+
+test('我的：头像加载失败 → 退回首字母，不留一个空白圆', function () {
+  helpers.stubWx(function () {})
+  const page = helpers.instantiate(helpers.loadPage('../pages/mine/mine.js'), {
+    avatarUrl: 'http://x/uploads/a.png',
+    draftAvatarUrl: 'http://x/uploads/b.png'
+  })
+
+  page.onAvatarError({ detail: { errMsg: 'fail' } })
+  page.onDraftAvatarError({ detail: { errMsg: 'fail' } })
+
+  assertEqual(page.data.avatarUrl, '')
+  assertEqual(page.data.draftAvatarUrl, '')
+})
+
+test('我的：底部显示版本戳 —— 用来确认手机上跑的是不是新包', function () {
+  const config = require('../config.js')
+  helpers.stubWx(function () {})
+  const page = helpers.instantiate(helpers.loadPage('../pages/mine/mine.js'))
+
+  assertEqual(page.data.appVersion, config.APP_VERSION)
+  assertEqual(page.data.buildTime, config.BUILD_TIME)
+  // 版本号不能是空串，否则这个诊断手段就失效了
+  assertEqual(config.APP_VERSION.length > 0, true)
 })
 
 test('我的：结束关系要二次确认', function () {

@@ -75,6 +75,31 @@ Page({
     })
   },
 
+  /**
+   * 头像加载失败 → 退回首字母头像。
+   *
+   * <p>不处理会留一个空白圆，看起来像"头像功能坏了"。
+   * 常见原因是服务端返回了**相对路径**（`/uploads/...`）——
+   * 小程序会把它当成包内本地文件，压根不联网，所以请求日志里一条都没有。
+   */
+  onAvatarError: function (e) {
+    var index = e.currentTarget.dataset.index
+    var side = e.currentTarget.dataset.side
+    var key = side === 'supervisor' ? 'asSupervisor' : 'asSupervised'
+    var field = side === 'supervisor' ? 'supervisedAvatarUrl' : 'supervisorAvatarUrl'
+    console.warn('头像加载失败', side, index, e.detail && e.detail.errMsg)
+
+    var list = this.data[key].slice()
+    if (!list[index]) {
+      return
+    }
+    list[index] = Object.assign({}, list[index])
+    list[index][field] = ''
+    var patch = {}
+    patch[key] = list
+    this.setData(patch)
+  },
+
   onInvite: function () {
     wx.navigateTo({ url: '/pages/invite/invite' })
   }

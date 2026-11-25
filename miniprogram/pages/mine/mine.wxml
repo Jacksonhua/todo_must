@@ -3,7 +3,7 @@
 
   <block wx:else>
     <view class="hero profile-hero fade-in">
-      <image wx:if="{{avatarUrl}}" class="avatar avatar-lg avatar-img" src="{{avatarUrl}}" mode="aspectFill" />
+      <image wx:if="{{avatarUrl}}" class="avatar avatar-lg avatar-img" src="{{avatarUrl}}" mode="aspectFill" binderror="onAvatarError" />
       <view wx:else class="avatar avatar-lg" style="background: {{avatarBg}}">{{avatarInitial}}</view>
       <view class="grow">
         <view class="display">{{nickname}}</view>
@@ -28,7 +28,7 @@
       <view wx:else class="card">
         <view class="field-label">头像</view>
         <view class="row">
-          <image wx:if="{{draftAvatarUrl}}" class="avatar avatar-lg avatar-img" src="{{draftAvatarUrl}}" mode="aspectFill" />
+          <image wx:if="{{draftAvatarUrl}}" class="avatar avatar-lg avatar-img" src="{{draftAvatarUrl}}" mode="aspectFill" binderror="onDraftAvatarError" />
           <view wx:else class="avatar avatar-lg" style="background: {{avatarBg}}">{{avatarInitial}}</view>
           <button class="btn btn-ghost btn-small" open-type="chooseAvatar" bind:chooseavatar="onChooseAvatar">
             选微信头像
@@ -92,6 +92,8 @@
     <view class="footer">
       <button class="btn btn-ghost btn-block" bindtap="onInvite">邀请一个人监督我</button>
       <button class="btn btn-quiet btn-block" bindtap="onLogout">退出登录</button>
+      <!-- 手机上这里显示的版本对不上，就说明跑的还是旧包，不是代码没改对 -->
+      <view class="meta build-stamp">v{{appVersion}} · {{buildTime}}</view>
     </view>
   </block>
 </view>

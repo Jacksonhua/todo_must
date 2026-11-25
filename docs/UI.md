@@ -105,7 +105,12 @@ const face = avatar.avatarOf(nickname, userId)
 - [ ] 用 `app.wxss` 的通用类，不自己写圆角/阴影/颜色
 - [ ] 左右留白 24rpx
 - [ ] 有头像的地方用 `avatar.avatarOf` 兜底
-- [ ] **头像 URL 过 `utils/url.js` 的 `absolute()`** —— 服务端给的是 `/uploads/xxx` 相对路径
+- [ ] **头像 URL 过 `utils/url.js` 的 `absolute()`** —— 服务端给的是 `/uploads/xxx` 相对路径。
+      `<image src="/uploads/xxx">` 会被当成**包内本地文件**，不联网、直接失败、留一个空白圆
+- [ ] **`<image>` 必须挂 `binderror`** —— 加载失败要退回渐变首字母头像，
+      不能让用户看一个空白圆（也就看不出到底是"没头像"还是"坏了"）
+- [ ] 改了代码要改 `config.js` 的 `APP_VERSION` / `BUILD_TIME`（「我的」页底部会显示，
+      用来确认手机上跑的是不是新包）
 - [ ] **单行输入框**用 `.input`（已固定 88rpx 高）；**多行**再加 `.textarea`
 - [ ] 卡片里竖排的两个按钮不用自己加间距（`.card > .btn + .btn` 已统一）
 - [ ] 空态有 emoji + 标题 + 解释 + 按钮

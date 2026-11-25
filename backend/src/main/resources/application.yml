@@ -3,7 +3,16 @@ server:
   servlet:
     encoding:
       charset: UTF-8
-      force: true
+      # 只强制**请求侧**用 UTF-8。
+      #
+      # 不能用 force: true —— 它会把 charset 也加到所有响应上，
+      # 连 /uploads 的 JPEG 都变成 `Content-Type: image/jpeg;charset=UTF-8`。
+      # 图片是二进制，带 charset 是错的；配合 Spring Security 默认发的
+      # `X-Content-Type-Options: nosniff`（告诉客户端"别猜，严格信这个头"），
+      # 部分客户端会直接放弃解码 —— 真机上表现就是头像位置一片空白。
+      # 接口本身返回 JSON，UTF-8 是 RFC 8259 规定的默认值，不需要 charset 参数。
+      force-request: true
+      force-response: false
   shutdown: graceful
 
 spring:

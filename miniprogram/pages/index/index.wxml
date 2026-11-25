@@ -22,7 +22,7 @@
 
       <view wx:for="{{asSupervised}}" wx:key="supervisorId" class="card">
         <view class="row">
-          <image wx:if="{{item.supervisorAvatarUrl}}" class="avatar avatar-img" src="{{item.supervisorAvatarUrl}}" mode="aspectFill" />
+          <image wx:if="{{item.supervisorAvatarUrl}}" class="avatar avatar-img" src="{{item.supervisorAvatarUrl}}" mode="aspectFill" data-index="{{index}}" data-side="supervised" binderror="onAvatarError" />
           <view wx:else class="avatar" style="background: {{item.supervisorAvatarBg}}">{{item.supervisorAvatarInitial}}</view>
           <view class="grow">
             <view class="title ellipsis">{{item.supervisorNickname}}</view>
@@ -59,7 +59,7 @@
 
       <view wx:for="{{asSupervisor}}" wx:key="supervisedId" class="card">
         <view class="row">
-          <image wx:if="{{item.supervisedAvatarUrl}}" class="avatar avatar-img" src="{{item.supervisedAvatarUrl}}" mode="aspectFill" />
+          <image wx:if="{{item.supervisedAvatarUrl}}" class="avatar avatar-img" src="{{item.supervisedAvatarUrl}}" mode="aspectFill" data-index="{{index}}" data-side="supervisor" binderror="onAvatarError" />
           <view wx:else class="avatar" style="background: {{item.supervisedAvatarBg}}">{{item.supervisedAvatarInitial}}</view>
           <view class="grow">
             <view class="title ellipsis">{{item.supervisedNickname}}</view>

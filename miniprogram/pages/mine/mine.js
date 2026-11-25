@@ -3,6 +3,7 @@ const auth = require('../../utils/auth.js')
 const avatar = require('../../utils/avatar.js')
 const uploader = require('../../utils/upload.js')
 const url = require('../../utils/url.js')
+const config = require('../../config.js')
 
 Page({
   data: {
@@ -14,6 +15,9 @@ Page({
     avatarPath: '',
     avatarInitial: '',
     avatarBg: '',
+    // 显示在页面底部，用来确认手机上跑的是不是最新包
+    appVersion: config.APP_VERSION,
+    buildTime: config.BUILD_TIME,
     asSupervised: [],
     asSupervisor: [],
     // 设置资料用的临时值
@@ -87,6 +91,24 @@ Page({
         })
       })
       .catch(function () {})
+  },
+
+  /**
+   * 头像加载失败。
+   *
+   * <p>不处理的话 `<image>` 会留一个**空白圆**，看起来像"头像功能坏了"，
+   * 而且一点线索都没有。这里退回首字母头像，并把失败的地址打到 vConsole ——
+   * 一眼能看出是"路径是相对的"（/uploads/...，小程序当成包内文件，压根不联网）
+   * 还是"真的加载不到"（http://... 但请求失败）。
+   */
+  onAvatarError: function (e) {
+    console.warn('头像加载失败', e.detail && e.detail.errMsg)
+    this.setData({ avatarUrl: '' })
+  },
+
+  onDraftAvatarError: function (e) {
+    console.warn('头像预览失败', e.detail && e.detail.errMsg)
+    this.setData({ draftAvatarUrl: '' })
   },
 
   /**

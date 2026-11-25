@@ -12,6 +12,13 @@
 // 「开发 - 开发管理 - 服务器域名」里配成 request 合法域名。
 const BASE_URL = 'http://192.168.1.4:8080'
 
+// ── 版本戳 ────────────────────────────────────────────────────────────────
+// 每次改完代码、上传体验版之前，把这两个值改掉。
+// 「我的」页底部会显示它 —— 手机上显示的版本对不上，就说明跑的还是旧包，
+// 不用猜"到底是代码没改对，还是包没更新"。
+const APP_VERSION = '1.0.5'
+const BUILD_TIME = '2026-11-25 22:00'
+
 // ── 微信订阅消息模板 id ────────────────────────────────────────────────────
 // 必须与小程序后台申请到的模板**完全一致**（包括后端 app.wechat.subscribe.template-id）。
 // 留空时前端会跳过订阅弹窗、直接建立关系（本地开发方便，但没有微信推送）。
@@ -19,5 +26,7 @@ const SUBSCRIBE_TEMPLATE_ID = ''
 
 module.exports = {
   BASE_URL: BASE_URL,
+  APP_VERSION: APP_VERSION,
+  BUILD_TIME: BUILD_TIME,
   SUBSCRIBE_TEMPLATE_ID: SUBSCRIBE_TEMPLATE_ID
 }

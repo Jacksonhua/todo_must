@@ -225,47 +225,6 @@ test('首页：过期没打的目标仍然可以补打', function () {
   })
 })
 
-test('首页：改明天的目标 —— 只提交标题，不动到期日', function () {
-  const requests = []
-  helpers.stubWx(function (options) {
-    requests.push(options)
-    options.success({ data: { code: 0, data: {} } })
-  })
-  const page = helpers.instantiate(helpers.loadPage('../pages/index/index.js'))
-
-  page.onEditGoal({ currentTarget: { dataset: { goalid: 100, title: '跑步' } } })
-  assertEqual(page.data.editingGoalId, 100)
-  assertEqual(page.data.draftTitle, '跑步')
-
-  page.onDraftTitleInput({ detail: { value: '  跑 5 公里  ' } })
-  return page.onSaveTitle({ currentTarget: { dataset: { goalid: 100 } } }).then(function () {
-    const save = requests.filter(function (r) {
-      return r.url.indexOf('/title') > 0
-    })[0]
-    assertEqual(save !== undefined, true)
-    assertEqual(save.url.indexOf('/api/v1/goals/100/title') > 0, true)
-    // 去首尾空格，且只有 title 一个字段
-    assertEqual(save.data.title, '跑 5 公里')
-    assertEqual(Object.keys(save.data).length, 1)
-    assertEqual(page.data.editingGoalId, '')
-  })
-})
-
-test('首页：标题留空就不发请求', function () {
-  const requests = []
-  helpers.stubWx(function (options) {
-    requests.push(options)
-    options.success({ data: { code: 0, data: {} } })
-  })
-  const page = helpers.instantiate(helpers.loadPage('../pages/index/index.js'))
-
-  page.onEditGoal({ currentTarget: { dataset: { goalid: 100, title: '跑步' } } })
-  page.onDraftTitleInput({ detail: { value: '   ' } })
-  page.onSaveTitle({ currentTarget: { dataset: { goalid: 100 } } })
-
-  assertEqual(requests.length, 0)
-})
-
 // ---------- 我的 ----------
 
 test('我的：加载当前用户与关系', function () {

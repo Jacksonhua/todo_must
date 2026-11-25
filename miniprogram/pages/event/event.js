@@ -18,6 +18,7 @@ Page({
     avatarBg: '',
     comments: [],
     content: '',
+    confirmLabel: '评论并确认',
     submitting: false
   },
 
@@ -35,6 +36,13 @@ Page({
         var face = avatar.avatarOf(data.supervisedNickname, data.supervisedNickname)
         self.setData({
           label: format.eventLabel(data.type),
+          /**
+           * 按钮文案要跟事件类型对得上：
+           *   完成   → 评论并确认（我认可你做到了，同意继续提醒）
+           *   未完成 → 评论，并继续接收提醒（不是"认可你没做"）
+           * 两种都只弹一次微信授权、都只 +1 一次（后端条件更新保证）。
+           */
+          confirmLabel: data.type === 'MISSED' ? '评论，并继续接收提醒' : '评论并确认',
           goalTitle: data.goalTitle,
           note: data.note,
           completedAt: data.completedAt ? format.timeLabel(data.completedAt) : '',

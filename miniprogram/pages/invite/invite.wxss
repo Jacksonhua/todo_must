@@ -2,6 +2,38 @@
   margin: 32rpx 0 40rpx;
 }
 
+.field-label {
+  font-size: 26rpx;
+  color: var(--ink-2);
+  margin: 8rpx 0 16rpx;
+}
+
+.edit-item {
+  padding: 16rpx 0;
+}
+
+.edit-item-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12rpx;
+}
+
+.edit-flags .pill {
+  margin-right: 10rpx;
+}
+
+.pill-off {
+  background: #f2f4fb;
+  color: var(--ink-3);
+}
+
+.add-item {
+  display: block;
+  padding: 16rpx 0 32rpx;
+  font-size: 28rpx;
+}
+
 .code {
   font-size: 52rpx;
   font-weight: 700;

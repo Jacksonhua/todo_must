@@ -44,6 +44,6 @@
       bindtap="onSubmit"
       loading="{{submitting}}"
       disabled="{{submitting}}"
-    >{{confirmedAt ? '评论' : '评论并确认'}}</button>
+    >{{confirmedAt ? '评论' : confirmLabel}}</button>
   </view>
 </view>

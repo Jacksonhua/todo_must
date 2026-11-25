@@ -120,6 +120,9 @@ module.exports = {
   put: function (url, data, options) {
     return request(Object.assign({ url: url, method: 'PUT', data: data }, options || {}))
   },
+  patch: function (url, data, options) {
+    return request(Object.assign({ url: url, method: 'PATCH', data: data }, options || {}))
+  },
   del: function (url, data, options) {
     return request(Object.assign({ url: url, method: 'DELETE', data: data }, options || {}))
   }

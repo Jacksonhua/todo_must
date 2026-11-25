@@ -1,0 +1,272 @@
+const request = require('../../utils/request.js')
+const format = require('../../utils/format.js')
+
+Page({
+  data: {
+    goalId: '',
+    loading: true,
+    failed: false,
+    goal: null,
+    items: [],
+    notes: [],
+    // 清单编辑态
+    editingItems: false,
+    draftItems: [],
+    savingItems: false,
+    // 留言
+    draftNote: '',
+    sendingNote: false,
+    // 改标题
+    editingTitle: false,
+    draftTitle: '',
+    savingTitle: false,
+    dueText: ''
+  },
+
+  onLoad: function (query) {
+    this.setData({ goalId: (query && query.goalId) || '' })
+  },
+
+  onShow: function () {
+    this.load()
+  },
+
+  load: function () {
+    var self = this
+    if (!this.data.goalId) {
+      this.setData({ loading: false, failed: true })
+      return
+    }
+    return Promise.all([
+      request.get('/api/v1/goals/' + this.data.goalId),
+      request.get('/api/v1/goals/' + this.data.goalId + '/notes')
+    ])
+      .then(function (results) {
+        var goal = results[0]
+        var notes = results[1] || []
+        self.setData({
+          loading: false,
+          failed: false,
+          goal: goal,
+          items: goal.items || [],
+          notes: notes,
+          dueText: goal.dueDate === format.todayKey() ? '今天到期' : format.dueLabel(goal.dueDate) + '到期'
+        })
+        // 打开就当作读过了；失败不影响展示
+        return request
+          .post('/api/v1/goals/' + self.data.goalId + '/notes/read', {})
+          .catch(function () {})
+      })
+      .catch(function () {
+        self.setData({ loading: false, failed: true })
+      })
+  },
+
+  onRetry: function () {
+    this.setData({ loading: true, failed: false })
+    this.load()
+  },
+
+  // ---------- 勾选 ----------
+
+  onTick: function (e) {
+    var self = this
+    var itemId = e.currentTarget.dataset.id
+    var done = e.currentTarget.dataset.done === true || e.currentTarget.dataset.done === 'true'
+    if (!this.data.goal || !this.data.goal.canTickItems) {
+      return
+    }
+
+    // 先改本地，失败再回滚 —— 勾选要立刻有反馈
+    var items = this.data.items.map(function (item) {
+      return item.id === itemId ? Object.assign({}, item, { done: !done }) : item
+    })
+    this.setData({ items: items })
+
+    request
+      .patch('/api/v1/goals/' + this.data.goalId + '/items/' + itemId, { done: !done })
+      .catch(function () {
+        var restored = self.data.items.map(function (item) {
+          return item.id === itemId ? Object.assign({}, item, { done: done }) : item
+        })
+        self.setData({ items: restored })
+      })
+  },
+
+  // ---------- 编辑清单 ----------
+
+  onEditItems: function () {
+    this.setData({
+      editingItems: true,
+      draftItems: (this.data.items || []).map(function (item) {
+        return {
+          id: item.id,
+          title: item.title,
+          important: item.important,
+          urgent: item.urgent,
+          repeatDaily: item.repeatDaily
+        }
+      })
+    })
+  },
+
+  onCancelItems: function () {
+    this.setData({ editingItems: false, draftItems: [] })
+  },
+
+  onItemTitleInput: function (e) {
+    var index = e.currentTarget.dataset.index
+    var draft = this.data.draftItems.slice()
+    draft[index] = Object.assign({}, draft[index], { title: e.detail.value })
+    this.setData({ draftItems: draft })
+  },
+
+  onToggleFlag: function (e) {
+    var index = e.currentTarget.dataset.index
+    var field = e.currentTarget.dataset.field
+    var draft = this.data.draftItems.slice()
+    var next = Object.assign({}, draft[index])
+    next[field] = !next[field]
+    draft[index] = next
+    this.setData({ draftItems: draft })
+  },
+
+  onAddItem: function () {
+    if (this.data.draftItems.length >= 5) {
+      wx.showToast({ title: '最多 5 项', icon: 'none' })
+      return
+    }
+    this.setData({
+      draftItems: this.data.draftItems.concat([
+        { id: null, title: '', important: false, urgent: false, repeatDaily: false }
+      ])
+    })
+  },
+
+  onRemoveItem: function (e) {
+    var index = e.currentTarget.dataset.index
+    var draft = this.data.draftItems.slice()
+    draft.splice(index, 1)
+    this.setData({ draftItems: draft })
+  },
+
+  onSaveItems: function () {
+    var self = this
+    var items = this.data.draftItems.filter(function (item) {
+      return (item.title || '').trim()
+    })
+    if (items.length !== this.data.draftItems.length) {
+      wx.showToast({ title: '有空白的项，删掉或填上', icon: 'none' })
+      return
+    }
+    if (this.data.savingItems) {
+      return
+    }
+    this.setData({ savingItems: true })
+
+    request
+      .put('/api/v1/goals/' + this.data.goalId + '/items', { items: items })
+      .then(function (saved) {
+        self.setData({
+          savingItems: false,
+          editingItems: false,
+          draftItems: [],
+          items: saved || []
+        })
+        wx.showToast({ title: '存好了', icon: 'success' })
+      })
+      .catch(function () {
+        self.setData({ savingItems: false })
+      })
+  },
+
+  // ---------- 改标题 ----------
+
+  onEditTitle: function () {
+    this.setData({ editingTitle: true, draftTitle: this.data.goal.title })
+  },
+
+  onTitleInput: function (e) {
+    this.setData({ draftTitle: e.detail.value })
+  },
+
+  onCancelTitle: function () {
+    this.setData({ editingTitle: false, draftTitle: '' })
+  },
+
+  onSaveTitle: function () {
+    var self = this
+    var title = (this.data.draftTitle || '').trim()
+    if (!title) {
+      wx.showToast({ title: '目标不能为空', icon: 'none' })
+      return
+    }
+    if (this.data.savingTitle) {
+      return
+    }
+    this.setData({ savingTitle: true })
+
+    return request
+      .post('/api/v1/goals/' + this.data.goalId + '/title', { title: title })
+      .then(function () {
+        self.setData({ savingTitle: false, editingTitle: false })
+        self.load()
+      })
+      .catch(function () {
+        self.setData({ savingTitle: false })
+      })
+  },
+
+  // ---------- 留言 ----------
+
+  onNoteInput: function (e) {
+    this.setData({ draftNote: e.detail.value })
+  },
+
+  onSendNote: function () {
+    var self = this
+    var content = (this.data.draftNote || '').trim()
+    if (!content) {
+      return
+    }
+    if (this.data.sendingNote) {
+      return
+    }
+    this.setData({ sendingNote: true })
+
+    return request
+      .post('/api/v1/goals/' + this.data.goalId + '/notes', { content: content })
+      .then(function (note) {
+        self.setData({
+          sendingNote: false,
+          draftNote: '',
+          notes: self.data.notes.concat([formatNote(note)])
+        })
+      })
+      .catch(function () {
+        self.setData({ sendingNote: false })
+      })
+  },
+
+  // ---------- 打卡 ----------
+
+  onCheckIn: function () {
+    var goal = this.data.goal
+    if (!goal || !goal.canCheckIn) {
+      return
+    }
+    wx.navigateTo({
+      url:
+        '/pages/checkin/checkin?goalId=' +
+        goal.id +
+        '&title=' +
+        encodeURIComponent(goal.title) +
+        '&dueDate=' +
+        goal.dueDate
+    })
+  }
+})
+
+function formatNote(note) {
+  return Object.assign({}, note, { timeText: format.timeLabel(note.createdAt) })
+}

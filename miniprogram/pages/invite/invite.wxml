@@ -11,6 +11,29 @@
       bindinput="onTitleInput"
     />
 
+    <view class="field-label">拆成几项？（可选，最多 5 项）</view>
+
+    <view wx:for="{{items}}" wx:key="index" class="edit-item">
+      <input
+        class="input"
+        maxlength="20"
+        placeholder="比如：背单词（最多 20 字）"
+        value="{{item.title}}"
+        data-index="{{index}}"
+        bindinput="onItemTitleInput"
+      />
+      <view class="edit-item-row">
+        <view class="edit-flags">
+          <text class="pill {{item.important ? 'pill-danger' : 'pill-off'}}" data-index="{{index}}" data-field="important" bindtap="onToggleFlag">重要</text>
+          <text class="pill {{item.urgent ? 'pill-warn' : 'pill-off'}}" data-index="{{index}}" data-field="urgent" bindtap="onToggleFlag">紧急</text>
+          <text class="pill {{item.repeatDaily ? 'pill-ok' : 'pill-off'}}" data-index="{{index}}" data-field="repeatDaily" bindtap="onToggleFlag">每天</text>
+        </view>
+        <text class="link danger-text" data-index="{{index}}" bindtap="onRemoveItem">删掉</text>
+      </view>
+    </view>
+
+    <text wx:if="{{items.length &lt; 5}}" class="link brand-text add-item" bindtap="onAddItem">+ 加一项</text>
+
     <button
       class="btn btn-primary btn-block"
       bindtap="onCreate"

@@ -59,42 +59,21 @@
           </view>
         </view>
 
-        <view wx:if="{{item.hasGoal}}" class="goal-box">
-          <view class="goal-title">{{item.currentGoal.title}}</view>
-          <view class="goal-due">{{item.dueLabel}}到期</view>
+        <view wx:if="{{item.hasGoal}}" class="goal-box" data-goalid="{{item.currentGoal.id}}" bindtap="onOpenGoal">
+          <view class="row-between">
+            <view class="goal-title">{{item.currentGoal.title}}</view>
+            <text wx:if="{{item.unreadNoteCount > 0}}" class="note-badge">{{item.unreadNoteCount}}</text>
+          </view>
+          <view class="goal-due">
+            {{item.dueLabel}}到期<text wx:if="{{item.progressText}}"> · {{item.progressText}}</text>
+          </view>
         </view>
 
         <block wx:if="{{item.hasGoal}}">
-          <!-- 到期日还没到：不给打卡按钮，只让改措辞 -->
+          <!-- 到期日还没到：不给打卡按钮 -->
           <view wx:if="{{!item.canCheckIn}}" class="pending-row">
             <text class="meta">这份还没到期，到时候再打</text>
-            <text
-              wx:if="{{editingGoalId != item.currentGoal.id}}"
-              class="link brand-text"
-              data-goalid="{{item.currentGoal.id}}"
-              data-title="{{item.currentGoal.title}}"
-              bindtap="onEditGoal"
-            >改一下</text>
-          </view>
-
-          <view wx:if="{{editingGoalId == item.currentGoal.id}}" class="goal-edit">
-            <input
-              class="input"
-              maxlength="20"
-              value="{{draftTitle}}"
-              placeholder="要改成什么（最多 20 字）"
-              bindinput="onDraftTitleInput"
-            />
-            <view class="row-between goal-edit-actions">
-              <button class="btn btn-quiet btn-small" bindtap="onCancelEdit">算了</button>
-              <button
-                class="btn btn-primary btn-small"
-                data-goalid="{{item.currentGoal.id}}"
-                bindtap="onSaveTitle"
-                loading="{{savingTitle}}"
-                disabled="{{savingTitle}}"
-              >保存</button>
-            </view>
+            <text class="link brand-text" data-goalid="{{item.currentGoal.id}}" bindtap="onOpenGoal">去看看</text>
           </view>
 
           <button
@@ -103,7 +82,7 @@
             data-goalid="{{item.currentGoal.id}}"
             data-title="{{item.currentGoal.title}}"
             data-duedate="{{item.currentGoal.dueDate}}"
-            bindtap="onCheckIn"
+            catchtap="onCheckIn"
           >去打卡</button>
         </block>
 
@@ -131,9 +110,14 @@
           <text wx:if="{{item.unreadCount > 0}}" class="pill pill-accent">{{item.unreadCount}} 条未读</text>
         </view>
 
-        <view wx:if="{{item.hasGoal}}" class="goal-box accent">
-          <view class="goal-title">{{item.currentGoal.title}}</view>
-          <view class="goal-due">{{item.dueLabel}}到期</view>
+        <view wx:if="{{item.hasGoal}}" class="goal-box accent" data-goalid="{{item.currentGoal.id}}" bindtap="onOpenGoal">
+          <view class="row-between">
+            <view class="goal-title">{{item.currentGoal.title}}</view>
+            <text wx:if="{{item.unreadNoteCount > 0}}" class="note-badge">{{item.unreadNoteCount}}</text>
+          </view>
+          <view class="goal-due">
+            {{item.dueLabel}}到期<text wx:if="{{item.progressText}}"> · {{item.progressText}}</text>
+          </view>
         </view>
 
         <view class="row-between status-row">

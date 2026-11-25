@@ -1,0 +1,159 @@
+<view class="page">
+  <view wx:if="{{loading}}" class="empty">加载中…</view>
+
+  <view wx:elif="{{failed}}" class="card empty-card fade-in">
+    <view class="empty-emoji">📡</view>
+    <view class="empty-title">没打开</view>
+    <view class="empty-text">网络好像不太通，点一下再试</view>
+    <button class="btn btn-primary btn-block" bindtap="onRetry">重新加载</button>
+  </view>
+
+  <block wx:else>
+    <view class="hero goal-hero fade-in">
+      <view class="meta">{{dueText}}</view>
+
+      <block wx:if="{{!editingTitle}}">
+        <view class="display">{{goal.title}}</view>
+      </block>
+      <block wx:else>
+        <input
+          class="input title-input"
+          maxlength="20"
+          value="{{draftTitle}}"
+          bindinput="onTitleInput"
+        />
+        <view class="row goal-title-actions">
+          <button class="btn btn-quiet btn-small" bindtap="onCancelTitle">算了</button>
+          <button
+            class="btn btn-primary btn-small"
+            bindtap="onSaveTitle"
+            loading="{{savingTitle}}"
+            disabled="{{savingTitle}}"
+          >保存</button>
+        </view>
+      </block>
+
+      <view wx:if="{{goal.canEditItems && !editingTitle && !editingItems}}" class="hero-sub">
+        <text class="hero-link" bindtap="onEditTitle">改标题</text>
+      </view>
+    </view>
+
+    <!-- 清单 -->
+    <view class="card">
+      <view class="row-between">
+        <view class="title">今天要做的</view>
+        <text wx:if="{{goal.canEditItems && !editingItems}}" class="link brand-text" bindtap="onEditItems">编辑</text>
+      </view>
+
+      <view wx:if="{{!editingItems}}">
+        <view wx:if="{{items.length === 0}}" class="empty" style="padding: 32rpx 0">
+          {{goal.canEditItems ? '还没拆过，想拆就点右上角"编辑"' : 'TA 还没拆细'}}
+        </view>
+
+        <view wx:for="{{items}}" wx:key="id" class="item">
+          <view
+            wx:if="{{goal.canTickItems}}"
+            class="item-check {{item.done ? 'item-check-on' : ''}}"
+            data-id="{{item.id}}"
+            data-done="{{item.done}}"
+            bindtap="onTick"
+          >{{item.done ? '✓' : ''}}</view>
+          <view wx:else class="item-check item-check-readonly">{{item.done ? '✓' : ''}}</view>
+
+          <view class="grow">
+            <view class="item-title {{item.done ? 'item-title-done' : ''}}">{{item.title}}</view>
+            <view class="item-flags">
+              <text wx:if="{{item.important}}" class="pill pill-danger">重要</text>
+              <text wx:if="{{item.urgent}}" class="pill pill-warn">紧急</text>
+              <text wx:if="{{item.repeatDaily}}" class="pill">每天</text>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <!-- 编辑态 -->
+      <view wx:else>
+        <view wx:for="{{draftItems}}" wx:key="index" class="edit-item">
+          <input
+            class="input"
+            maxlength="20"
+            placeholder="最多 20 字"
+            value="{{item.title}}"
+            data-index="{{index}}"
+            bindinput="onItemTitleInput"
+          />
+          <view class="edit-item-row">
+            <view class="edit-flags">
+              <text
+                class="pill {{item.important ? 'pill-danger' : 'pill-off'}}"
+                data-index="{{index}}"
+                data-field="important"
+                bindtap="onToggleFlag"
+              >重要</text>
+              <text
+                class="pill {{item.urgent ? 'pill-warn' : 'pill-off'}}"
+                data-index="{{index}}"
+                data-field="urgent"
+                bindtap="onToggleFlag"
+              >紧急</text>
+              <text
+                class="pill {{item.repeatDaily ? 'pill-ok' : 'pill-off'}}"
+                data-index="{{index}}"
+                data-field="repeatDaily"
+                bindtap="onToggleFlag"
+              >每天</text>
+            </view>
+            <text class="link danger-text" data-index="{{index}}" bindtap="onRemoveItem">删掉</text>
+          </view>
+        </view>
+
+        <text wx:if="{{draftItems.length &lt; 5}}" class="link brand-text add-item" bindtap="onAddItem">+ 加一项</text>
+
+        <view class="btn-stack">
+          <button
+            class="btn btn-primary btn-block"
+            bindtap="onSaveItems"
+            loading="{{savingItems}}"
+            disabled="{{savingItems}}"
+          >保存清单</button>
+          <button class="btn btn-quiet btn-block" bindtap="onCancelItems">算了</button>
+        </view>
+      </view>
+    </view>
+
+    <!-- 打卡 -->
+    <view wx:if="{{goal.canCheckIn}}" class="card">
+      <button class="btn btn-primary btn-block" bindtap="onCheckIn">去打卡</button>
+    </view>
+
+    <!-- 留言 -->
+    <view class="section">
+      <view class="section-title"><text class="dot dot-accent"></text>留言</view>
+
+      <view wx:if="{{notes.length === 0}}" class="empty" style="padding: 32rpx 0">
+        说点什么吧，对方进来看得到
+      </view>
+
+      <view wx:for="{{notes}}" wx:key="id" class="note {{item.mine ? 'note-mine' : ''}}">
+        <view class="note-bubble">{{item.content}}</view>
+        <view class="note-time">{{item.timeText}}</view>
+      </view>
+
+      <view class="card note-input-card">
+        <textarea
+          class="input textarea"
+          placeholder="写一句（最多 255 字）"
+          maxlength="255"
+          value="{{draftNote}}"
+          bindinput="onNoteInput"
+        />
+        <button
+          class="btn btn-primary btn-block"
+          bindtap="onSendNote"
+          loading="{{sendingNote}}"
+          disabled="{{sendingNote || !draftNote}}"
+        >发送</button>
+      </view>
+    </view>
+  </block>
+</view>

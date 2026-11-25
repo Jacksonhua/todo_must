@@ -19,7 +19,9 @@ Page({
 
   load: function () {
     var self = this
-    if (!this.data.supervisedId || !this.data.supervisorId) {
+    // 参数缺失或拼坏（历史 bug 会拼出 supervisorId=undefined）时直接当空，
+    // 不要发出去换一个 40003 弹框
+    if (!isId(this.data.supervisedId) || !isId(this.data.supervisorId)) {
       this.setData({ loading: false })
       return
     }
@@ -49,3 +51,12 @@ Page({
       })
   }
 })
+
+/**
+ * 是不是一个能拼进 URL 的 id。
+ *
+ * <p>光判断真假不够 —— 字符串 'undefined' 是真值，拼出去后端会 400。
+ */
+function isId(value) {
+  return value !== null && value !== undefined && value !== '' && value !== 'undefined' && value !== 'null'
+}

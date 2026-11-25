@@ -62,6 +62,9 @@ public class JwtService {
         try {
             Claims claims = Jwts.parser()
                     .verifyWith(secretKey)
+                    // 解析侧也必须用同一个 Clock —— 否则「注入 Clock」只管签发不管校验，
+                    // 过期判断仍然看真实时间，测试里固定的时间就不作数了
+                    .clock(() -> Date.from(clock.instant()))
                     .build()
                     .parseSignedClaims(token)
                     .getPayload();

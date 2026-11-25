@@ -3,6 +3,7 @@ package com.duotodo.controller;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -67,6 +68,14 @@ class UserControllerTest extends AbstractControllerTest {
                         .content("{\"nickname\":\"" + "字".repeat(40) + "\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(40002));
+    }
+
+    @Test
+    @DisplayName("头像静态资源不需要令牌 —— <image src> 带不了 Authorization 头")
+    void avatarStaticIsPublic() throws Exception {
+        mockMvc.perform(get("/uploads/not-exist.png"))
+                // 404 = 过了安全校验但文件不存在；401 就说明被拦住了
+                .andExpect(status().isNotFound());
     }
 
     @Test

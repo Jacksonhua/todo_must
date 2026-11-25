@@ -62,7 +62,7 @@ GET    /me/relations
   → data: {
       asSupervised: [ { supervisorId, supervisorNickname, supervisorAvatarUrl,
                         currentGoal: { id, title, dueDate, status } | null } ],
-      asSupervisor: [ { supervisedId, supervisedNickname, supervisedAvatarUrl,
+      asSupervisor: [ { supervisedId, supervisorId, supervisedNickname, supervisedAvatarUrl,
                         currentGoal: { id, title, dueDate, status } | null,
                         remainingCount, unreadCount,
                         daysSinceLastCheckin } ]      // null = 对方从未打卡
@@ -73,6 +73,9 @@ GET    /me/relations
 > `daysSinceLastCheckin` 只在 `asSupervisor` 侧有意义 —— 那是"对方在这条关系里多久没打卡"，
 > 对应首页的"对方已 N 天未打卡"提示（断链时显式暴露，不静默）。
 > `currentGoal` 为 `null` 表示这条链**断了**（没有进行中的目标）。
+> `asSupervisor` 里的 `supervisorId` 就是**当前用户自己** —— 看着冗余，但前端拼
+> `/relations/{supervisedId}/{supervisorId}` 这类链接时需要完整的有序对。
+> `avatarUrl` 是**相对路径**（`/uploads/xxx.jpg`），前端要拼上自己的域名才能显示。
 
 DELETE /relations/{supervisedId}/{supervisorId}
   // 任一方都可调用：被监督者 = 结束这条链；监督者 = 停止监督

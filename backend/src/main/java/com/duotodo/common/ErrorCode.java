@@ -32,6 +32,9 @@ public enum ErrorCode {
     INVITATION_NOT_FOUND(40404, "邀请码不存在"),
     USER_NOT_FOUND(40405, "用户不存在"),
 
+    /** 静态资源不存在（头像被删了之类）。不能当成 500。 */
+    RESOURCE_NOT_FOUND(40400, "资源不存在"),
+
     // 409 状态冲突
     GOAL_ALREADY_COMPLETED(40901, "该目标已完成，不能重复打卡"),
     INVITATION_ALREADY_USED(40902, "邀请码已被使用"),

@@ -105,19 +105,22 @@ test('改期页：改到过去的日期 → 被拦', function () {
 })
 
 test('改期页：提交带上新的到期日和标题', function () {
+  const format = require('../utils/format.js')
+  // 不能用写死的日期 —— 今天是几号会变，写死的"未来"迟早变成过去
+  const future = format.plusDays(format.todayKey(), 3)
   const state = helpers.stubWx(function (options) {
     options.success({ data: { code: 0, data: {} } })
   })
   const page = helpers.instantiate(helpers.loadPage('../pages/postpone/postpone.js'))
 
   page.onLoad({ goalId: '100', title: '背单词' })
-  page.onDateChange({ detail: { value: '2026-11-20' } })
+  page.onDateChange({ detail: { value: future } })
   page.onTitleInput({ detail: { value: '挂号' } })
   page.onSubmit()
 
   return Promise.resolve().then(function () {
     assertEqual(state.requestOptions.url.indexOf('/api/v1/goals/100/postpone') > 0, true)
-    assertEqual(state.requestOptions.data.newDueDate, '2026-11-20')
+    assertEqual(state.requestOptions.data.newDueDate, future)
     assertEqual(state.requestOptions.data.title, '挂号')
   })
 })

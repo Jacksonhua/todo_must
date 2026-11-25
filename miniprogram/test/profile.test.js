@@ -40,7 +40,7 @@ test('我的页：保存资料带上昵称与头像路径', function () {
   })
 
   const page = helpers.instantiate(helpers.loadPage('../pages/mine/mine.js'))
-  page.setData({ draftNickname: '小明', draftAvatar: '/uploads/a.png' })
+  page.setData({ draftNickname: '小明', draftAvatarPath: '/uploads/a.png' })
   page.onSave()
 
   return Promise.resolve().then(function () {
@@ -75,7 +75,8 @@ test('我的页：选完头像就上传，上传成功才更新草稿', function
     const upload = state.uploadOptions
     assertEqual(upload !== null, true)
     assertEqual(upload.filePath, 'wxfile://tmp/avatar.png')
-    assertEqual(page.data.draftAvatar, '/uploads/new.png')
+    assertEqual(page.data.draftAvatarPath, '/uploads/new.png')
+    assertEqual(page.data.draftAvatarUrl, require('../config.js').BASE_URL + '/uploads/new.png')
   })
 })
 

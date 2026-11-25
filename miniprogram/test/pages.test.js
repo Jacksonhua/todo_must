@@ -78,6 +78,62 @@ test('首页：看动态带上有序对', function () {
   assertEqual(state.navigateUrl, '/pages/relation/relation?supervisedId=7&supervisorId=9')
 })
 
+test('首页：头像相对路径转成绝对地址', function () {
+  const config = require('../config.js')
+  helpers.stubWx(function (options) {
+    options.success({
+      data: {
+        code: 0,
+        data: {
+          asSupervised: [
+            { supervisorId: 9, supervisorNickname: '小明', supervisorAvatarUrl: '/uploads/a.png', currentGoal: null }
+          ],
+          asSupervisor: [
+            {
+              supervisedId: 7,
+              supervisorId: 9,
+              supervisedNickname: '小红',
+              supervisedAvatarUrl: '/uploads/b.png',
+              currentGoal: null
+            }
+          ]
+        }
+      }
+    })
+  })
+  const page = helpers.instantiate(helpers.loadPage('../pages/index/index.js'))
+
+  return page.load().then(function () {
+    // 服务端存的是 /uploads/xxx，<image src> 必须是绝对地址，否则图不出来
+    assertEqual(page.data.asSupervised[0].supervisorAvatarUrl, config.BASE_URL + '/uploads/a.png')
+    assertEqual(page.data.asSupervisor[0].supervisedAvatarUrl, config.BASE_URL + '/uploads/b.png')
+  })
+})
+
+test('首页：我监督的卡片带着 supervisorId —— 否则看动态会拼出 undefined', function () {
+  const state = helpers.stubWx(function (options) {
+    options.success({
+      data: {
+        code: 0,
+        data: {
+          asSupervised: [],
+          asSupervisor: [{ supervisedId: 7, supervisorId: 9, supervisedNickname: '小红', currentGoal: null }]
+        }
+      }
+    })
+  })
+  const page = helpers.instantiate(helpers.loadPage('../pages/index/index.js'))
+
+  return page.load().then(function () {
+    const item = page.data.asSupervisor[0]
+    assertEqual(item.supervisorId, 9)
+    page.onOpenRelation({
+      currentTarget: { dataset: { supervised: String(item.supervisedId), supervisor: String(item.supervisorId) } }
+    })
+    assertEqual(state.navigateUrl, '/pages/relation/relation?supervisedId=7&supervisorId=9')
+  })
+})
+
 // ---------- 我的 ----------
 
 test('我的：加载当前用户与关系', function () {
@@ -95,6 +151,23 @@ test('我的：加载当前用户与关系', function () {
   return page.load().then(function () {
     assertEqual(page.data.nickname, '小明')
     assertEqual(page.data.asSupervisor.length, 1)
+  })
+})
+
+test('我的：头像相对路径转成绝对地址，保存时提交相对路径', function () {
+  const config = require('../config.js')
+  helpers.stubWx(function (options) {
+    if (options.url.indexOf('/api/v1/auth/me') > 0) {
+      options.success({ data: { code: 0, data: { userId: 7, nickname: '小明', avatarUrl: '/uploads/a.png' } } })
+    } else {
+      options.success({ data: { code: 0, data: { asSupervised: [], asSupervisor: [] } } })
+    }
+  })
+  const page = helpers.instantiate(helpers.loadPage('../pages/mine/mine.js'))
+
+  return page.load().then(function () {
+    assertEqual(page.data.avatarUrl, config.BASE_URL + '/uploads/a.png')
+    assertEqual(page.data.avatarPath, '/uploads/a.png')
   })
 })
 

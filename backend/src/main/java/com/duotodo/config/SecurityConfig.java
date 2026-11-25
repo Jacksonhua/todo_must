@@ -38,7 +38,10 @@ public class SecurityConfig {
     private static final String[] WHITELIST = {
             "/api/v1/auth/login",
             "/actuator/health",
-            "/actuator/info"
+            "/actuator/info",
+            // 头像静态资源：<image src> 带不了 Authorization 头，必须放行。
+            // 文件名是 UUID，猜不出来；也不含任何业务信息。
+            "/uploads/**"
     };
 
     private final ObjectMapper objectMapper;

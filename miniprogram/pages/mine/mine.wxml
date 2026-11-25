@@ -28,7 +28,7 @@
       <view wx:else class="card">
         <view class="field-label">头像</view>
         <view class="row">
-          <image wx:if="{{draftAvatar}}" class="avatar avatar-lg avatar-img" src="{{draftAvatar}}" mode="aspectFill" />
+          <image wx:if="{{draftAvatarUrl}}" class="avatar avatar-lg avatar-img" src="{{draftAvatarUrl}}" mode="aspectFill" />
           <view wx:else class="avatar avatar-lg" style="background: {{avatarBg}}">{{avatarInitial}}</view>
           <button class="btn btn-ghost btn-small" open-type="chooseAvatar" bind:chooseavatar="onChooseAvatar">
             选微信头像

@@ -202,6 +202,26 @@ test('关系动态：加载这条链的时间线', function () {
   })
 })
 
+test('关系动态：supervisorId 是 undefined 就不发请求（不弹 40003）', function () {
+  const state = helpers.stubWx(function () {})
+
+  const page = helpers.instantiate(helpers.loadPage('../pages/relation/relation.js'))
+  page.onLoad({ supervisedId: '7', supervisorId: 'undefined' })
+
+  assertEqual(state.requestOptions, null)
+  assertEqual(page.data.loading, false)
+})
+
+test('关系动态：缺参数也不发请求', function () {
+  const state = helpers.stubWx(function () {})
+
+  const page = helpers.instantiate(helpers.loadPage('../pages/relation/relation.js'))
+  page.onLoad({})
+
+  assertEqual(state.requestOptions, null)
+  assertEqual(page.data.loading, false)
+})
+
 // ---------- 工具 ----------
 
 function assertEqual(actual, expected) {

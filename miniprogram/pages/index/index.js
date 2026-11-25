@@ -1,6 +1,7 @@
 const request = require('../../utils/request.js')
 const format = require('../../utils/format.js')
 const avatar = require('../../utils/avatar.js')
+const url = require('../../utils/url.js')
 
 Page({
   data: {
@@ -84,6 +85,8 @@ function mapSupervised(item) {
   return Object.assign({}, item, {
     hasGoal: !!item.currentGoal,
     dueLabel: format.dueLabel(item.currentGoal ? item.currentGoal.dueDate : null),
+    // 服务端存的是相对路径（/uploads/xxx.jpg），<image src> 要绝对地址
+    supervisorAvatarUrl: url.absolute(item.supervisorAvatarUrl),
     supervisorAvatarInitial: face.initial,
     supervisorAvatarBg: face.background
   })
@@ -95,6 +98,7 @@ function mapSupervisor(item) {
     hasGoal: !!item.currentGoal,
     dueLabel: format.dueLabel(item.currentGoal ? item.currentGoal.dueDate : null),
     daysText: format.daysSinceText(item.daysSinceLastCheckin),
+    supervisedAvatarUrl: url.absolute(item.supervisedAvatarUrl),
     supervisedAvatarInitial: face.initial,
     supervisedAvatarBg: face.background
   })

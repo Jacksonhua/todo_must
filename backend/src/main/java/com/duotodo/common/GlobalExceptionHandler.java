@@ -10,6 +10,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
  * 全局异常出口。**所有**接口的异常都从这里变成统一响应体，
@@ -60,6 +61,16 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
     public ResponseEntity<R<Void>> handleUnreadable(Exception ex) {
         return respond(ErrorCode.PARAM_INVALID, "请求体或参数类型不正确");
+    }
+
+    /**
+     * 静态资源（头像）不存在。
+     *
+     * <p>不接住的话会落到兜底分支变成 500 —— 一个被删掉的头像不该看起来像服务端崩了。
+     */
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<R<Void>> handleNoResource(NoResourceFoundException ex) {
+        return respond(ErrorCode.RESOURCE_NOT_FOUND, ErrorCode.RESOURCE_NOT_FOUND.getDefaultMessage());
     }
 
     /**

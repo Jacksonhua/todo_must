@@ -2,19 +2,24 @@ const request = require('../../utils/request.js')
 const auth = require('../../utils/auth.js')
 const avatar = require('../../utils/avatar.js')
 const uploader = require('../../utils/upload.js')
+const url = require('../../utils/url.js')
 
 Page({
   data: {
     loading: true,
     nickname: '',
+    // avatarUrl 是可直接塞进 <image src> 的绝对地址；
+    // avatarPath 是服务端存的相对路径（/uploads/xxx.jpg），提交时用它
     avatarUrl: '',
+    avatarPath: '',
     avatarInitial: '',
     avatarBg: '',
     asSupervised: [],
     asSupervisor: [],
     // 设置资料用的临时值
     draftNickname: '',
-    draftAvatar: '',
+    draftAvatarPath: '',
+    draftAvatarUrl: '',
     editing: false,
     saving: false
   },
@@ -33,11 +38,13 @@ Page({
         self.setData({
           loading: false,
           nickname: me.nickname,
-          avatarUrl: me.avatarUrl,
+          avatarUrl: url.absolute(me.avatarUrl),
+          avatarPath: me.avatarUrl || '',
           avatarInitial: face.initial,
           avatarBg: face.background,
           draftNickname: me.nickname,
-          draftAvatar: me.avatarUrl,
+          draftAvatarPath: me.avatarUrl || '',
+          draftAvatarUrl: url.absolute(me.avatarUrl),
           asSupervised: relations.asSupervised || [],
           asSupervisor: relations.asSupervisor || []
         })
@@ -54,7 +61,12 @@ Page({
   },
 
   onCancel: function () {
-    this.setData({ editing: false, draftNickname: this.data.nickname, draftAvatar: this.data.avatarUrl })
+    this.setData({
+      editing: false,
+      draftNickname: this.data.nickname,
+      draftAvatarPath: this.data.avatarPath,
+      draftAvatarUrl: this.data.avatarUrl
+    })
   },
 
   /**
@@ -68,8 +80,11 @@ Page({
     }
     uploader
       .upload(tempPath, 'file')
-      .then(function (uploadedUrl) {
-        self.setData({ draftAvatar: uploadedUrl })
+      .then(function (uploadedPath) {
+        self.setData({
+          draftAvatarPath: uploadedPath,
+          draftAvatarUrl: url.absolute(uploadedPath)
+        })
       })
       .catch(function () {})
   },
@@ -91,7 +106,7 @@ Page({
     request
       .post('/api/v1/users/profile', {
         nickname: this.data.draftNickname.trim(),
-        avatarUrl: this.data.draftAvatar
+        avatarUrl: this.data.draftAvatarPath
       })
       .then(function () {
         self.setData({ saving: false, editing: false })

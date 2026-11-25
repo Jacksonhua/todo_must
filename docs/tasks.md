@@ -706,6 +706,37 @@
 
 ---
 
+### ☑ T-027 真机跑起来之后暴露的四个问题
+
+**背景** 第一次在真机上走完整流程，用户报了四个现象。全部修完。
+
+| # | 现象 | 真正的原因 | 修法 |
+|---|---|---|---|
+| 1 | 头像不显示 | 服务端返回的是**相对路径** `/uploads/xxx.jpg`，直接塞进 `<image src>` 解析不出来 | 渲染前统一过 `utils/url.js` 的 `absolute()`；保存时仍提交相对路径 |
+| 2 | 填任务时输入框太窄 | `.input` 只靠 padding 撑高度，`<input>` 的原生高度把它压扁了 | `.input` 固定 `height: 88rpx`；`textarea.input` 单独放开高度 |
+| 3 | 「完成打卡」和「改期」两个按钮看起来叠在一起 | 卡片里竖排的两个按钮之间**没有间距**，主按钮的投影压到了下面那个透明按钮上 | `.card > .btn + .btn { margin-top: 24rpx }` |
+| 4 | 点「看动态」弹「格式不对」 | `AsSupervisorView` **没有 `supervisorId` 字段**，前端拼出 `supervisorId=undefined`，后端 `Long` 转换失败 → 40003 | 后端补上 `supervisorId`；前端再加一道 `isId()` 守卫，拼坏就不发请求 |
+
+**顺手修掉的三个隐藏 bug**：
+
+1. `index.wxml` 里写成了 `item.subervisedNickname` / `subervisedAvatarInitial`（多了一个 `u`）——
+   「我监督的」卡片上**对方昵称一直是空白**，只是之前没人注意
+2. **`JwtService` 的 `Clock` 只作用于签发、不作用于校验** ——
+   `Jwts.parser()` 没传 clock，过期判断仍然看真实时间。结果固定时间的测试
+   `expiryFollowsConfiguredDays` 在真实日期越过 2026-11-21 之后**自己变红了**。
+   这条其实是"测试写法对、实现漏了一半"的典型案例。
+3. 前端改期页测试写死了 `2026-11-20`，过了那天就变成"改到过去"——
+   改成用 `format.plusDays(todayKey(), 3)` 算。
+
+**教训**：`Clock` 注入必须**签发和校验两侧都传**，只传一边等于没传。
+
+**验收标准**
+- Given 用户设置过头像，When 回到首页，Then 头像正常显示
+- Given 打开「看动态」，When 数据里没有 supervisorId，Then 不弹错误框
+- Given 打卡页，When 看两个按钮，Then 之间有明确间距
+
+---
+
 ## 阶段 F · 加固
 
 ### ☑ T-020 输入校验与限流加固

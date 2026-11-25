@@ -39,6 +39,9 @@ logs/
 *.local
 dump.sql
 
+# 用户上传的头像（本地磁盘存储，见 docs/todo.md 技术债）
+backend/uploads/
+
 # ---- 操作系统 ----
 .DS_Store
 Thumbs.db

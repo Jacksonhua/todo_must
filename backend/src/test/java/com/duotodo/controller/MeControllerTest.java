@@ -56,12 +56,13 @@ class MeControllerTest extends AbstractControllerTest {
         when(relationService.listMyRelations(7L)).thenReturn(new MyRelationsView(
                 List.of(new AsSupervisedView(9L, "小明", "http://a",
                         new GoalView(100L, "背单词", LocalDate.of(2026, 11, 14), GoalStatus.ACTIVE))),
-                List.of(new AsSupervisorView(8L, "小红", "", null, 2, 1L, 3))));
+                List.of(new AsSupervisorView(8L, 7L, "小红", "", null, 2, 1L, 3))));
 
         mockMvc.perform(get("/api/v1/me/relations").header("Authorization", "Bearer good-token"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.asSupervised[0].supervisorNickname").value("小明"))
                 .andExpect(jsonPath("$.data.asSupervised[0].currentGoal.title").value("背单词"))
+                .andExpect(jsonPath("$.data.asSupervisor[0].supervisorId").value(7))
                 .andExpect(jsonPath("$.data.asSupervisor[0].remainingCount").value(2))
                 .andExpect(jsonPath("$.data.asSupervisor[0].unreadCount").value(1))
                 .andExpect(jsonPath("$.data.asSupervisor[0].daysSinceLastCheckin").value(3));

@@ -123,6 +123,7 @@ public class RelationService {
         List<AsSupervisorView> asSupervisor = supervisorRelations.stream()
                 .map(relation -> new AsSupervisorView(
                         relation.getSupervisedId(),
+                        relation.getSupervisorId(),
                         nicknameOf(profiles.get(relation.getSupervisedId())),
                         avatarOf(profiles.get(relation.getSupervisedId())),
                         goalService.currentGoalView(relation.getSupervisedId(), relation.getSupervisorId()),

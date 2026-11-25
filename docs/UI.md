@@ -100,6 +100,9 @@ const face = avatar.avatarOf(nickname, userId)
 - [ ] 用 `app.wxss` 的通用类，不自己写圆角/阴影/颜色
 - [ ] 左右留白 24rpx
 - [ ] 有头像的地方用 `avatar.avatarOf` 兜底
+- [ ] **头像 URL 过 `utils/url.js` 的 `absolute()`** —— 服务端给的是 `/uploads/xxx` 相对路径
+- [ ] **单行输入框**用 `.input`（已固定 88rpx 高）；**多行**再加 `.textarea`
+- [ ] 卡片里竖排的两个按钮不用自己加间距（`.card > .btn + .btn` 已统一）
 - [ ] 空态有 emoji + 标题 + 解释 + 按钮
 - [ ] 按钮有按压反馈
 - [ ] 文案是给用户看的

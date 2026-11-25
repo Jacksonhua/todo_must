@@ -50,6 +50,21 @@ class JwtServiceTest {
     }
 
     @Test
+    @DisplayName("过期判断用注入的 Clock —— 而不是真实时间")
+    void expiryUsesInjectedClock() {
+        // 签发时的固定时间是 2026-11-14，默认 7 天有效期
+        String token = jwtService.issue(42L);
+
+        Clock later = Clock.fixed(Instant.parse("2026-12-01T00:00:00Z"), ZoneOffset.UTC);
+        JwtService afterExpiry = new JwtService(appProperties, later);
+
+        assertThatThrownBy(() -> afterExpiry.parseUserId(token))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.TOKEN_INVALID);
+    }
+
+    @Test
     @DisplayName("被篡改的令牌 → 40101")
     void tamperedToken() {
         String token = jwtService.issue(42L);

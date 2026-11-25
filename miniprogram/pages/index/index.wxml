@@ -60,9 +60,9 @@
       <view wx:for="{{asSupervisor}}" wx:key="supervisedId" class="card">
         <view class="row">
           <image wx:if="{{item.supervisedAvatarUrl}}" class="avatar avatar-img" src="{{item.supervisedAvatarUrl}}" mode="aspectFill" />
-          <view wx:else class="avatar" style="background: {{item.supervisedAvatarBg}}">{{item.subervisedAvatarInitial}}</view>
+          <view wx:else class="avatar" style="background: {{item.supervisedAvatarBg}}">{{item.supervisedAvatarInitial}}</view>
           <view class="grow">
-            <view class="title ellipsis">{{item.subervisedNickname}}</view>
+            <view class="title ellipsis">{{item.supervisedNickname}}</view>
             <view class="meta">需要你盯着</view>
           </view>
           <text wx:if="{{item.unreadCount > 0}}" class="pill pill-accent">{{item.unreadCount}} 条未读</text>

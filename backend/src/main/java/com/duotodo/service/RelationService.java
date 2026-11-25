@@ -6,6 +6,7 @@ import com.duotodo.common.ErrorCode;
 import com.duotodo.dto.AsSupervisedView;
 import com.duotodo.dto.AsSupervisorView;
 import com.duotodo.dto.GoalView;
+import com.duotodo.dto.ItemProgress;
 import com.duotodo.dto.MyRelationsView;
 import com.duotodo.dto.RelationView;
 import com.duotodo.entity.Goal;
@@ -24,9 +25,11 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -56,6 +59,7 @@ public class RelationService {
     private final SysUserMapper sysUserMapper;
     private final InvitationService invitationService;
     private final GoalService goalService;
+    private final GoalItemService goalItemService;
     private final AvatarUrlResolver avatarUrlResolver;
     private final Clock clock;
 
@@ -113,27 +117,59 @@ public class RelationService {
         supervisorRelations.forEach(relation -> counterpartIds.add(relation.getSupervisedId()));
         Map<Long, SysUser> profiles = loadProfiles(counterpartIds);
 
+        // 先把两边当前目标都取出来，再**一条 SQL** 拿齐进度 —— 不能在 map 里逐条查
+        Map<Long, GoalView> currentGoals = new HashMap<>();
+        supervisedRelations.forEach(relation -> currentGoals.put(
+                relation.getSupervisorId(),
+                goalService.currentGoalView(relation.getSupervisedId(), relation.getSupervisorId())));
+        supervisorRelations.forEach(relation -> currentGoals.put(
+                relation.getSupervisedId(),
+                goalService.currentGoalView(relation.getSupervisedId(), relation.getSupervisorId())));
+
+        Set<Long> goalIds = currentGoals.values().stream()
+                .filter(Objects::nonNull)
+                .map(GoalView::id)
+                .collect(Collectors.toSet());
+        Map<Long, ItemProgress> progress = goalItemService.progress(goalIds);
+
         List<AsSupervisedView> asSupervised = supervisedRelations.stream()
-                .map(relation -> new AsSupervisedView(
-                        relation.getSupervisorId(),
-                        nicknameOf(profiles.get(relation.getSupervisorId())),
-                        avatarOf(profiles.get(relation.getSupervisorId())),
-                        goalService.currentGoalView(relation.getSupervisedId(), relation.getSupervisorId())))
+                .map(relation -> {
+                    GoalView goal = currentGoals.get(relation.getSupervisorId());
+                    ItemProgress p = progressOf(progress, goal);
+                    return new AsSupervisedView(
+                            relation.getSupervisorId(),
+                            nicknameOf(profiles.get(relation.getSupervisorId())),
+                            avatarOf(profiles.get(relation.getSupervisorId())),
+                            goal, p.total(), p.done());
+                })
                 .toList();
 
         List<AsSupervisorView> asSupervisor = supervisorRelations.stream()
-                .map(relation -> new AsSupervisorView(
-                        relation.getSupervisedId(),
-                        relation.getSupervisorId(),
-                        nicknameOf(profiles.get(relation.getSupervisedId())),
-                        avatarOf(profiles.get(relation.getSupervisedId())),
-                        goalService.currentGoalView(relation.getSupervisedId(), relation.getSupervisorId()),
-                        relation.getRemainingCount(),
-                        eventMapper.countUnread(relation.getSupervisorId(), relation.getSupervisedId()),
-                        daysSinceLastCheckin(relation.getSupervisedId(), relation.getSupervisorId())))
+                .map(relation -> {
+                    GoalView goal = currentGoals.get(relation.getSupervisedId());
+                    ItemProgress p = progressOf(progress, goal);
+                    return new AsSupervisorView(
+                            relation.getSupervisedId(),
+                            relation.getSupervisorId(),
+                            nicknameOf(profiles.get(relation.getSupervisedId())),
+                            avatarOf(profiles.get(relation.getSupervisedId())),
+                            goal,
+                            relation.getRemainingCount(),
+                            eventMapper.countUnread(relation.getSupervisorId(), relation.getSupervisedId()),
+                            daysSinceLastCheckin(relation.getSupervisedId(), relation.getSupervisorId()),
+                            p.total(), p.done());
+                })
                 .toList();
 
         return new MyRelationsView(asSupervised, asSupervisor);
+    }
+
+    /** 链断了（没有当前目标）就没有进度可言，给 0/0。 */
+    private ItemProgress progressOf(Map<Long, ItemProgress> progress, GoalView goal) {
+        if (goal == null) {
+            return new ItemProgress(null, 0, 0);
+        }
+        return progress.getOrDefault(goal.id(), new ItemProgress(goal.id(), 0, 0));
     }
 
     /**
@@ -171,6 +207,8 @@ public class RelationService {
 
     /**
      * 创建初始目标：内容来自邀请，到期日是今天。
+     *
+     * <p>邀请时填的清单也一起展开 —— 那正是"我要做的事"最原始的表述。
      */
     private Goal createInitialGoal(Invitation invitation, Long supervisorId) {
         Goal goal = new Goal();
@@ -180,6 +218,8 @@ public class RelationService {
         goal.setDueDate(LocalDate.now(clock));
         goal.setStatus(GoalStatus.ACTIVE);
         goalMapper.insert(goal);
+
+        goalItemService.createAll(goal.getId(), invitationService.itemsOf(invitation));
         return goal;
     }
 

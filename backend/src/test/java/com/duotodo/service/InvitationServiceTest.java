@@ -14,9 +14,11 @@ import com.duotodo.entity.Invitation;
 import com.duotodo.entity.SysUser;
 import com.duotodo.mapper.InvitationMapper;
 import com.duotodo.mapper.SysUserMapper;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -52,14 +54,14 @@ class InvitationServiceTest {
         appProperties.getInvite().setExpireDays(7);
         Clock fixed = Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
         invitationService = new InvitationService(invitationMapper, sysUserMapper, codeGenerator,
-                new AvatarUrlResolver(), appProperties, fixed);
+                new AvatarUrlResolver(), new ObjectMapper(), appProperties, fixed);
         when(codeGenerator.generate()).thenReturn(CODE);
     }
 
     @Test
     @DisplayName("生成邀请码：写入目标与有效期")
     void createStoresGoalAndExpiry() {
-        InvitationCodeView view = invitationService.create(7L, "背单词");
+        InvitationCodeView view = invitationService.create(7L, "背单词", List.of());
 
         assertThat(view.code()).isEqualTo(CODE);
         assertThat(view.goalTitle()).isEqualTo("背单词");
@@ -69,6 +71,44 @@ class InvitationServiceTest {
         org.mockito.Mockito.verify(invitationMapper).insert(captor.capture());
         assertThat(captor.getValue().getSupervisedId()).isEqualTo(7L);
         assertThat(captor.getValue().getGoalTitle()).isEqualTo("背单词");
+        // 没填清单就不写 JSON，接受时自然展开成 0 项
+        assertThat(captor.getValue().getItemsJson()).isNull();
+    }
+
+    @Test
+    @DisplayName("生成邀请码：填了清单就序列化进去，接受时能还原")
+    void createStoresItems() {
+        when(invitationMapper.insert(any(Invitation.class))).thenReturn(1);
+
+        invitationService.create(7L, "背单词", List.of(
+                new com.duotodo.dto.GoalItemRequest(null, "听力", false, true, true)));
+
+        ArgumentCaptor<Invitation> captor = ArgumentCaptor.forClass(Invitation.class);
+        org.mockito.Mockito.verify(invitationMapper).insert(captor.capture());
+        assertThat(captor.getValue().getItemsJson()).contains("听力");
+
+        List<com.duotodo.dto.GoalItemRequest> restored = invitationService.itemsOf(captor.getValue());
+        assertThat(restored).hasSize(1);
+        assertThat(restored.get(0).title()).isEqualTo("听力");
+        assertThat(restored.get(0).urgent()).isTrue();
+        assertThat(restored.get(0).repeatDaily()).isTrue();
+    }
+
+    @Test
+    @DisplayName("邀请里的清单坏了 → 当成空清单，不能让人建不了关系")
+    void brokenItemsJsonIsTreatedAsEmpty() {
+        Invitation invitation = new Invitation();
+        invitation.setItemsJson("{ this is not json");
+
+        assertThat(invitationService.itemsOf(invitation)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("没有清单的邀请 → itemsOf 返回空列表")
+    void nullItemsJsonIsEmpty() {
+        Invitation invitation = new Invitation();
+
+        assertThat(invitationService.itemsOf(invitation)).isEmpty();
     }
 
     @Test
@@ -78,7 +118,7 @@ class InvitationServiceTest {
                 .thenThrow(new DuplicateKeyException("dup"))
                 .thenReturn(1);
 
-        InvitationCodeView view = invitationService.create(7L, "背单词");
+        InvitationCodeView view = invitationService.create(7L, "背单词", List.of());
 
         assertThat(view.code()).isEqualTo(CODE);
         org.mockito.Mockito.verify(invitationMapper, org.mockito.Mockito.times(2)).insert(any(Invitation.class));

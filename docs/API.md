@@ -91,6 +91,28 @@ DELETE /relations/{supervisedId}/{supervisorId}
 GET    /relations/{supervisedId}/{supervisorId}/current
   → data: { id, title, dueDate, status } | null     // null = 链断了
 
+GET    /goals/{goalId}
+  // 目标详情（首页卡片点进来的页面）。段内双方都能看。
+  → data: { id, supervisedId, supervisorId, title, dueDate, status, completedAt,
+            canCheckIn, canEditItems, canTickItems,
+            items: [ { id, title, important, urgent, repeatDaily, done } ],
+            itemTotal, itemDone }
+  // canCheckIn / canEditItems / canTickItems 是【服务端算好的】"这个人现在能做什么"：
+  //   只有目标归属人有写权限；勾选还要求到期日 ≤ 今天（和打卡同一条线）
+
+PUT    /goals/{goalId}/items
+  body: { items: [ { id?, title, important, urgent, repeatDaily } ] }   // 0~5 项
+  → data: [ { id, title, important, urgent, repeatDaily, done } ]
+  // **整体提交**：有 id 的改文字和标记（保留 done），没 id 的新增（done=false），
+  //   没出现在提交里的删除。编辑【不受日期限制】—— 明天那份也能改措辞。
+  // 校验：不是归属人 40302 · 目标已完成 40901 · 超过 5 项 40002 · 空标题 40001
+
+PATCH  /goals/{goalId}/items/{itemId}
+  body: { done }                      // 目标状态，不是 toggle（重复提交不会翻来翻去）
+  → data: { id, title, important, urgent, repeatDaily, done }
+  // 只能勾【已到期】的目标：到期日 > 今天 → 42211
+  // itemId 必须属于这条目标，否则 40406（防跨目标越权）
+
 POST   /relations/{supervisedId}/{supervisorId}/goals
   body: { title }                     // ≤ 20 字；仅当该关系下没有进行中的目标时可调用（补建兜底）
   → data: { id, title, dueDate, status }

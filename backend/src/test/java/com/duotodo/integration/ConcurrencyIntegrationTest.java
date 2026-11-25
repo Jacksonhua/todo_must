@@ -119,7 +119,7 @@ class ConcurrencyIntegrationTest {
     @DisplayName("并发接受同一个邀请码：只有一个人成功")
     void onlyOneSupervisorCanAcceptTheSameInvitation() throws Exception {
         Long supervisedId = createUser("A");
-        String code = invitationService.create(supervisedId, "背单词").code();
+        String code = invitationService.create(supervisedId, "背单词", java.util.List.of()).code();
 
         List<Future<Boolean>> futures = new ArrayList<>();
         ExecutorService pool = Executors.newFixedThreadPool(THREADS);
@@ -162,7 +162,7 @@ class ConcurrencyIntegrationTest {
     void concurrentQuotaDeductionNeverGoesNegative() throws Exception {
         Long supervisedId = createUser("A");
         Long supervisorId = createUser("B");
-        relationService.accept(supervisorId, invitationService.create(supervisedId, "背单词").code(), true);
+        relationService.accept(supervisorId, invitationService.create(supervisedId, "背单词", java.util.List.of()).code(), true);
         // 只有 1 次额度
         assertThat(remainingCount(supervisedId, supervisorId)).isEqualTo(1);
 
@@ -198,7 +198,7 @@ class ConcurrencyIntegrationTest {
     void expiryJobIsIdempotent() {
         Long supervisedId = createUser("A");
         Long supervisorId = createUser("B");
-        relationService.accept(supervisorId, invitationService.create(supervisedId, "背单词").code(), true);
+        relationService.accept(supervisorId, invitationService.create(supervisedId, "背单词", java.util.List.of()).code(), true);
         // accept 顺手建了初始目标，到期日就是今天 —— 正好是被检查的那一条
         Long goalId = jdbcTemplate.queryForObject(
                 "SELECT id FROM goal WHERE supervised_id = ? AND supervisor_id = ?",
@@ -220,7 +220,7 @@ class ConcurrencyIntegrationTest {
     void completionUniqueConstraintBlocksDoubleCheckIn() {
         Long supervisedId = createUser("A");
         Long supervisorId = createUser("B");
-        relationService.accept(supervisorId, invitationService.create(supervisedId, "背单词").code(), true);
+        relationService.accept(supervisorId, invitationService.create(supervisedId, "背单词", java.util.List.of()).code(), true);
         Long goalId = jdbcTemplate.queryForObject(
                 "SELECT id FROM goal WHERE supervised_id = ? AND supervisor_id = ?", Long.class, supervisedId, supervisorId);
 

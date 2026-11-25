@@ -27,6 +27,13 @@ public class Invitation {
     /** 被监督者的第一个目标，接受时创建。 */
     private String goalTitle;
 
+    /**
+     * 邀请时填的子任务清单（JSON 数组），接受时展开成 {@code goal_item}。
+     *
+     * <p>只做中转，不在接口里返回 —— 接受页不展示清单。
+     */
+    private String itemsJson;
+
     private LocalDateTime expiresAt;
 
     /** 接受者 = 监督者；为空表示还没人接受。 */

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duotodo.mapper.GoalItemMapper">
+
+    <resultMap id="progressMap" type="com.duotodo.dto.ItemProgress">
+        <constructor>
+            <arg column="goal_id" javaType="java.lang.Long"/>
+            <arg column="total" javaType="int"/>
+            <arg column="done" javaType="int"/>
+        </constructor>
+    </resultMap>
+
+    <select id="progressByGoalIds" resultMap="progressMap">
+        SELECT goal_id,
+               COUNT(*)        AS total,
+               COALESCE(SUM(`done`), 0) AS `done`
+        FROM goal_item
+        WHERE goal_id IN
+        <foreach collection="goalIds" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        GROUP BY goal_id
+    </select>
+
+</mapper>

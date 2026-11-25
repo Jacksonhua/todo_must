@@ -20,6 +20,7 @@ import com.duotodo.entity.Relation;
 import com.duotodo.entity.RelationStatus;
 import com.duotodo.mapper.CompletionMapper;
 import com.duotodo.mapper.EventMapper;
+import com.duotodo.mapper.GoalItemMapper;
 import com.duotodo.mapper.GoalMapper;
 import com.duotodo.mapper.RelationMapper;
 import java.time.Clock;
@@ -62,13 +63,20 @@ class GoalServiceTest {
     @Mock
     private ApplicationEventPublisher eventPublisher;
 
+    @Mock
+    private GoalItemMapper goalItemMapper;
+
+    private GoalItemService goalItemService;
+
     private GoalService goalService;
 
     @BeforeEach
     void setUp() {
         Clock fixed = Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
+        GoalAccess goalAccess = new GoalAccess(goalMapper);
+        goalItemService = new GoalItemService(goalItemMapper, goalAccess, fixed);
         goalService = new GoalService(goalMapper, relationMapper, completionMapper, eventMapper,
-                eventPublisher, fixed);
+                eventPublisher, goalAccess, goalItemService, fixed);
         when(goalMapper.insert(any(Goal.class))).thenAnswer(invocation -> {
             invocation.<Goal>getArgument(0).setId(100L);
             return 1;

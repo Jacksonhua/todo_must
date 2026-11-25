@@ -1132,6 +1132,65 @@ GET http://192.168.1.4:8086/uploads/b900efd4....jpg
 
 ---
 
+### ☑ T-036 目标子任务清单（后端）
+
+**背景** 用户：「邀请别人监督我的时候，我要填写我要做的事情，但现在最多只有 20 个字，不太行。
+title 最多 20 字，还可以加最多 5 个 todo，每个可以标记重要与否、紧急与否。」
+
+**20 字不是随意定的**：`goal.title` 就是微信订阅消息 `thing` 字段的内容（三处必须一致，
+否则推送报 `47003`）。所以标题不能放宽，清单**天然只能站内看**。
+
+**这一版的设计（grilling 后定稿）**
+
+| 决定 | 结论 |
+|---|---|
+| 挂哪儿 | `goal_item` 挂 `goal`（不是 relation）—— goal 是"某一天"的载体，日历按它聚合 |
+| 数量 | 0~5 项，**可选**；每项 ≤20 字 |
+| 标记 | 重要 / 紧急 / **每天重复**（每项一个，不是整份清单一个开关） |
+| 勾选 | 可勾，但**不产生事件、不推送、不消耗额度**；打卡仍是整条目标一个动作 |
+| 勾选权限 | 只有归属人；且只能勾**已到期**的目标（与打卡同一条线，`42211`） |
+| 编辑权限 | 只有归属人；**不受日期限制**（明天那份也能改措辞） |
+| 监督者 | 只读清单 + 进度，不能勾不能改 |
+| 打卡时 | 只复制 `repeat_daily=1` 的项到明天，勾选重置 |
+| 改期时 | 整份复制（同一件事往后挪），勾选重置 |
+| 排序 | 按插入顺序，**不按重要度自动重排**（自动排会让项在手指底下跳位） |
+
+**接口**
+
+```
+GET   /goals/{goalId}                  段内双方可看；返回 canCheckIn / canEditItems / canTickItems
+PUT   /goals/{goalId}/items            整体提交（有 id 改、无 id 增、缺席删），保留 done
+PATCH /goals/{goalId}/items/{itemId}   { done } —— 只改完成状态
+```
+
+`/me/relations` 加了 `itemTotal` / `itemDone`，首页卡片显示「2/5」，**不拉整个清单**
+（一条 SQL `GROUP BY goal_id` 拿齐，避免 N+1）。
+
+**顺手做的重构**：抽出 `GoalAccess`（`requireOwnedActive` / `requireMember`），
+`GoalService` 和新的 `GoalItemService` 共用一份权限判断 —— 否则迟早出现
+"打卡校验了归属、勾选没校验"这种缝。
+
+**测试** 后端 226 个（新增 9 个：明天不能勾、今天能勾、跨目标 itemId → 40406、
+监督者改不动、编辑保留 done、打卡只复制重复项、改期整份复制、邀请清单展开全未勾、
+进度空输入不查库）。
+
+**真库验证**（Flyway V3 已跑，`duotodo` 库）
+
+```
+GET  /goals/13          → canCheckIn/EditItems/TickItems = true/true/true
+PUT  /goals/13/items    → 3 项写入成功
+PATCH .../items/3       → done=true
+PUT  /goals/13/items  by 监督者 → 403 / 40302
+GET  /goals/16 (到期 11-29) → canCheckIn=false, canEditItems=true, canTickItems=false
+PUT  /goals/16/items    → 成功（编辑不受日期限制）
+PATCH .../items/4       → 422 / 42211（不能提前勾）
+PUT  6 项               → 400 / 40002
+```
+
+> 验证用的清单数据已从开发库删除，没给用户留垃圾。
+
+---
+
 ## 依赖关系与建议顺序
 
 ```

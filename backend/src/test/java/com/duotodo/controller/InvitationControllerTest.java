@@ -67,7 +67,7 @@ class InvitationControllerTest extends AbstractControllerTest {
     @DisplayName("生成邀请码：返回邀请码与目标")
     void createReturnsCode() throws Exception {
         LocalDateTime expiresAt = LocalDateTime.of(2026, 11, 21, 10, 0);
-        when(invitationService.create(eq(7L), eq("背单词")))
+        when(invitationService.create(eq(7L), eq("背单词"), any()))
                 .thenReturn(new InvitationCodeView("abc123", expiresAt, "背单词"));
 
         mockMvc.perform(post("/api/v1/relations/invitations")

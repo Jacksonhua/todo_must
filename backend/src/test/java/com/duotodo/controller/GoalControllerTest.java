@@ -37,6 +37,9 @@ class GoalControllerTest extends AbstractControllerTest {
     private GoalService goalService;
 
     @MockBean
+    private com.duotodo.service.GoalItemService goalItemService;
+
+    @MockBean
     private JwtService jwtService;
 
     @BeforeEach

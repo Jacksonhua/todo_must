@@ -6,6 +6,8 @@ import com.duotodo.common.ErrorCode;
 import com.duotodo.domain.DueDatePolicy;
 import com.duotodo.domain.EventRaised;
 import com.duotodo.dto.CompleteGoalView;
+import com.duotodo.dto.GoalDetailView;
+import com.duotodo.dto.GoalItemView;
 import com.duotodo.dto.GoalView;
 import com.duotodo.entity.Completion;
 import com.duotodo.entity.Event;
@@ -40,6 +42,8 @@ public class GoalService {
     private final CompletionMapper completionMapper;
     private final EventMapper eventMapper;
     private final ApplicationEventPublisher eventPublisher;
+    private final GoalAccess goalAccess;
+    private final GoalItemService goalItemService;
     private final Clock clock;
 
     /**
@@ -57,7 +61,7 @@ public class GoalService {
             throw new BusinessException(ErrorCode.NEXT_GOAL_REQUIRED);
         }
 
-        Goal goal = getGoal(userId, goalId);
+        Goal goal = goalAccess.requireOwnedActive(userId, goalId);
 
         LocalDateTime now = LocalDateTime.now(clock);
         LocalDate today = now.toLocalDate();
@@ -96,6 +100,9 @@ public class GoalService {
         next.setStatus(GoalStatus.ACTIVE);
         goalMapper.insert(next);
 
+        // 带着「每天重复」的清单走进明天；勾选状态重置
+        goalItemService.copyRepeating(goalId, next.getId());
+
         // 4. 产生「完成」事件；pushed 先留 false，推送在事务提交后由监听器做
         Event event = new Event();
         event.setSupervisedId(goal.getSupervisedId());
@@ -113,20 +120,6 @@ public class GoalService {
         return new CompleteGoalView(completion.getId(), GoalView.from(next));
     }
 
-    private Goal getGoal(Long userId, Long goalId) {
-        Goal goal = goalMapper.selectById(goalId);
-        if (goal == null) {
-            throw new BusinessException(ErrorCode.GOAL_NOT_FOUND);
-        }
-        if (!goal.getSupervisedId().equals(userId)) {
-            throw new BusinessException(ErrorCode.NOT_GOAL_OWNER);
-        }
-        if (goal.getStatus() != GoalStatus.ACTIVE) {
-            throw new BusinessException(ErrorCode.GOAL_ALREADY_COMPLETED);
-        }
-        return goal;
-    }
-
     /**
      * 改当前目标的标题。
      *
@@ -141,7 +134,7 @@ public class GoalService {
         if (title == null || title.isBlank()) {
             throw new BusinessException(ErrorCode.GOAL_TITLE_EMPTY);
         }
-        Goal goal = getGoal(userId, goalId);
+        Goal goal = goalAccess.requireOwnedActive(userId, goalId);
         String trimmed = title.trim();
 
         // 只写变化的字段 —— 不能把整行覆盖回去，status/completedAt 会被冲掉
@@ -165,7 +158,7 @@ public class GoalService {
      */
     @Transactional(rollbackFor = Exception.class)
     public GoalView postpone(Long userId, Long goalId, LocalDate newDueDate, String title) {
-        Goal goal = getGoal(userId, goalId);
+        Goal goal = goalAccess.requireOwnedActive(userId, goalId);
         if (newDueDate == null) {
             throw new BusinessException(ErrorCode.PARAM_MISSING);
         }
@@ -187,6 +180,9 @@ public class GoalService {
         next.setDueDate(newDueDate);
         next.setStatus(GoalStatus.ACTIVE);
         goalMapper.insert(next);
+
+        // 改期是"同一件事往后挪"，整份清单带过去（勾选重置）
+        goalItemService.copyAll(goalId, next.getId());
 
         // 改期事件：只在站内。**不发布 EventRaised** —— 改了期不该消耗额度、也不推送
         Event event = new Event();
@@ -217,6 +213,19 @@ public class GoalService {
     public GoalView currentGoal(Long userId, Long supervisedId, Long supervisorId) {
         requireMembership(userId, supervisedId, supervisorId);
         return currentGoalView(supervisedId, supervisorId);
+    }
+
+    /**
+     * 目标详情：标题、到期日、清单、以及"当前这个用户能做什么"。
+     *
+     * <p>按 goalId 取 —— 当前目标本来就是个 id，以后日历复用同一个页面不用重写。
+     */
+    public GoalDetailView detail(Long userId, Long goalId) {
+        Goal goal = goalAccess.requireMember(userId, goalId);
+        List<GoalItemView> items = goalItemService.list(goalId);
+        boolean checkable = goal.getStatus() == GoalStatus.ACTIVE
+                && (goal.getDueDate() == null || !goal.getDueDate().isAfter(LocalDate.now(clock)));
+        return GoalDetailView.of(goal, userId, items, checkable);
     }
 
     /**

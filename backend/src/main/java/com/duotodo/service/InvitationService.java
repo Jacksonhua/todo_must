@@ -5,12 +5,16 @@ import com.duotodo.common.BusinessException;
 import com.duotodo.common.ErrorCode;
 import com.duotodo.dto.InvitationCodeView;
 import com.duotodo.dto.InvitationView;
+import com.duotodo.dto.GoalItemRequest;
 import com.duotodo.entity.Invitation;
 import com.duotodo.entity.SysUser;
 import com.duotodo.mapper.InvitationMapper;
 import com.duotodo.mapper.SysUserMapper;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
@@ -35,19 +39,22 @@ public class InvitationService {
     private final SysUserMapper sysUserMapper;
     private final InvitationCodeGenerator codeGenerator;
     private final AvatarUrlResolver avatarUrlResolver;
+    private final ObjectMapper objectMapper;
     private final AppProperties appProperties;
     private final Clock clock;
 
     /**
-     * 生成一个邀请码，同时带上被监督者的第一个目标。
+     * 生成一个邀请码，同时带上被监督者的第一个目标（和可选的清单）。
      */
-    public InvitationCodeView create(Long supervisedId, String title) {
+    public InvitationCodeView create(Long supervisedId, String title, List<GoalItemRequest> items) {
         LocalDateTime expiresAt = now().plusDays(appProperties.getInvite().getExpireDays());
+        String itemsJson = serializeItems(items);
         for (int attempt = 1; attempt <= MAX_GENERATE_ATTEMPTS; attempt++) {
             Invitation invitation = new Invitation();
             invitation.setCode(codeGenerator.generate());
             invitation.setSupervisedId(supervisedId);
             invitation.setGoalTitle(title);
+            invitation.setItemsJson(itemsJson);
             invitation.setExpiresAt(expiresAt);
             try {
                 invitationMapper.insert(invitation);
@@ -60,6 +67,36 @@ public class InvitationService {
             }
         }
         throw new IllegalStateException("邀请码生成失败");
+    }
+
+    /**
+     * 把邀请里带的清单还原成请求对象，接受邀请时用来初始化第一条目标。
+     *
+     * <p>解析失败就当成"没有清单"——一条坏的邀请数据不该让人建不了关系。
+     */
+    public List<GoalItemRequest> itemsOf(Invitation invitation) {
+        String json = invitation.getItemsJson();
+        if (json == null || json.isBlank()) {
+            return List.of();
+        }
+        try {
+            return objectMapper.readValue(json,
+                    objectMapper.getTypeFactory().constructCollectionType(List.class, GoalItemRequest.class));
+        } catch (JsonProcessingException ex) {
+            log.warn("邀请码里的清单解析失败，按空清单处理");
+            return List.of();
+        }
+    }
+
+    private String serializeItems(List<GoalItemRequest> items) {
+        if (items == null || items.isEmpty()) {
+            return null;
+        }
+        try {
+            return objectMapper.writeValueAsString(items);
+        } catch (JsonProcessingException ex) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, "清单格式不合法");
+        }
     }
 
     /**

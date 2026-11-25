@@ -6,7 +6,7 @@ import com.duotodo.common.ClientIp;
 import com.duotodo.common.ErrorCode;
 import com.duotodo.common.R;
 import com.duotodo.dto.AcceptInvitationRequest;
-import com.duotodo.dto.GoalTitleRequest;
+import com.duotodo.dto.CreateInvitationRequest;
 import com.duotodo.dto.InvitationCodeView;
 import com.duotodo.dto.InvitationView;
 import com.duotodo.dto.RelationView;
@@ -44,8 +44,8 @@ public class InvitationController {
      */
     @PostMapping("/relations/invitations")
     public R<InvitationCodeView> create(@AuthenticationPrincipal LoginUser user,
-                                        @Valid @RequestBody GoalTitleRequest request) {
-        return R.ok(invitationService.create(user.userId(), request.title()));
+                                        @Valid @RequestBody CreateInvitationRequest request) {
+        return R.ok(invitationService.create(user.userId(), request.title(), request.items()));
     }
 
     /**

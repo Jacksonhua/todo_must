@@ -32,6 +32,9 @@ public enum ErrorCode {
     INVITATION_NOT_FOUND(40404, "邀请码不存在"),
     USER_NOT_FOUND(40405, "用户不存在"),
 
+    /** 清单项不存在，或者不属于这条目标（防越权：不能拿别人 goal 的 itemId）。 */
+    GOAL_ITEM_NOT_FOUND(40406, "清单项不存在"),
+
     /** 静态资源不存在（头像被删了之类）。不能当成 500。 */
     RESOURCE_NOT_FOUND(40400, "资源不存在"),
 
@@ -73,7 +76,7 @@ public enum ErrorCode {
      * 用户可以在同一天里连续打卡，把目标链一路顶到后天、大后天 ——
      * 「每天一个目标」这件事就没了。
      */
-    GOAL_NOT_DUE_YET(42211, "还没到这一天，不能提前打卡");
+    GOAL_NOT_DUE_YET(42211, "还没到这一天");
 
     private final int code;
     private final String defaultMessage;

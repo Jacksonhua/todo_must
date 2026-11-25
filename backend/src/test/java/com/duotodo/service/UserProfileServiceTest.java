@@ -30,7 +30,7 @@ class UserProfileServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new UserProfileService(sysUserMapper, new AppProperties());
+        service = new UserProfileService(sysUserMapper, new AppProperties(), new AvatarUrlResolver());
     }
 
     @Test
@@ -55,6 +55,29 @@ class UserProfileServiceTest {
         UserView view = service.updateProfile(7L, new UserProfileRequest("  ", null));
 
         assertThat(view.nickname()).isEqualTo("旧昵称");
+    }
+
+    @Test
+    @DisplayName("前端回传绝对地址 → 入库时还原成相对路径（换域名不作废）")
+    void storesAbsoluteAvatarAsRelative() {
+        SysUser user = user();
+        when(sysUserMapper.selectById(7L)).thenReturn(user);
+
+        service.updateProfile(7L, new UserProfileRequest("小明", "http://192.168.1.4:8080/uploads/abc.png"));
+
+        assertThat(user.getAvatarUrl()).isEqualTo("/uploads/abc.png");
+    }
+
+    @Test
+    @DisplayName("路径里带 .. 一律拒绝 —— 防目录穿越")
+    void rejectsPathTraversal() {
+        SysUser user = user();
+        when(sysUserMapper.selectById(7L)).thenReturn(user);
+
+        assertThatThrownBy(() -> service.updateProfile(7L, new UserProfileRequest("小明", "/uploads/../application.yml")))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.AVATAR_PATH_INVALID);
     }
 
     @Test

@@ -51,7 +51,8 @@ class InvitationServiceTest {
         AppProperties appProperties = new AppProperties();
         appProperties.getInvite().setExpireDays(7);
         Clock fixed = Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
-        invitationService = new InvitationService(invitationMapper, sysUserMapper, codeGenerator, appProperties, fixed);
+        invitationService = new InvitationService(invitationMapper, sysUserMapper, codeGenerator,
+                new AvatarUrlResolver(), appProperties, fixed);
         when(codeGenerator.generate()).thenReturn(CODE);
     }
 

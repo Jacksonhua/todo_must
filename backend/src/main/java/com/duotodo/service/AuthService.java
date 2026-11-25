@@ -31,6 +31,7 @@ public class AuthService {
     private final SysUserMapper sysUserMapper;
     private final SessionKeyStore sessionKeyStore;
     private final JwtService jwtService;
+    private final AvatarUrlResolver avatarUrlResolver;
 
     /**
      * 用 wx.login 的临时凭证换 openid，落库用户，签发令牌。
@@ -46,7 +47,8 @@ public class AuthService {
         sessionKeyStore.save(openid, session.getSessionKey());
 
         SysUser user = findOrCreate(openid, request.nickname());
-        return new LoginResponse(jwtService.issue(user.getId()), user.getId(), user.getNickname(), user.getAvatarUrl());
+        return new LoginResponse(jwtService.issue(user.getId()), user.getId(), user.getNickname(),
+                avatarUrlResolver.toAbsolute(user.getAvatarUrl()));
     }
 
     public UserView currentUser(Long userId) {
@@ -54,7 +56,7 @@ public class AuthService {
         if (user == null) {
             throw new BusinessException(ErrorCode.USER_NOT_FOUND);
         }
-        return new UserView(user.getId(), user.getNickname(), user.getAvatarUrl());
+        return new UserView(user.getId(), user.getNickname(), avatarUrlResolver.toAbsolute(user.getAvatarUrl()));
     }
 
     private WxMaJscode2SessionResult exchangeCode(String code) {

@@ -9,8 +9,8 @@ Page({
   data: {
     loading: true,
     nickname: '',
-    // avatarUrl 是可直接塞进 <image src> 的绝对地址；
-    // avatarPath 是服务端存的相对路径（/uploads/xxx.jpg），提交时用它
+    // avatarUrl 是可直接塞进 <image src> 的地址（服务端已经给绝对地址，
+    // url.absolute() 只是兜底：老版本后端给的是相对路径）
     avatarUrl: '',
     avatarPath: '',
     avatarInitial: '',

@@ -20,6 +20,7 @@ public class UserProfileService {
 
     private final SysUserMapper sysUserMapper;
     private final AppProperties appProperties;
+    private final AvatarUrlResolver avatarUrlResolver;
 
     @Transactional(rollbackFor = Exception.class)
     public UserView updateProfile(Long userId, UserProfileRequest request) {
@@ -32,15 +33,18 @@ public class UserProfileService {
             user.setNickname(request.nickname().trim());
         }
         if (request.avatarUrl() != null && !request.avatarUrl().isBlank()) {
+            // 上传接口返回的是绝对地址，前端会原样回传 —— 先还原成相对路径再校验，
+            // 否则换个域名（内网 IP → 正式域名）库里的绝对地址就全废了
+            String relative = avatarUrlResolver.toRelative(request.avatarUrl());
             // 头像路径必须是我们自己发出去的（/uploads/ 开头）——
             // 否则客户端可以塞任意 URL 进来
-            if (!request.avatarUrl().startsWith(appProperties.getUpload().getUrlPrefix())) {
+            if (!relative.startsWith(appProperties.getUpload().getUrlPrefix()) || relative.contains("..")) {
                 throw new BusinessException(ErrorCode.AVATAR_PATH_INVALID);
             }
-            user.setAvatarUrl(request.avatarUrl());
+            user.setAvatarUrl(relative);
         }
 
         sysUserMapper.updateById(user);
-        return new UserView(user.getId(), user.getNickname(), user.getAvatarUrl());
+        return new UserView(user.getId(), user.getNickname(), avatarUrlResolver.toAbsolute(user.getAvatarUrl()));
     }
 }

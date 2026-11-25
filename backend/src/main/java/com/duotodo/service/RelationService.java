@@ -56,6 +56,7 @@ public class RelationService {
     private final SysUserMapper sysUserMapper;
     private final InvitationService invitationService;
     private final GoalService goalService;
+    private final AvatarUrlResolver avatarUrlResolver;
     private final Clock clock;
 
     /**
@@ -207,6 +208,6 @@ public class RelationService {
     }
 
     private String avatarOf(SysUser user) {
-        return user == null || user.getAvatarUrl() == null ? "" : user.getAvatarUrl();
+        return user == null ? "" : avatarUrlResolver.toAbsolute(user.getAvatarUrl());
     }
 }

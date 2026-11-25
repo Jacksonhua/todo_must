@@ -34,6 +34,7 @@ public class InvitationService {
     private final InvitationMapper invitationMapper;
     private final SysUserMapper sysUserMapper;
     private final InvitationCodeGenerator codeGenerator;
+    private final AvatarUrlResolver avatarUrlResolver;
     private final AppProperties appProperties;
     private final Clock clock;
 
@@ -69,7 +70,7 @@ public class InvitationService {
         SysUser inviter = sysUserMapper.selectById(invitation.getSupervisedId());
         return new InvitationView(
                 inviter == null ? DEFAULT_NICKNAME : inviter.getNickname(),
-                inviter == null ? "" : inviter.getAvatarUrl(),
+                inviter == null ? "" : avatarUrlResolver.toAbsolute(inviter.getAvatarUrl()),
                 invitation.getGoalTitle(),
                 invitation.getExpiresAt());
     }

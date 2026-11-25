@@ -103,6 +103,7 @@ Spring Security 标准机制（不造拦截器）· 配置化禁魔法值、状�
 - ✅ **T-028 真机联调文档**（体验版 / 体验成员 / 打开调试）—— 见 `docs/local-dev.md` §5
 - ✅ **T-029 凭据从 application.yml 里赶出去** —— 本机值进 `backend/application-local.yml`（gitignore）
 - ✅ **T-030 头像空白（包没更新）** —— 版本戳 + `<image>` 失败兜底 + 去掉图片响应上的 charset —— 前端 59 个测试
+- ✅ **T-031 头像地址改由服务端下发绝对地址** —— 库里存相对路径，出口按请求 Host 拼 —— 后端 208 个测试
 - ⬜ 环境：真 `WX_SECRET`、微信订阅消息模板 id、第二个人能打开小程序
 - ⬜ 两台手机走一遍完整剧本（`docs/local-dev.md` §6）
 

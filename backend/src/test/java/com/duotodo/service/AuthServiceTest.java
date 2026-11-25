@@ -58,7 +58,8 @@ class AuthServiceTest {
     void setUp() {
         when(wxMaService.getUserService()).thenReturn(wxMaUserService);
         when(jwtService.issue(any())).thenReturn("issued-token");
-        authService = new AuthService(wxMaService, sysUserMapper, sessionKeyStore, jwtService);
+        authService = new AuthService(wxMaService, sysUserMapper, sessionKeyStore, jwtService,
+                new AvatarUrlResolver());
     }
 
     @Test

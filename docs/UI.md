@@ -105,8 +105,9 @@ const face = avatar.avatarOf(nickname, userId)
 - [ ] 用 `app.wxss` 的通用类，不自己写圆角/阴影/颜色
 - [ ] 左右留白 24rpx
 - [ ] 有头像的地方用 `avatar.avatarOf` 兜底
-- [ ] **头像 URL 过 `utils/url.js` 的 `absolute()`** —— 服务端给的是 `/uploads/xxx` 相对路径。
-      `<image src="/uploads/xxx">` 会被当成**包内本地文件**，不联网、直接失败、留一个空白圆
+- [ ] **头像 URL 过 `utils/url.js` 的 `absolute()`** —— 兜底用。
+      服务端现在给的是**绝对地址**（库里存相对路径，出口时按请求 Host 拼），
+      `absolute()` 对绝对地址是幂等的，所以调了不会错、不调也不会坏
 - [ ] **`<image>` 必须挂 `binderror`** —— 加载失败要退回渐变首字母头像，
       不能让用户看一个空白圆（也就看不出到底是"没头像"还是"坏了"）
 - [ ] 改了代码要改 `config.js` 的 `APP_VERSION` / `BUILD_TIME`（「我的」页底部会显示，

@@ -78,7 +78,7 @@ class RelationServiceTest {
     void setUp() {
         Clock fixed = Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
         relationService = new RelationService(invitationMapper, relationMapper, goalMapper, completionMapper,
-                eventMapper, sysUserMapper, invitationService, goalService, fixed);
+                eventMapper, sysUserMapper, invitationService, goalService, new AvatarUrlResolver(), fixed);
         when(invitationService.loadUsable(CODE)).thenReturn(invitation());
         when(invitationMapper.markUsed(CODE, SUPERVISOR_ID)).thenReturn(1);
         when(relationMapper.insert(any(Relation.class))).thenAnswer(invocation -> {

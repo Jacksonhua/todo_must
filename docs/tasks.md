@@ -924,6 +924,55 @@ AppSecret / DB 口令 / JWT 密钥已经进了 git 历史（`8dc3836` 及之后�
 
 ---
 
+### ☑ T-031 头像地址改由服务端下发绝对地址
+
+**背景** T-030 确认了：手机上的 `<image src>` 拿到的是**相对路径**时，
+小程序会当成包内本地文件 —— 不联网、直接失败、界面一个空白圆，
+而且**服务端一条请求都收不到**，从日志看就像"前端没实现这个功能"。
+
+前端在每个页面都记得调一次 `utils/url.js` 的 `absolute()`，这种事迟早会漏
+（T-027 修过一次，换个页面又漏）。**"要求所有人永远不忘记"不是可靠的设计。**
+
+**做法** 把拼域名这件事挪到出口，前端不可能忘：
+
+- 库里**仍然存相对路径** `/uploads/xxx.jpg` —— 换域名不作废
+- **出口时**用当前请求的 Host 拼成绝对地址：`AvatarUrlResolver.toAbsolute()`
+- 没有 HTTP 请求上下文时（单元测试、定时任务）原样返回，不影响既有测试
+- 前端回传绝对地址时，`toRelative()` 还原成相对路径再入库（不然换个域名库里全是旧 IP）
+- 覆盖所有带头像的响应：`/auth/login`、`/auth/me`、`/users/profile`、
+  `/users/avatar`、`/me/relations`、`/invitations/{code}`
+
+**顺手加的一道防护**：路径里出现 `..` 一律按"路径不合法"拒绝（防目录穿越）。
+
+**验证**（真跑起来，用真 Host 请求）
+
+```
+GET http://127.0.0.1:8086/api/v1/auth/me
+→ avatarUrl: "http://127.0.0.1:8086/uploads/b900efd4....jpg"
+
+GET http://192.168.1.4:8086/api/v1/auth/me      ← 模拟手机走局域网
+→ avatarUrl: "http://192.168.1.4:8086/uploads/b900efd4....jpg"
+
+GET http://192.168.1.4:8086/uploads/b900efd4....jpg
+→ 200  4648 字节  image/jpeg
+```
+
+注意**同一个用户、同一个库里的相对路径**，出来的地址跟着请求的 Host 变 —— 这正是我们要的：
+模拟器用 `127.0.0.1`、手机用局域网 IP，谁都不用改配置。
+
+**验收标准**
+- Given 用户设过头像，When 任意带头像的接口，Then `avatarUrl` 是绝对地址
+- Given 请求来自不同 Host，When 同一个用户，Then 地址跟着 Host 变
+- Given 客户端回传绝对地址，When 保存资料，Then 库里存的是相对路径
+- Given 路径含 `..`，Then 42209
+- Given 没有请求上下文（单元测试），Then 原样返回相对路径，不抛异常
+
+**代价** 响应会依赖 `Host` 头 —— 部署到 Nginx 后面时要保证
+`proxy_set_header Host $host`（默认就是），HTTPS 场景还要开
+`server.forward-headers-strategy: native`，否则拼出来是 `http://`。
+
+---
+
 ## 依赖关系与建议顺序
 
 ```

@@ -67,8 +67,13 @@ app:
 > **为什么放在 `backend/` 而不是 `backend/src/main/resources/`**
 > 放在 `resources/` 里会被 Maven **打进 jar** —— 那等于把凭据发到生产环境。
 > 放在 `backend/`（工作目录）只被本地启动读到，永远不进构建产物。
-> 已经验证过：`jar tf` 里没有它；换个工作目录启动会**直接失败**（fail closed），
-> 不会静默用别的值跑起来。
+>
+> `application.yml` 里用 `spring.config.import` 同时试 `./application-local.yml` 和
+> `./backend/application-local.yml`，所以**在 `backend/` 下启动和在仓库根目录启动都能读到**
+> （IDEA 的运行配置工作目录可能不是模块目录）。
+>
+> 已验证：`jar tf` 里没有它；两个工作目录都能起；文件不存在且没有环境变量时**直接失败**
+> （报 `未配置 app.jwt.secret，拒绝启动`），不会静默用别的值跑起来。
 
 换机器、换微信号只改这一个文件。**不要**把它提交进 git。
 

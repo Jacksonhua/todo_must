@@ -13,6 +13,14 @@ spring:
     # local 用来装本机凭据（application-local.yml，已被 .gitignore 排除）。
     # 生产环境必须显式设置 SPRING_PROFILES_ACTIVE=prod，否则会带着 local 跑。
     active: ${SPRING_PROFILES_ACTIVE:dev,local}
+  config:
+    # 本机凭据文件。放在 backend/ 而不是 src/main/resources/，否则会被打进 jar。
+    # 两个路径都试一遍：在 backend/ 下启动用第一个，在仓库根目录启动用第二个
+    # （IDEA 的 working directory 可能是模块目录，也可能是工程根目录）。
+    # optional: 文件不存在不报错 —— 生产环境本来就没有它，靠环境变量注入。
+    import:
+      - optional:file:./application-local.yml
+      - optional:file:./backend/application-local.yml
   jackson:
     # 传输用 ISO-8601，不写时间戳
     write-dates-as-timestamps: false

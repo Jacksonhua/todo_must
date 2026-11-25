@@ -844,7 +844,10 @@ AppSecret / DB 口令 / JWT 密钥已经进了 git 历史（`8dc3836` 及之后�
 **验收标准**
 - Given 仓库全量 grep，When 搜真实口令/密钥/AppSecret，Then 只命中 `.gitignore` 排除的文件
 - Given 不设任何环境变量，When 在 `backend/` 下启动，Then 能起（凭据来自 `application-local.yml`）
-- Given 换个工作目录启动，When 读不到 `application-local.yml`，Then **直接失败**
+- Given 不设任何环境变量，When 在仓库根目录启动，Then **也能起** ——
+  `spring.config.import` 同时试 `./application-local.yml` 和 `./backend/application-local.yml`
+  （IDEA 的运行配置工作目录未必是模块目录，只认一个路径会莫名其妙启动失败）
+- Given 两个位置都没有 `application-local.yml` 且不设环境变量，When 启动，Then **直接失败**
   （实测报 `未配置 app.jwt.secret，拒绝启动`），而不是用某个默认值跑起来
 - Given `jar tf`，When 看 jar 内容，Then **没有** `application-local.yml`
 - Given 生产 profile，When 启动，Then 只用环境变量 / 配置中心的凭据

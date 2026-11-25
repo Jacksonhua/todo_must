@@ -15,14 +15,14 @@
     "navigationBarBackgroundColor": "#ffffff",
     "navigationBarTitleText": "双人 Todo",
     "navigationBarTextStyle": "black",
-    "backgroundColor": "#f5f5f5",
+    "backgroundColor": "#f5f6fb",
     "backgroundTextStyle": "light"
   },
   "tabBar": {
-    "color": "#999999",
-    "selectedColor": "#2f6fed",
+    "color": "#9aa0b0",
+    "selectedColor": "#5b6cff",
     "backgroundColor": "#ffffff",
-    "borderStyle": "black",
+    "borderStyle": "white",
     "list": [
       {
         "pagePath": "pages/index/index",

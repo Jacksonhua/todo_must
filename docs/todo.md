@@ -46,8 +46,9 @@
       ⚠️ 这里最容易翻车 —— 字段名对不上就是 `47003`，推送**静默全废**
 
 - [x] **配置小程序 AppID / Secret** ✅ —— `wx91271f406653953a` + 已验通的 AppSecret
-      （用 `/cgi-bin/token` 确认过）。本机真实值放在 **`backend/src/main/resources/application-local.yml`**，
-      这个文件被 `.gitignore` 排除；`application.yml` 里只留 `${WX_SECRET:}` 空默认值
+      （用 `/cgi-bin/token` 确认过）。本机真实值放在 **`backend/application-local.yml`**，
+      这个文件被 `.gitignore` 排除，且**不在** `src/main/resources/` 里（否则会被打进 jar）；
+      `application.yml` 里只留 `${WX_SECRET:}` 空默认值
       ⚠️ 历史遗留：`8dc3836` 那次提交把 AppSecret / DB 口令 / JWT 密钥**写进了 application.yml**。
       仓库没有 remote、从没推出去过，所以没有外泄面；但如果以后要开源或推到 GitHub，
       **先重置 AppSecret**（微信公众平台 → 开发管理 → 开发设置 → 重置），别指望删掉 commit 就行

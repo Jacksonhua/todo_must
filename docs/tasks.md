@@ -821,8 +821,10 @@
 
 1. `application.yml` 里三个秘密项全部改成空默认值：`${DB_PASSWORD:}`、`${JWT_SECRET:}`、`${WX_SECRET:}`
    —— 不设就是启动失败 / 登录 503，而不是悄悄用一个写死的值
-2. 新增 `backend/src/main/resources/application-local.yml` 放本机真实值。
-   这个路径**早就在 `.gitignore` 里**（第 30 行），`git check-ignore` 确认过
+2. 新增 `backend/application-local.yml` 放本机真实值。
+   这个路径**早就在 `.gitignore` 里**（第 30 行），`git check-ignore` 确认过。
+   **故意不放在 `src/main/resources/`** —— 那里会被 Maven 打进 jar，
+   等于把凭据发到生产环境。放工作目录只被本地启动读到
 3. `spring.profiles.active` 默认值从 `dev` 改成 `dev,local`，这样 `mvn spring-boot:run` 不用多设任何变量。
    `application-local.yml` 不进 jar（没提交），所以生产环境就算忘了设 `SPRING_PROFILES_ACTIVE=prod`，
    也只是拿不到凭据 → 启动失败（fail closed），不会拿到错的值
@@ -841,9 +843,26 @@ AppSecret / DB 口令 / JWT 密钥已经进了 git 历史（`8dc3836` 及之后�
 
 **验收标准**
 - Given 仓库全量 grep，When 搜真实口令/密钥/AppSecret，Then 只命中 `.gitignore` 排除的文件
-- Given 不设任何环境变量，When `mvn spring-boot:run`，Then 能起（凭据来自 `application-local.yml`）
-- Given 删掉 `application-local.yml` 且不设环境变量，When 启动，Then **失败**，而不是用某个默认值跑起来
+- Given 不设任何环境变量，When 在 `backend/` 下启动，Then 能起（凭据来自 `application-local.yml`）
+- Given 换个工作目录启动，When 读不到 `application-local.yml`，Then **直接失败**
+  （实测报 `未配置 app.jwt.secret，拒绝启动`），而不是用某个默认值跑起来
+- Given `jar tf`，When 看 jar 内容，Then **没有** `application-local.yml`
 - Given 生产 profile，When 启动，Then 只用环境变量 / 配置中心的凭据
+
+**踩到的坑（值得记）**
+
+第一版把 `application-local.yml` 放在了 `src/main/resources/` —— Maven 会把它**打进 jar**。
+测试时还差点被骗过去：`java -jar` 起在 8081 上一切正常，但那是因为**旧 jar 里刚好还有一份**，
+根本不是从工作目录读的。直到 `jar tf` 看见 `BOOT-INF/classes/application-local.yml` 才发现。
+
+两个教训：
+1. **"跑起来了"不等于"按你想的方式跑起来了"** —— 要验"凭据是从哪来的"，不能只看 health 返回 UP
+2. 改动配置位置后必须 `mvn clean`，否则 `target/` 里的旧产物会给出错误结论
+
+> ⚠️ 本机 `backend/target/` 里可能还留着**改动之前构建的 jar**（内含凭据）。
+> 它是 gitignore 的构建产物，不会进仓库；但**别拿它去做镜像**。
+> 停掉后端后跑一次 `mvn clean` 即可清掉
+> （8080 上正在跑的实例会占着 `target/tomcat-access.log`，clean 会失败）。
 
 ---
 

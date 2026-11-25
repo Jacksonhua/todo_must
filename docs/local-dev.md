@@ -47,11 +47,12 @@ FLUSH PRIVILEGES;
 
 ### 2.1 本机：用 `application-local.yml`（推荐）
 
-`backend/src/main/resources/application-local.yml` **已被 `.gitignore` 排除**，专门放本机凭据。
-`application.yml` 的 profile 默认值是 `dev,local`，所以 `mvn spring-boot:run` 直接就带上它：
+`backend/application-local.yml` **已被 `.gitignore` 排除**，专门放本机凭据。
+`application.yml` 的 profile 默认值是 `dev,local`，Spring Boot 的默认配置搜索路径又包含
+`file:./`，所以只要在 `backend/` 目录下启动，它就会被自动加载：
 
 ```yaml
-# backend/src/main/resources/application-local.yml
+# backend/application-local.yml
 spring:
   datasource:
     password: "你的 MySQL 口令"
@@ -62,6 +63,12 @@ app:
   wx:
     secret: "微信公众平台 → 开发管理 → 开发设置 → AppSecret"
 ```
+
+> **为什么放在 `backend/` 而不是 `backend/src/main/resources/`**
+> 放在 `resources/` 里会被 Maven **打进 jar** —— 那等于把凭据发到生产环境。
+> 放在 `backend/`（工作目录）只被本地启动读到，永远不进构建产物。
+> 已经验证过：`jar tf` 里没有它；换个工作目录启动会**直接失败**（fail closed），
+> 不会静默用别的值跑起来。
 
 换机器、换微信号只改这一个文件。**不要**把它提交进 git。
 

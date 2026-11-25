@@ -60,6 +60,7 @@ public class RelationService {
     private final InvitationService invitationService;
     private final GoalService goalService;
     private final GoalItemService goalItemService;
+    private final GoalNoteService goalNoteService;
     private final AvatarUrlResolver avatarUrlResolver;
     private final Clock clock;
 
@@ -131,6 +132,7 @@ public class RelationService {
                 .map(GoalView::id)
                 .collect(Collectors.toSet());
         Map<Long, ItemProgress> progress = goalItemService.progress(goalIds);
+        Map<Long, Long> unreadNotes = goalNoteService.unreadCounts(goalIds, userId);
 
         List<AsSupervisedView> asSupervised = supervisedRelations.stream()
                 .map(relation -> {
@@ -140,7 +142,7 @@ public class RelationService {
                             relation.getSupervisorId(),
                             nicknameOf(profiles.get(relation.getSupervisorId())),
                             avatarOf(profiles.get(relation.getSupervisorId())),
-                            goal, p.total(), p.done());
+                            goal, p.total(), p.done(), unreadNotes.getOrDefault(goalIdOf(goal), 0L));
                 })
                 .toList();
 
@@ -157,7 +159,7 @@ public class RelationService {
                             relation.getRemainingCount(),
                             eventMapper.countUnread(relation.getSupervisorId(), relation.getSupervisedId()),
                             daysSinceLastCheckin(relation.getSupervisedId(), relation.getSupervisorId()),
-                            p.total(), p.done());
+                            p.total(), p.done(), unreadNotes.getOrDefault(goalIdOf(goal), 0L));
                 })
                 .toList();
 
@@ -170,6 +172,10 @@ public class RelationService {
             return new ItemProgress(null, 0, 0);
         }
         return progress.getOrDefault(goal.id(), new ItemProgress(goal.id(), 0, 0));
+    }
+
+    private Long goalIdOf(GoalView goal) {
+        return goal == null ? -1L : goal.id();
     }
 
     /**

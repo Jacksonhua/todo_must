@@ -44,6 +44,7 @@ public class GoalService {
     private final ApplicationEventPublisher eventPublisher;
     private final GoalAccess goalAccess;
     private final GoalItemService goalItemService;
+    private final GoalNoteService goalNoteService;
     private final Clock clock;
 
     /**
@@ -112,6 +113,9 @@ public class GoalService {
         event.setCompletionId(completion.getId());
         event.setPushed(false);
         eventMapper.insert(event);
+
+        // 打卡时写的那句心得也进留言流（事件详情仍读 completion.note，兼容历史数据）
+        goalNoteService.appendCheckinNote(goalId, goal.getSupervisedId(), note);
 
         // 在事务里发布，由监听器在【事务提交后】推送 —— 不能推了却回滚
         eventPublisher.publishEvent(new EventRaised(event.getId(), goal.getSupervisedId(),

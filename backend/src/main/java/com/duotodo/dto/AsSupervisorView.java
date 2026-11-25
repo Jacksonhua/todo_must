@@ -17,9 +17,10 @@ package com.duotodo.dto;
  * @param daysSinceLastCheckin 对方最后一次打卡的距今天数；**从未打过卡时为 null**
  * @param itemTotal            对方当前目标的清单项数
  * @param itemDone             对方已勾选的项数（只读进度，监督者不能勾）
+ * @param unreadNoteCount      这条目标上"对方写给我、我还没读"的留言数
  */
 public record AsSupervisorView(Long supervisedId, Long supervisorId, String supervisedNickname,
                                 String supervisedAvatarUrl, GoalView currentGoal, Integer remainingCount,
                                 long unreadCount, Integer daysSinceLastCheckin,
-                                int itemTotal, int itemDone) {
+                                int itemTotal, int itemDone, long unreadNoteCount) {
 }

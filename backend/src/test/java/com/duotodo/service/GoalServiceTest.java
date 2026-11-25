@@ -75,8 +75,10 @@ class GoalServiceTest {
         Clock fixed = Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
         GoalAccess goalAccess = new GoalAccess(goalMapper);
         goalItemService = new GoalItemService(goalItemMapper, goalAccess, fixed);
+        GoalNoteService goalNoteService = new GoalNoteService(
+                org.mockito.Mockito.mock(com.duotodo.mapper.GoalNoteMapper.class), goalAccess, fixed);
         goalService = new GoalService(goalMapper, relationMapper, completionMapper, eventMapper,
-                eventPublisher, goalAccess, goalItemService, fixed);
+                eventPublisher, goalAccess, goalItemService, goalNoteService, fixed);
         when(goalMapper.insert(any(Goal.class))).thenAnswer(invocation -> {
             invocation.<Goal>getArgument(0).setId(100L);
             return 1;

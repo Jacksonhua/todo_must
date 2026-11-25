@@ -55,8 +55,8 @@ class MeControllerTest extends AbstractControllerTest {
     void returnsBothGroups() throws Exception {
         when(relationService.listMyRelations(7L)).thenReturn(new MyRelationsView(
                 List.of(new AsSupervisedView(9L, "小明", "http://a",
-                        new GoalView(100L, "背单词", LocalDate.of(2026, 11, 14), GoalStatus.ACTIVE), 3, 1)),
-                List.of(new AsSupervisorView(8L, 7L, "小红", "", null, 2, 1L, 3, 5, 2))));
+                        new GoalView(100L, "背单词", LocalDate.of(2026, 11, 14), GoalStatus.ACTIVE), 3, 1, 2L)),
+                List.of(new AsSupervisorView(8L, 7L, "小红", "", null, 2, 1L, 3, 5, 2, 4L))));
 
         mockMvc.perform(get("/api/v1/me/relations").header("Authorization", "Bearer good-token"))
                 .andExpect(status().isOk())
@@ -70,6 +70,8 @@ class MeControllerTest extends AbstractControllerTest {
                 .andExpect(jsonPath("$.data.asSupervised[0].itemTotal").value(3))
                 .andExpect(jsonPath("$.data.asSupervised[0].itemDone").value(1))
                 .andExpect(jsonPath("$.data.asSupervisor[0].itemTotal").value(5))
-                .andExpect(jsonPath("$.data.asSupervisor[0].itemDone").value(2));
+                .andExpect(jsonPath("$.data.asSupervisor[0].itemDone").value(2))
+                .andExpect(jsonPath("$.data.asSupervised[0].unreadNoteCount").value(2))
+                .andExpect(jsonPath("$.data.asSupervisor[0].unreadNoteCount").value(4));
     }
 }

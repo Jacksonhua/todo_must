@@ -143,6 +143,19 @@ POST   /goals/{goalId}/title
   // 只改标题：不动到期日、不产生事件、不推送
   // 打卡后当前目标是「明天那一条」，用这个接口改措辞
   // 校验：不存在 40402 · 不是自己的 40302 · 已完成 40901 · 空标题 40001
+
+GET    /goals/{goalId}/notes
+  → data: [ { id, mine, content, createdAt } ]     // 按时间正序，段内双方都能看
+
+POST   /goals/{goalId}/notes
+  body: { content }                   // 必填，≤ 255 字
+  → data: { id, mine, content, createdAt }
+  // 目标留言：**双方都能写**，和「事件评论 + 确认授权」是两回事
+  // 不加额度、不改 event.confirmed_at、不推送 —— 它没有任何业务后果
+
+POST   /goals/{goalId}/notes/read
+  → data: null
+  // 打开详情页时调：把这个目标下「别人写给我、还没读」的留言全部标为已读
 ```
 
 **约束**：`nextTitle` 必填，空则 400 —— 链不可断。`nextTitle` ≤ 20 字。

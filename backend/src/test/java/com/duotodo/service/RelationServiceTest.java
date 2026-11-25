@@ -80,6 +80,7 @@ class RelationServiceTest {
         relationService = new RelationService(invitationMapper, relationMapper, goalMapper, completionMapper,
                 eventMapper, sysUserMapper, invitationService, goalService,
                 org.mockito.Mockito.mock(GoalItemService.class),
+                org.mockito.Mockito.mock(GoalNoteService.class),
                 new AvatarUrlResolver(), fixed);
         when(invitationService.loadUsable(CODE)).thenReturn(invitation());
         when(invitationMapper.markUsed(CODE, SUPERVISOR_ID)).thenReturn(1);

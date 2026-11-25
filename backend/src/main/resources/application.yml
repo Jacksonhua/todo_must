@@ -10,7 +10,9 @@ spring:
   application:
     name: duotodo-backend
   profiles:
-    active: ${SPRING_PROFILES_ACTIVE:dev}
+    # local 用来装本机凭据（application-local.yml，已被 .gitignore 排除）。
+    # 生产环境必须显式设置 SPRING_PROFILES_ACTIVE=prod，否则会带着 local 跑。
+    active: ${SPRING_PROFILES_ACTIVE:dev,local}
   jackson:
     # 传输用 ISO-8601，不写时间戳
     write-dates-as-timestamps: false
@@ -20,7 +22,9 @@ spring:
     # 写错会直接报 "Unsupported character encoding 'utf8mb4'"，应用起不来
     url: jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/${DB_NAME:duotodo}?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
     username: ${DB_USER:duotodo}
-    password: ${DB_PASSWORD:l7arFoReH36KdfHqaZ0@}
+    # 口令**不留默认值** —— AGENTS.md §4：凭据不入库。
+    # 本机真实口令在 application-local.yml（.gitignore 已排除）。
+    password: ${DB_PASSWORD:}
     driver-class-name: com.mysql.cj.jdbc.Driver
     hikari:
       maximum-pool-size: ${DB_POOL_SIZE:10}
@@ -63,13 +67,16 @@ app:
   time:
     zone: Asia/Shanghai
   jwt:
-    # 密钥必须由环境变量注入：至少 32 字节，否则应用启动即失败
-    secret: ${JWT_SECRET:9f8a7d6c5b4e3a2f1e0d9c8b7a6f5e4d3c2b1a0f9e8d7c6b5a4f3e2d1c0b9a8f}
+    # 密钥必须由环境变量注入：至少 32 字节，否则应用启动即失败（JwtService 构造时校验）。
+    # 不留默认值 —— 提交进仓库的密钥等于没有密钥。
+    secret: ${JWT_SECRET:}
     expire-days: 7
     issuer: duotodo
   wx:
+    # AppID 不是秘密（小程序前端 project.config.json 里本来就是公开的），留默认值减少摩擦
     appid: ${WX_APPID:wx91271f406653953a}
-    secret: ${WX_SECRET:c1e345792079f4d496065213c025f541}
+    # AppSecret 是秘密，不留默认值。本机的真实值在 application-local.yml。
+    secret: ${WX_SECRET:}
     session-key-ttl-days: 7
   invite:
     expire-days: 7

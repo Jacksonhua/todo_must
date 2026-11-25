@@ -45,12 +45,19 @@
       *怎么验*：模板的字段名和 `app.wechat.subscribe.field-name/field-goal/field-time/field-status` 完全一致；`thing` 类字段 ≤ 20 字
       ⚠️ 这里最容易翻车 —— 字段名对不上就是 `47003`，推送**静默全废**
 
-- [ ] **配置小程序 AppID / Secret** —— `WX_APPID`、`WX_SECRET`；前端 `miniprogram/config.js` 里的 `SUBSCRIBE_TEMPLATE_ID` 和后端**必须一致**
+- [x] **配置小程序 AppID / Secret** ✅ —— `wx91271f406653953a` + 已验通的 AppSecret
+      （用 `/cgi-bin/token` 确认过）。本机真实值放在 **`backend/src/main/resources/application-local.yml`**，
+      这个文件被 `.gitignore` 排除；`application.yml` 里只留 `${WX_SECRET:}` 空默认值
+      ⚠️ 历史遗留：`8dc3836` 那次提交把 AppSecret / DB 口令 / JWT 密钥**写进了 application.yml**。
+      仓库没有 remote、从没推出去过，所以没有外泄面；但如果以后要开源或推到 GitHub，
+      **先重置 AppSecret**（微信公众平台 → 开发管理 → 开发设置 → 重置），别指望删掉 commit 就行
+- [ ] **前端 `config.js` 的 `SUBSCRIBE_TEMPLATE_ID` 与后端一致** —— 两边都空着的时候前端会跳过授权弹窗
 
-- [ ] **生成 JWT 密钥**（≥ 32 字节）→ 环境变量 `JWT_SECRET`
+- [ ] **生成 JWT 密钥**（≥ 32 字节）→ `application-local.yml` 或环境变量 `JWT_SECRET`
       *怎么验*：不给或给短了，**应用启动即失败**（这是故意的，不是 bug）
 
-- [ ] **改 `miniprogram/config.js` 的 `BASE_URL`** —— 现在指向 `http://127.0.0.1:8080`，上线要换成正式域名（**必须 HTTPS**）
+- [ ] **改 `miniprogram/config.js` 的 `BASE_URL`** —— 现在是局域网 `http://192.168.1.4:8080`（真机联调用），
+      上线要换成正式域名（**必须 HTTPS**）
 
 ### 真实链路验证（最重要：整条链路一次都没在真机上跑过）
 

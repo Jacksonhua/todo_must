@@ -808,6 +808,45 @@
 
 ---
 
+### ☑ T-029 把凭据从 `application.yml` 里赶出去
+
+**背景** 真机联调时为了"让它先跑起来"，DB 口令、JWT 密钥、微信 AppSecret
+被直接写进了 `application.yml` 的默认值（`${DB_PASSWORD:真实口令}` 这种写法）。
+功能是通了，但这**正好踩在 `AGENTS.md` §4 的红线上**：凭据不入库，禁止写进提交版本的配置。
+
+最坏的一种写法就是"有默认值" —— 它比写死更难发现：
+配置看起来是"支持环境变量注入"的，实际上没有环境变量时**会静默用仓库里那个值**跑起来。
+
+**做法**
+
+1. `application.yml` 里三个秘密项全部改成空默认值：`${DB_PASSWORD:}`、`${JWT_SECRET:}`、`${WX_SECRET:}`
+   —— 不设就是启动失败 / 登录 503，而不是悄悄用一个写死的值
+2. 新增 `backend/src/main/resources/application-local.yml` 放本机真实值。
+   这个路径**早就在 `.gitignore` 里**（第 30 行），`git check-ignore` 确认过
+3. `spring.profiles.active` 默认值从 `dev` 改成 `dev,local`，这样 `mvn spring-boot:run` 不用多设任何变量。
+   `application-local.yml` 不进 jar（没提交），所以生产环境就算忘了设 `SPRING_PROFILES_ACTIVE=prod`，
+   也只是拿不到凭据 → 启动失败（fail closed），不会拿到错的值
+4. `WX_APPID` 保留默认值 —— 它**不是秘密**，小程序前端 `project.config.json` 里本来就是公开的
+
+**顺手验了一件事**：用 `/cgi-bin/token` 确认了当前 AppSecret **真的有效**
+（能换到 access_token）。所以"登录失败"不再有"Secret 是占位值"这个可能，
+后面再遇到 503 就该往别处查。这条 curl 也写进了 `docs/local-dev.md` §2。
+
+**遗留（必须记住）**
+
+AppSecret / DB 口令 / JWT 密钥已经进了 git 历史（`8dc3836` 及之后）。
+这个仓库**没有 remote、从没推出去过**，所以当前没有外泄面。
+但**一旦要开源或推到 GitHub，必须先去微信公众平台重置 AppSecret** ——
+删 commit 不算数，历史里还在。已写进 `docs/todo.md` 的 P0。
+
+**验收标准**
+- Given 仓库全量 grep，When 搜真实口令/密钥/AppSecret，Then 只命中 `.gitignore` 排除的文件
+- Given 不设任何环境变量，When `mvn spring-boot:run`，Then 能起（凭据来自 `application-local.yml`）
+- Given 删掉 `application-local.yml` 且不设环境变量，When 启动，Then **失败**，而不是用某个默认值跑起来
+- Given 生产 profile，When 启动，Then 只用环境变量 / 配置中心的凭据
+
+---
+
 ## 依赖关系与建议顺序
 
 ```

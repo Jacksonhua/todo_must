@@ -59,7 +59,7 @@ Spring Security 标准机制（不造拦截器）· 配置化禁魔法值、状�
 | Maven 3.9.9 | ✅ `%TEMP%\opencode\tools\apache-maven-3.9.9\bin\mvn.cmd` |
 | MySQL 8.0.37 | ✅ 服务 `MySQL80`，3306，库 `duotodo`，账号 `duotodo` |
 | Redis 5.0.14 | ✅ 服务 `Redis`，6379，免密 |
-| 微信 AppID | ✅ `wx91271f406653953a`（**`WX_SECRET` 还是占位值，登录会 503**） |
+| 微信 AppID / Secret | ✅ `wx91271f406653953a`，Secret 已验通（`/cgi-bin/token` 能拿到 access_token） |
 | 订阅消息模板 | ❌ 未申请，`SUBSCRIBE_TEMPLATE_ID` 空 → 前端跳过授权弹窗、不推微信 |
 
 > ⚠️ 本机的全局 git 代理 `127.0.0.1:34210` 当前**没有进程监听**，会导致所有 git clone 失败

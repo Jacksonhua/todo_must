@@ -40,9 +40,32 @@ FLUSH PRIVILEGES;
 
 ---
 
-## 2. 环境变量
+## 2. 凭据与环境变量
 
 **凭据一律走环境变量，不进代码、不进 `application.yml`**（`AGENTS.md` §4）。
+`application.yml` 里所有秘密项都是 `${XXX:}` 空默认值 —— 不设就是启动失败，而不是悄悄用某个写死的值。
+
+### 2.1 本机：用 `application-local.yml`（推荐）
+
+`backend/src/main/resources/application-local.yml` **已被 `.gitignore` 排除**，专门放本机凭据。
+`application.yml` 的 profile 默认值是 `dev,local`，所以 `mvn spring-boot:run` 直接就带上它：
+
+```yaml
+# backend/src/main/resources/application-local.yml
+spring:
+  datasource:
+    password: "你的 MySQL 口令"
+
+app:
+  jwt:
+    secret: "至少 32 字节的一串字符"     # 换掉它 = 所有人都要重新登录
+  wx:
+    secret: "微信公众平台 → 开发管理 → 开发设置 → AppSecret"
+```
+
+换机器、换微信号只改这一个文件。**不要**把它提交进 git。
+
+### 2.2 或者：全部用环境变量
 
 ```powershell
 # 数据库
@@ -50,7 +73,7 @@ $env:DB_HOST     = "127.0.0.1"
 $env:DB_PORT     = "3306"
 $env:DB_NAME     = "duotodo"
 $env:DB_USER     = "duotodo"
-$env:DB_PASSWORD = "duotodo"
+$env:DB_PASSWORD = "你的 MySQL 口令"
 
 # Redis
 $env:REDIS_HOST     = "127.0.0.1"
@@ -67,12 +90,20 @@ $env:JWT_SECRET = "随便来32个字节以上的一串字符比如这样"
 
 | 变量 | 用途 | 必填 |
 |---|---|---|
-| `DB_*` | MySQL 连接 | ✅ |
+| `DB_*` | MySQL 连接（只有 `DB_PASSWORD` 是秘密） | ✅ |
 | `REDIS_*` | Redis 连接 | ✅ |
-| `WX_APPID` / `WX_SECRET` | 微信 code2Session | ✅ |
+| `WX_APPID` | 小程序 AppID（**不是秘密**，前端 `project.config.json` 里本来就公开） | ✅ |
+| `WX_SECRET` | AppSecret（**是秘密**） | ✅ |
 | `JWT_SECRET` | 签发 JWT | ✅ **≥32 字节** |
 | `WX_SUBSCRIBE_TEMPLATE_ID` | 订阅消息模板 id | 推送要真发时必填 |
-| `SPRING_PROFILES_ACTIVE` | `dev` / `prod` | 默认 `dev` |
+| `SPRING_PROFILES_ACTIVE` | 默认 `dev,local`；**生产必须设 `prod`** | — |
+
+> **怎么确认 AppSecret 是有效的**（不用真机，一条命令）：
+> ```powershell
+> curl.exe -s "https://api.weixin.qq.com/cgi-bin/token?grant_type=client_credential&appid=wx91271f406653953a&secret=你的Secret"
+> ```
+> 返回 `access_token` = 有效；返回 `{"errcode":40125}` = Secret 不对。
+> 这一步能排掉一大半"登录失败"的误判 —— 后端报 `50301` 时先跑它。
 
 ---
 
@@ -189,7 +220,7 @@ B 点开卡片
 ├─ 打开了，vConsole 里报 `url not in domain list`
 │   → 调试模式没开成（§5.3）
 └─ 打开了、能请求，但登录报 503
-    → 后端的 WX_SECRET 还是占位值，见 §2
+    → 后端的 WX_SECRET 没配或无效，见 §2（用一条 curl 就能验）
 ```
 
 > 判断"请求到底发出去没有"的黄金法则：
@@ -276,5 +307,6 @@ node miniprogram/test/index.js   # 前端测试（零依赖）
 | **分享给朋友的卡片，朋友点开打不开** | 你分享的是开发版 / 真机调试版，或者朋友不在**体验成员**名单里 —— 见 §5 |
 | **朋友能打开，但一直"加载中" / 白屏** | 体验版没开调试模式，`http` 内网地址被域名校验拦了 —— 见 §5.3 |
 | **朋友打开了，请求全红** | 不在同一个 Wi-Fi，或 Windows 防火墙没放行 8080 —— 见 §5.4 |
-| 登录报 `503` / `50301` | 后端 `WX_SECRET` 还是占位值，`code2Session` 必然失败 —— 见 §2 |
+| 登录报 `503` / `50301` | 后端 `WX_SECRET` 没配或无效 —— 先按 §2 那条 curl 验 Secret，再看 `application-local.yml` 有没有被加载 |
+| 启动报「JWT secret 至少 32 字节」 | `application-local.yml` 没被加载（profile 里少了 `local`），或 `JWT_SECRET` 短了 |
 | 头像不显示 | 服务端存的是相对路径 `/uploads/xxx.jpg`，前端渲染前必须过 `utils/url.js` 的 `absolute()` |

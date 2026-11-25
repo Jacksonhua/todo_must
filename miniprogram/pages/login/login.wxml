@@ -5,9 +5,17 @@
     <view class="login-sub">两个人，互相盯着对方<br/>把每天该做的事做完</view>
   </view>
 
-  <view class="card card-pad-lg">
-    <view class="title">不用填什么</view>
-    <view class="meta">进来之后，昵称和头像在「我的」里一键就能改成你微信里的那个</view>
+  <!-- 正在自动进入：不给按钮，不让人多点一下 -->
+  <view wx:if="{{!failed && !manual}}" class="card card-pad-lg login-wait">
+    <view class="login-spinner"></view>
+    <view class="meta">正在进入…</view>
+  </view>
+
+  <view wx:else class="card card-pad-lg">
+    <view class="title">{{failed ? '没进去' : '不用填什么'}}</view>
+    <view class="meta">
+      {{failed ? '网络好像不太通，再试一次' : '进来之后，昵称和头像在「我的」里一键就能改成你微信里的那个'}}
+    </view>
 
     <button
       class="btn btn-primary btn-block"

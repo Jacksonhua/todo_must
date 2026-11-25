@@ -9,6 +9,69 @@ function test(name, fn) {
 
 // ---------- 登录页：零输入 ----------
 
+test('登录页：打开就自动登录，不用点按钮', function () {
+  const requests = []
+  const state = helpers.stubWx(function (options) {
+    requests.push(options)
+    if (options.url.indexOf('/api/v1/auth/login') > 0) {
+      options.success({ data: { code: 0, data: { token: 'new-token', userId: 7 } } })
+    }
+  })
+
+  const page = helpers.instantiate(helpers.loadPage('../pages/login/login.js'))
+
+  return page.onLoad({}).then(function () {
+    assertEqual(requests.length, 1)
+    assertEqual(requests[0].url.indexOf('/api/v1/auth/login') > 0, true)
+    // 登录成功直接进首页，中间不要用户再点一次
+    assertEqual(state.switchTabUrl, '/pages/index/index')
+    assertEqual(page.data.failed, false)
+  })
+})
+
+test('登录页：已经有登录态就直接进首页，不再打登录接口', function () {
+  const requests = []
+  const state = helpers.stubWx(function (options) {
+    requests.push(options)
+  })
+  require('../utils/auth.js').save('old-token')
+
+  const page = helpers.instantiate(helpers.loadPage('../pages/login/login.js'))
+  page.onLoad({})
+
+  assertEqual(requests.length, 0)
+  assertEqual(state.switchTabUrl, '/pages/index/index')
+})
+
+test('登录页：登录失败 → 显示重试按钮，不自动重试', function () {
+  let calls = 0
+  helpers.stubWx(function (options) {
+    calls += 1
+    options.success({ data: { code: 50000, message: 'boom' } })
+  })
+
+  const page = helpers.instantiate(helpers.loadPage('../pages/login/login.js'))
+
+  return page.onLoad({}).then(function () {
+    assertEqual(page.data.failed, true)
+    // 自动重试会变成死循环刷接口，失败就停下来让用户点
+    assertEqual(calls, 1)
+  })
+})
+
+test('登录页：退出登录后是手动进入，不自动登录', function () {
+  const requests = []
+  helpers.stubWx(function (options) {
+    requests.push(options)
+  })
+
+  const page = helpers.instantiate(helpers.loadPage('../pages/login/login.js'))
+  page.onLoad({ manual: '1' })
+
+  assertEqual(requests.length, 0)
+  assertEqual(page.data.manual, true)
+})
+
 test('登录页：不再要用户填昵称，直接拿 code 换令牌', function () {
   const requests = []
   helpers.stubWx(function (options) {

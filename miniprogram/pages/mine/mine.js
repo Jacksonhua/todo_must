@@ -169,6 +169,7 @@ Page({
 
   onLogout: function () {
     auth.clear()
-    wx.reLaunch({ url: '/pages/login/login' })
+    // manual=1：登录页不再自动登录，否则刚退出就被当场登回去
+    wx.reLaunch({ url: '/pages/login/login?manual=1' })
   }
 })

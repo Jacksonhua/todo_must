@@ -246,7 +246,7 @@ test('我的：结束关系要二次确认', function () {
   assertEqual(state.modal.title, '结束这段关系？')
 })
 
-test('我的：退出登录清掉 token 并回登录页', function () {
+test('我的：退出登录清掉 token 并回登录页（手动进入，不自动登录）', function () {
   const auth = require('../utils/auth.js')
   const state = helpers.stubWx(function () {})
   const page = helpers.instantiate(helpers.loadPage('../pages/mine/mine.js'))
@@ -255,7 +255,8 @@ test('我的：退出登录清掉 token 并回登录页', function () {
   page.onLogout()
 
   assertEqual(auth.get(), '')
-  assertEqual(state.reLaunchUrl, '/pages/login/login')
+  // 带 manual=1，否则登录页会自动登录，用户刚退出就被登回去
+  assertEqual(state.reLaunchUrl, '/pages/login/login?manual=1')
 })
 
 // ---------- 工具 ----------

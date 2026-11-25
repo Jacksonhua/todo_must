@@ -25,13 +25,15 @@
       bindinput="onTitleInput"
     />
 
-    <button
-      class="btn btn-accent btn-block submit"
-      bindtap="onSubmit"
-      loading="{{submitting}}"
-      disabled="{{submitting}}"
-    >改到这一天</button>
+    <view class="btn-stack">
+      <button
+        class="btn btn-accent btn-block submit"
+        bindtap="onSubmit"
+        loading="{{submitting}}"
+        disabled="{{submitting}}"
+      >改到这一天</button>
 
-    <button class="btn btn-quiet btn-block" bindtap="onBack">再想想</button>
+      <button class="btn btn-quiet btn-block" bindtap="onBack">再想想</button>
+    </view>
   </view>
 </view>

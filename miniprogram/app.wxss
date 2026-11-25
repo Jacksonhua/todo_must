@@ -200,9 +200,16 @@ view, text, button, input, textarea {
   border-radius: var(--r-pill);
   font-size: 30rpx;
   font-weight: 600;
-  padding: 0 40rpx;
-  height: 88rpx;
-  line-height: 88rpx;
+  /*
+   * 高度用 min-height + 上下 padding，**不能写死 height**。
+   * 写死 height + line-height 的话，标签一旦换行（系统字号调大、屏幕窄、文案变长），
+   * 第二行会溢出到按钮盒子外面，压到下面那个按钮上 ——
+   * 于是同一份代码"有的手机有的时候"看起来两个按钮叠在一起。
+   */
+  min-height: 88rpx;
+  padding: 18rpx 32rpx;
+  line-height: 1.35;
+  text-align: center;
   border: none;
   margin: 0;
   transition: transform 0.12s ease, opacity 0.12s ease;
@@ -215,13 +222,13 @@ view, text, button, input, textarea {
 .btn-primary {
   background: linear-gradient(135deg, var(--brand) 0%, var(--brand-2) 100%);
   color: #ffffff;
-  box-shadow: 0 10rpx 24rpx rgba(91, 108, 255, 0.28);
+  box-shadow: 0 6rpx 16rpx rgba(91, 108, 255, 0.22);
 }
 
 .btn-accent {
   background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
   color: #ffffff;
-  box-shadow: 0 10rpx 24rpx rgba(255, 122, 89, 0.26);
+  box-shadow: 0 6rpx 16rpx rgba(255, 122, 89, 0.2);
 }
 
 .btn-ghost {
@@ -238,13 +245,27 @@ view, text, button, input, textarea {
 .btn-danger { background: rgba(229, 72, 77, 0.1); color: var(--danger); }
 
 .btn-block { width: 100%; }
-.btn-small { height: 68rpx; line-height: 68rpx; font-size: 26rpx; padding: 0 32rpx; }
+.btn-small { min-height: 68rpx; font-size: 26rpx; padding: 12rpx 28rpx; }
 
 /*
- * 卡片里竖排的两个按钮之间必须留间距。
- * 不留的话，主按钮的投影会压到下面那个按钮上，看起来像"叠在一起"，
- * 而且次要按钮是透明的，视觉上会黏成一坨。
+ * 竖排的两个按钮之间必须留间距，而且**不能只靠相邻选择器** ——
+ * 一旦中间多包一层 view，`.btn + .btn` 就失效了，两个按钮直接贴在一起。
+ * 卡片里要竖排按钮就用 .btn-stack 包一下。
  */
+.btn-stack {
+  display: flex;
+  flex-direction: column;
+}
+
+.btn-stack > .btn {
+  width: 100%;
+}
+
+.btn-stack > .btn + .btn {
+  margin-top: 20rpx;
+}
+
+/* 没包 .btn-stack、直接并排在卡片里的，也兜一下 */
 .card > .btn + .btn {
   margin-top: 24rpx;
 }

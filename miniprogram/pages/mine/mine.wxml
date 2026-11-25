@@ -90,7 +90,9 @@
     </view>
 
     <view class="footer">
-      <button class="btn btn-ghost btn-block" bindtap="onInvite">邀请一个人监督我</button>
+      <view class="btn-stack">
+        <button class="btn btn-ghost btn-block" bindtap="onInvite">邀请一个人监督我</button>
+      </view>
       <!-- 手机上这里显示的版本对不上，就说明跑的还是旧包，不是代码没改对 -->
       <view class="meta build-stamp">v{{appVersion}} · {{buildTime}}</view>
     </view>

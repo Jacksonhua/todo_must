@@ -106,6 +106,11 @@ const face = avatar.avatarOf(nickname, userId)
 
 - [ ] 用 `app.wxss` 的通用类，不自己写圆角/阴影/颜色
 - [ ] 左右留白 24rpx
+- [ ] **按钮高度只用 `min-height`，不要写死 `height` + 固定 `line-height`** ——
+      标签一旦换行（系统字号调大 / 屏幕窄 / 文案变长），第二行会溢出按钮盒子，
+      压到下面那个按钮上。同一份代码在"有的手机上"看起来两个按钮叠在一起，就是这个
+- [ ] **竖排的两个按钮用 `.btn-stack` 包起来**，不要靠 `.btn + .btn` 相邻选择器 ——
+      中间多包一层 view 就失效了
 - [ ] 有头像的地方用 `avatar.avatarOf` 兜底
 - [ ] **头像 URL 过 `utils/url.js` 的 `absolute()`** —— 兜底用。
       服务端现在给的是**绝对地址**（库里存相对路径，出口时按请求 Host 拼），

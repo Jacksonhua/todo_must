@@ -10,7 +10,7 @@ Page({
     isEmpty: false,
     todayLabel: '',
     greeting: '',
-    heroText: '一起把今天该做的事做完',
+    heroText: '找个搭子，做个约定',
     asSupervised: [],
     asSupervisor: []
   },

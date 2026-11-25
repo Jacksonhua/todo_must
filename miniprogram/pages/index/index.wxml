@@ -5,7 +5,36 @@
     <view class="hero-sub">{{heroText}}</view>
   </view>
 
-  <view wx:if="{{loading}}" class="empty">加载中…</view>
+  <!-- 首屏骨架：没有登录页，打开就是这里，所以要看起来像"正在加载"而不是"空了" -->
+  <view wx:if="{{loading}}" class="skeleton">
+    <view class="card">
+      <view class="sk-row">
+        <view class="sk-avatar"></view>
+        <view class="grow">
+          <view class="sk-line sk-w60"></view>
+          <view class="sk-line sk-w35"></view>
+        </view>
+      </view>
+      <view class="sk-box"></view>
+    </view>
+    <view class="card">
+      <view class="sk-row">
+        <view class="sk-avatar"></view>
+        <view class="grow">
+          <view class="sk-line sk-w45"></view>
+          <view class="sk-line sk-w30"></view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 首屏失败：必须能重试，否则是一屏白板 -->
+  <view wx:elif="{{failed}}" class="card empty-card fade-in">
+    <view class="empty-emoji">📡</view>
+    <view class="empty-title">没连上</view>
+    <view class="empty-text">网络好像不太通，点一下再试</view>
+    <button class="btn btn-primary btn-block" bindtap="onRetry">重新加载</button>
+  </view>
 
   <block wx:else>
     <view wx:if="{{isEmpty}}" class="card empty-card fade-in">

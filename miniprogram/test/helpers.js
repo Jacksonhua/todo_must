@@ -21,7 +21,10 @@ function stubWx(responder) {
     tabBadgeRemoved: null,
     loginOptions: null,
     loginResponder: null,
-    storage: {}
+    // 默认给一个已有令牌：绝大多数用例关心的是"请求发出去之后"。
+    // 没有登录页了，请求层会先自动登录 —— 不预置令牌的话每个用例都得多等一次登录。
+    // 专门测自动登录的用例自己 auth.clear() 就行。
+    storage: { token: 'test-token' }
   }
   global.wx = {
     request: function (options) {

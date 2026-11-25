@@ -1,10 +1,6 @@
 const request = require('../../utils/request.js')
-const auth = require('../../utils/auth.js')
 const config = require('../../config.js')
 const avatar = require('../../utils/avatar.js')
-
-// 邀请码暂存键：没登录时先存着，登录完再回来
-const PENDING_KEY = 'pendingInviteCode'
 
 Page({
   data: {
@@ -27,12 +23,8 @@ Page({
       return
     }
 
-    // 分享链接打开时可能还没登录：先把邀请码存下来，登录完自动回来
-    if (!auth.isLoggedIn()) {
-      wx.setStorageSync(PENDING_KEY, code)
-      wx.reLaunch({ url: '/pages/login/login' })
-      return
-    }
+    // 没登录也不用跳走 —— 请求层会先自动登录，再把这个请求发出去
+    return this.load()
 
     this.load()
   },

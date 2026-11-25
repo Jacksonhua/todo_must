@@ -7,90 +7,138 @@ function test(name, fn) {
   cases.push({ name: name, fn: fn })
 }
 
-// ---------- 登录页：零输入 ----------
+// ---------- 自动登录（没有登录页） ----------
 
-test('登录页：打开就自动登录，不用点按钮', function () {
+test('自动登录：没有 token 时先登录，再发原来的请求', function () {
   const requests = []
   const state = helpers.stubWx(function (options) {
     requests.push(options)
     if (options.url.indexOf('/api/v1/auth/login') > 0) {
-      options.success({ data: { code: 0, data: { token: 'new-token', userId: 7 } } })
+      options.success({ data: { code: 0, data: { token: 'auto-token', userId: 7 } } })
+    } else {
+      options.success({ data: { code: 0, data: { ok: true } } })
     }
   })
+  const auth = require('../utils/auth.js')
+  auth.clear()
 
-  const page = helpers.instantiate(helpers.loadPage('../pages/login/login.js'))
-
-  return page.onLoad({}).then(function () {
-    assertEqual(requests.length, 1)
+  const request = require('../utils/request.js')
+  return request.get('/api/v1/me/relations').then(function (data) {
+    assertEqual(requests.length, 2)
     assertEqual(requests[0].url.indexOf('/api/v1/auth/login') > 0, true)
-    // 登录成功直接进首页，中间不要用户再点一次
-    assertEqual(state.switchTabUrl, '/pages/index/index')
-    assertEqual(page.data.failed, false)
+    assertEqual(requests[1].url.indexOf('/api/v1/me/relations') > 0, true)
+    // 第二次带着刚拿到的令牌
+    assertEqual(requests[1].header.Authorization, 'Bearer auto-token')
+    assertEqual(auth.get(), 'auto-token')
+    assertEqual(data.ok, true)
+    // 没有任何跳转 —— 登录页已经删了
+    assertEqual(state.switchTabUrl, null)
+    assertEqual(state.reLaunchUrl, null)
   })
 })
 
-test('登录页：已经有登录态就直接进首页，不再打登录接口', function () {
+test('自动登录：并发两个请求只登录一次（code 是一次性的）', function () {
+  let loginCalls = 0
+  helpers.stubWx(function (options) {
+    if (options.url.indexOf('/api/v1/auth/login') > 0) {
+      loginCalls += 1
+      options.success({ data: { code: 0, data: { token: 'auto-token', userId: 7 } } })
+    } else {
+      options.success({ data: { code: 0, data: { ok: true } } })
+    }
+  })
+  require('../utils/auth.js').clear()
+
+  const request = require('../utils/request.js')
+  return Promise.all([request.get('/a'), request.get('/b'), request.get('/c')]).then(function () {
+    assertEqual(loginCalls, 1)
+  })
+})
+
+test('自动登录：已有 token 就不登录', function () {
   const requests = []
-  const state = helpers.stubWx(function (options) {
+  helpers.stubWx(function (options) {
     requests.push(options)
+    options.success({ data: { code: 0, data: { ok: true } } })
   })
-  require('../utils/auth.js').save('old-token')
+  require('../utils/auth.js').save('existing-token')
 
-  const page = helpers.instantiate(helpers.loadPage('../pages/login/login.js'))
-  page.onLoad({})
-
-  assertEqual(requests.length, 0)
-  assertEqual(state.switchTabUrl, '/pages/index/index')
+  const request = require('../utils/request.js')
+  return request.get('/api/v1/me/relations').then(function () {
+    assertEqual(requests.length, 1)
+    assertEqual(requests[0].header.Authorization, 'Bearer existing-token')
+  })
 })
 
-test('登录页：登录失败 → 显示重试按钮，不自动重试', function () {
+test('自动登录：令牌失效 → 重登一次并重放原请求，用户无感', function () {
+  const calls = []
+  helpers.stubWx(function (options) {
+    calls.push(options)
+    if (options.url.indexOf('/api/v1/auth/login') > 0) {
+      options.success({ data: { code: 0, data: { token: 'fresh-token', userId: 7 } } })
+      return
+    }
+    // 第一次用旧令牌 → 40101；拿到新令牌后重放 → 成功
+    if (options.header.Authorization === 'Bearer expired-token') {
+      options.success({ data: { code: 40101, message: '登录状态已失效' } })
+    } else {
+      options.success({ data: { code: 0, data: { ok: true } } })
+    }
+  })
+  const auth = require('../utils/auth.js')
+  auth.save('expired-token')
+
+  const request = require('../utils/request.js')
+  return request.get('/api/v1/me/relations').then(function (data) {
+    assertEqual(data.ok, true)
+    assertEqual(auth.get(), 'fresh-token')
+    // 原请求被重放了一次，没有无限循环
+    assertEqual(calls.length, 3)
+  })
+})
+
+test('自动登录：重登后还是 40101 → 放弃，不无限重试', function () {
   let calls = 0
   helpers.stubWx(function (options) {
     calls += 1
-    options.success({ data: { code: 50000, message: 'boom' } })
+    if (options.url.indexOf('/api/v1/auth/login') > 0) {
+      options.success({ data: { code: 0, data: { token: 'fresh-token', userId: 7 } } })
+      return
+    }
+    options.success({ data: { code: 40101, message: '登录状态已失效' } })
   })
+  require('../utils/auth.js').save('expired-token')
 
-  const page = helpers.instantiate(helpers.loadPage('../pages/login/login.js'))
-
-  return page.onLoad({}).then(function () {
-    assertEqual(page.data.failed, true)
-    // 自动重试会变成死循环刷接口，失败就停下来让用户点
-    assertEqual(calls, 1)
-  })
+  const request = require('../utils/request.js')
+  return request.get('/api/v1/me/relations').then(
+    function () {
+      throw new Error('应该 reject')
+    },
+    function (body) {
+      assertEqual(body.code, 40101)
+      // 登录 1 次 + 原请求 2 次（首次 + 重放一次），到此为止
+      assertEqual(calls, 3)
+    }
+  )
 })
 
-test('登录页：退出登录后是手动进入，不自动登录', function () {
-  const requests = []
-  helpers.stubWx(function (options) {
-    requests.push(options)
-  })
+test('自动登录：拿不到 code 时请求失败，而不是卡住', function () {
+  const state = helpers.stubWx(function () {})
+  state.loginResponder = function (options) {
+    options.success({ code: '' })
+  }
+  const auth = require('../utils/auth.js')
+  auth.clear()
 
-  const page = helpers.instantiate(helpers.loadPage('../pages/login/login.js'))
-  page.onLoad({ manual: '1' })
-
-  assertEqual(requests.length, 0)
-  assertEqual(page.data.manual, true)
-})
-
-test('登录页：不再要用户填昵称，直接拿 code 换令牌', function () {
-  const requests = []
-  helpers.stubWx(function (options) {
-    requests.push(options)
-    options.success({ data: { code: 0, data: { token: 'new-token', userId: 7 } } })
-  })
-
-  const page = helpers.instantiate(helpers.loadPage('../pages/login/login.js'))
-  page.onSubmit()
-
-  return Promise.resolve().then(function () {
-    const login = requests.filter(function (r) {
-      return r.url.indexOf('/api/v1/auth/login') > 0
-    })[0]
-    assertEqual(login !== undefined, true)
-    // **零输入**：请求体里只有 code，没有 nickname
-    assertEqual(Object.keys(login.data).length, 1)
-    assertEqual(login.data.nickname, undefined)
-  })
+  const request = require('../utils/request.js')
+  return request.get('/api/v1/me/relations').then(
+    function () {
+      throw new Error('应该 reject')
+    },
+    function () {
+      assertEqual(auth.get(), '')
+    }
+  )
 })
 
 // ---------- 我的页：设置资料 ----------

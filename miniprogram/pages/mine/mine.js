@@ -1,5 +1,4 @@
 const request = require('../../utils/request.js')
-const auth = require('../../utils/auth.js')
 const avatar = require('../../utils/avatar.js')
 const uploader = require('../../utils/upload.js')
 const url = require('../../utils/url.js')
@@ -165,11 +164,5 @@ Page({
 
   onInvite: function () {
     wx.navigateTo({ url: '/pages/invite/invite' })
-  },
-
-  onLogout: function () {
-    auth.clear()
-    // manual=1：登录页不再自动登录，否则刚退出就被当场登回去
-    wx.reLaunch({ url: '/pages/login/login?manual=1' })
   }
 })

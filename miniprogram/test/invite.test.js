@@ -51,16 +51,32 @@ test('邀请页：分享路径带上邀请码', function () {
 
 // ---------- 接受邀请 ----------
 
-test('接受页：没登录就存下邀请码去登录页', function () {
+test('接受页：没登录也不跳走 —— 请求层会自动登录后再发', function () {
+  const requests = []
+  const state = helpers.stubWx(function (options) {
+    requests.push(options)
+    if (options.url.indexOf('/api/v1/auth/login') > 0) {
+      options.success({ data: { code: 0, data: { token: 'auto-token', userId: 9 } } })
+    } else {
+      options.success({
+        data: {
+          code: 0,
+          data: { nickname: '小明', goalTitle: '背单词', expiresAt: '2026-11-30T00:00:00' }
+        }
+      })
+    }
+  })
   const auth = require('../utils/auth.js')
   auth.clear()
-  const state = helpers.stubWx(function () {})
+
   const page = helpers.instantiate(helpers.loadPage('../pages/accept/accept.js'))
-
-  page.onLoad({ code: 'abc123' })
-
-  assertEqual(state.reLaunchUrl, '/pages/login/login')
-  assertEqual(state.storage.pendingInviteCode, 'abc123')
+  return page.onLoad({ code: 'abc123' }).then(function () {
+    // 没有登录页了：先自动登录，再拿邀请码
+    assertEqual(requests[0].url.indexOf('/api/v1/auth/login') > 0, true)
+    assertEqual(state.reLaunchUrl, null)
+    assertEqual(auth.get(), 'auto-token')
+    assertEqual(page.data.nickname, '小明')
+  })
 })
 
 test('接受页：【一次点击】同时拉起订阅弹窗并带上授权结果提交', function () {
@@ -154,25 +170,6 @@ test('接受页：没配模板 id 时跳过订阅弹窗，直接建立关系', f
     })[0]
     assertEqual(accept.data.granted, false)
     config.SUBSCRIBE_TEMPLATE_ID = original
-  })
-})
-
-// ---------- 登录后回到邀请 ----------
-
-test('登录页：登录前有待接受的邀请码 → 登录完回到邀请页', function () {
-  const state = helpers.stubWx(function (options) {
-    if (options.url.indexOf('/api/v1/auth/login') > 0) {
-      options.success({ data: { code: 0, data: { token: 'new-token', userId: 9 } } })
-    }
-  })
-  state.storage.pendingInviteCode = 'abc123'
-
-  const page = helpers.instantiate(helpers.loadPage('../pages/login/login.js'))
-  page.onSubmit()
-
-  return Promise.resolve().then(function () {
-    assertEqual(state.reLaunchUrl, '/pages/accept/accept?code=abc123')
-    assertEqual(state.storage.pendingInviteCode, undefined)
   })
 })
 

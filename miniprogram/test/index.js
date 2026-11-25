@@ -19,7 +19,6 @@ function stubWx(responder) {
 }
 
 // ---------- 统一请求封装 ----------
-
 test('请求成功时 resolve 业务 data', function () {
   const request = require('../utils/request.js')
   const state = stubWx(function (options) {
@@ -66,25 +65,30 @@ test('业务错误：reject 并弹出【面向用户】的文案', function () {
   )
 })
 
-test('令牌失效：清掉登录态并回登录页', function () {
+test('令牌失效：自动重登并重放请求，不再跳登录页', function () {
   const request = require('../utils/request.js')
   const auth = require('../utils/auth.js')
+  let calls = 0
   const state = stubWx(function (options) {
-    options.success({ data: { code: 40101, message: '登录状态已失效' } })
+    calls += 1
+    if (options.url.indexOf('/api/v1/auth/login') > 0) {
+      options.success({ data: { code: 0, data: { token: 'fresh-token', userId: 7 } } })
+      return
+    }
+    if (calls === 1) {
+      options.success({ data: { code: 40101, message: '登录状态已失效' } })
+      return
+    }
+    options.success({ data: { code: 0, data: { ok: true } } })
   })
   auth.save('expired-token')
 
-  return request.get('/api/v1/me/relations').then(
-    function () {
-      throw new Error('应该 reject')
-    },
-    function () {
-      assert.equal(auth.get(), '')
-      assert.equal(state.reLaunchUrl, '/pages/login/login')
-      // 马上要跳走了，不弹提示
-      assert.equal(state.toast, null)
-    }
-  )
+  return request.get('/api/v1/me/relations').then(function (data) {
+    // 用户什么都不用做：重新登录 + 重放那次请求
+    assert.equal(data.ok, true)
+    assert.equal(auth.get(), 'fresh-token')
+    assert.equal(state.reLaunchUrl, null)
+  })
 })
 
 test('网络失败：reject 并提示', function () {

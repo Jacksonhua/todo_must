@@ -246,17 +246,19 @@ test('我的：结束关系要二次确认', function () {
   assertEqual(state.modal.title, '结束这段关系？')
 })
 
-test('我的：退出登录清掉 token 并回登录页（手动进入，不自动登录）', function () {
-  const auth = require('../utils/auth.js')
-  const state = helpers.stubWx(function () {})
+test('我的：页脚只有邀请入口和版本戳（没有退出登录）', function () {
+  helpers.stubWx(function (options) {
+    if (options.url.indexOf('/api/v1/auth/me') > 0) {
+      options.success({ data: { code: 0, data: { userId: 7, nickname: '小明', avatarUrl: '' } } })
+    } else {
+      options.success({ data: { code: 0, data: { asSupervised: [], asSupervisor: [] } } })
+    }
+  })
   const page = helpers.instantiate(helpers.loadPage('../pages/mine/mine.js'))
-  auth.save('token-abc')
 
-  page.onLogout()
-
-  assertEqual(auth.get(), '')
-  // 带 manual=1，否则登录页会自动登录，用户刚退出就被登回去
-  assertEqual(state.reLaunchUrl, '/pages/login/login?manual=1')
+  // 微信小程序的身份就是 openid，退出之后 wx.login 还是同一个人 ——
+  // 有登录页时还能靠"手动进入"假装退出，现在没有登录页，那个按钮只会骗人
+  assertEqual(typeof page.onLogout, 'undefined')
 })
 
 // ---------- 工具 ----------

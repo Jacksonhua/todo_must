@@ -1,13 +1,21 @@
+const session = require('./utils/session.js')
+
 App({
   globalData: {
     userInfo: null
-  }
+  },
 
-  // 启动时**不做**登录跳转。
-  //
-  // `pages/login/login` 本来就是第一个页面，它在 onLoad 里自动登录、然后直接
-  // switchTab 到首页。以前这里还有一句 `reLaunch` 到登录页，两个问题：
-  //   1. 登录页自己已经在做，等于重复触发一次登录
-  //   2. 从分享卡片冷启动直接进 `pages/accept/accept?code=xxx` 时，这句会把人
-  //      拽到登录页，邀请码就丢了（accept 页自己会处理未登录）
+  /**
+   * 没有登录页 —— 一打开就在后台把登录做完，首页直接显示。
+   *
+   * <p>这里只是"提前开始"，不阻塞任何人：请求层会 await 同一个
+   * `ensureLogin()` Promise，所以页面不用关心登录完成没有。
+   */
+  onLaunch: function () {
+    session.ensureLogin().catch(function (err) {
+      // 不吞异常只是在这里没地方抛：真正的失败会由页面那次请求抛给调用方，
+      // 用户看到的是"网络好像不太通" + 重试入口
+      console.error('自动登录失败', err && err.message)
+    })
+  }
 })

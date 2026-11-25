@@ -6,6 +6,7 @@ const url = require('../../utils/url.js')
 Page({
   data: {
     loading: true,
+    failed: false,
     isEmpty: false,
     todayLabel: '',
     greeting: '',
@@ -39,14 +40,22 @@ Page({
         var supervisor = (data.asSupervisor || []).map(mapSupervisor)
         self.setData({
           loading: false,
+          failed: false,
           isEmpty: supervised.length === 0 && supervisor.length === 0,
           asSupervised: supervised,
           asSupervisor: supervisor
         })
       })
       .catch(function () {
-        self.setData({ loading: false })
+        // 没有登录页，所以首屏失败必须自己给一个重试入口，
+        // 否则就是一屏什么都点不了的白板
+        self.setData({ loading: false, failed: true })
       })
+  },
+
+  onRetry: function () {
+    this.setData({ loading: true, failed: false })
+    this.load()
   },
 
   onCheckIn: function (e) {

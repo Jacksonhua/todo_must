@@ -142,11 +142,13 @@ POST   /goals/{goalId}/title
   // 校验：不存在 40402 · 不是自己的 40302 · 已完成 40901 · 空标题 40001
 
 GET    /goals/{goalId}/notes
-  → data: [ { id, mine, content, createdAt } ]     // 按时间正序，段内双方都能看
+  → data: [ { id, mine, content, createdAt, readAt } ]     // 按时间正序，段内双方都能看
+  // readAt：对方读过的时刻；为空 = 未读
+  // 前端只在自己写的留言上显示「未读 / 已读」
 
 POST   /goals/{goalId}/notes
   body: { content }                   // 必填，≤ 255 字
-  → data: { id, mine, content, createdAt }
+  → data: { id, mine, content, createdAt, readAt }
   // 目标留言：**双方都能写**，和「事件评论 + 确认授权」是两回事
   // 不加额度、不改 event.confirmed_at、不推送 —— 它没有任何业务后果
 

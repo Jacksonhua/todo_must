@@ -61,6 +61,7 @@ class GoalNoteServiceTest {
 
         assertThat(view.content()).isEqualTo("你今天怎么还没动");
         assertThat(view.mine()).isTrue();
+        assertThat(view.readAt()).isNull();
 
         ArgumentCaptor<GoalNote> captor = ArgumentCaptor.forClass(GoalNote.class);
         verify(goalNoteMapper).insert(captor.capture());
@@ -107,6 +108,20 @@ class GoalNoteServiceTest {
         assertThat(views).hasSize(2);
         assertThat(views.get(0).mine()).isFalse();
         assertThat(views.get(1).mine()).isTrue();
+    }
+
+    @Test
+    @DisplayName("留言视图：带上 readAt，发送者才能看到已读状态")
+    void listCarriesReadAt() {
+        GoalNote other = note(1L, SUPERVISOR, "加油");
+        other.setReadAt(NOW.plusMinutes(3));
+        when(goalAccess.requireMember(OWNER, GOAL_ID)).thenReturn(goal());
+        when(goalNoteMapper.selectList(any())).thenReturn(List.of(other));
+
+        List<GoalNoteView> views = service.list(OWNER, GOAL_ID);
+
+        assertThat(views).hasSize(1);
+        assertThat(views.get(0).readAt()).isEqualTo(NOW.plusMinutes(3));
     }
 
     @Test

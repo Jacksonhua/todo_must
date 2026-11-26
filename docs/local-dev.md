@@ -344,3 +344,119 @@ node miniprogram/test/index.js   # 前端测试（零依赖）
 | 登录报 `503` / `50301` | 后端 `WX_SECRET` 没配或无效 —— 先按 §2 那条 curl 验 Secret，再看 `application-local.yml` 有没有被加载 |
 | 启动报「JWT secret 至少 32 字节」 | `application-local.yml` 没被加载（profile 里少了 `local`），或 `JWT_SECRET` 短了 |
 | 头像不显示 | 服务端存的是相对路径 `/uploads/xxx.jpg`，前端渲染前必须过 `utils/url.js` 的 `absolute()` |
+
+---
+
+## 9. 重置开发数据（清空所有业务数据）
+
+> 用完一次真实流程，想从零再走一遍的时候用。
+> **会删掉所有用户、关系、目标、打卡、事件、评论、清单、留言 —— 不可恢复。**
+
+### 9.0 先备份（别跳）
+
+```powershell
+# 口令用你自己的，不要写进任何提交的文件
+$env:MYSQL_PWD = "你的 DB 口令"
+"\Program Files\MySQL\MySQL Server 8.0\bin\mysqldump.exe" `
+  -u duotodo -h 127.0.0.1 --default-character-set=utf8mb4 `
+  duotodo > "$env:TEMP\duotodo-backup.sql"
+```
+
+要反悔就 `mysql -u duotodo duotodo < $env:TEMP\duotodo-backup.sql`。
+
+### 9.1 先停后端
+
+不然清理过程中可能刚好有请求写进来（尤其是 21:00 定时任务）。
+
+### 9.2 删 MySQL 数据
+
+**外键是 `RESTRICT`，必须从子表往父表删。** 顺序错了会报 `1451`。
+
+```powershell
+$env:MYSQL_PWD = "你的 DB 口令"
+$sql = @"
+DELETE FROM comment;
+DELETE FROM goal_note;
+DELETE FROM goal_item;
+DELETE FROM event;        -- 必须排在 completion 之前：event 同时引用 goal 和 completion
+DELETE FROM completion;
+DELETE FROM goal;
+DELETE FROM relation;
+DELETE FROM invitation;
+DELETE FROM sys_user;
+
+ALTER TABLE sys_user    AUTO_INCREMENT = 1;
+ALTER TABLE goal        AUTO_INCREMENT = 1;
+ALTER TABLE completion  AUTO_INCREMENT = 1;
+ALTER TABLE event       AUTO_INCREMENT = 1;
+ALTER TABLE comment     AUTO_INCREMENT = 1;
+ALTER TABLE goal_item   AUTO_INCREMENT = 1;
+ALTER TABLE goal_note   AUTO_INCREMENT = 1;
+"@
+$sql | & "\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe" -u duotodo -h 127.0.0.1 -D duotodo --default-character-set=utf8mb4
+```
+
+> **`flyway_schema_history` 一行都不要删。** 删了下次启动 Flyway 会以为库是空的，
+> 从 V1 重新建表 → 表已存在 → 启动失败。
+
+### 9.3 核对
+
+```powershell
+& "\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe" -u duotodo -h 127.0.0.1 -D duotodo -e "
+SET SESSION information_schema_stats_expiry = 0;
+SELECT 'sys_user' t, COUNT(*) n FROM sys_user
+UNION ALL SELECT 'relation', COUNT(*) FROM relation
+UNION ALL SELECT 'goal', COUNT(*) FROM goal
+UNION ALL SELECT 'flyway_schema_history（应保留 5 行）', COUNT(*) FROM flyway_schema_history;
+SELECT TABLE_NAME, AUTO_INCREMENT FROM information_schema.TABLES
+WHERE TABLE_SCHEMA='duotodo' AND AUTO_INCREMENT IS NOT NULL;"
+```
+
+期望：业务表全 `0`，`flyway_schema_history` 是 5，所有 `AUTO_INCREMENT` 都是 `1`。
+
+> ⚠️ 不设 `information_schema_stats_expiry = 0` 会读到**缓存值**（比如还显示
+> `sys_user` 的自增是 37），看起来像没生效。实际已经生效了。
+
+### 9.4 删头像文件
+
+数据库里删了用户，磁盘上的图片就成了孤儿。
+
+```powershell
+Get-ChildItem "backend\uploads" -File | Remove-Item -Force
+```
+
+### 9.5 清 Redis 里的登录态
+
+```powershell
+$cli = "C:\Program Files\Redis\redis-cli.exe"
+& $cli KEYS "wx:session:*"          # 先看一眼
+& $cli DEL (& $cli KEYS "wx:session:*")   # 删
+& $cli DBSIZE                       # 应该变成 0
+```
+
+只删 `wx:session:*`（微信 `session_key`）。**不要用 `FLUSHALL`** ——
+这台 Redis 可能还有别的项目在用。
+
+> 限流计数（`ratelimit:*`）有 60 秒 TTL，自己不删也会过期。
+
+### 9.6 起后端确认
+
+```powershell
+cd backend
+mvn spring-boot:run
+```
+
+日志里应该**看不到任何 `Migrating schema`**（schema 已是最新），
+并且 `/actuator/health` 返回 `{"status":"UP"}`。
+
+---
+
+### 9.7 排错
+
+| 现象 | 原因 |
+|---|---|
+| `ERROR 1451 ... Cannot delete or update a parent row` | 删除顺序错了（子表没先删）。按 §9.2 的顺序来 |
+| `ERROR 1452 ... Cannot add or update a child row` | 插入了挂到不存在父行的数据 —— 这是外键**在正常工作**，不是 bug |
+| 清完自增还是 37 | `information_schema` 缓存。加 `SET SESSION information_schema_stats_expiry = 0` 再看 |
+| 启动报 `Table 'xxx' already exists` / Flyway 想从 V1 重跑 | `flyway_schema_history` 被删了。恢复备份，或手工把历史表补回去 |
+| 清完之后旧的登录态还能用 | Redis 里的 `wx:session:*` 没删（但用户已删，访问会 40405） |

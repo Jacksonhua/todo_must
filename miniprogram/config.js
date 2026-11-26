@@ -19,6 +19,10 @@ const BASE_URL = 'http://192.168.1.4:8080'
 const APP_VERSION = '1.4.0'
 const BUILD_TIME = '2026-11-27 01:56'
 
+// ── 目标留言轮询 ──────────────────────────────────────────────────────────
+// 只在目标详情页可见时运行；对方的新留言最多等这么久就会出现。
+const NOTE_POLL_INTERVAL_MS = 3000
+
 // ── 微信订阅消息模板 id ────────────────────────────────────────────────────
 // 必须与小程序后台申请到的模板**完全一致**（包括后端 app.wechat.subscribe.template-id）。
 // 留空时前端会跳过订阅弹窗、直接建立关系（本地开发方便，但没有微信推送）。
@@ -28,5 +32,6 @@ module.exports = {
   BASE_URL: BASE_URL,
   APP_VERSION: APP_VERSION,
   BUILD_TIME: BUILD_TIME,
-  SUBSCRIBE_TEMPLATE_ID: SUBSCRIBE_TEMPLATE_ID
+  SUBSCRIBE_TEMPLATE_ID: SUBSCRIBE_TEMPLATE_ID,
+  NOTE_POLL_INTERVAL_MS: NOTE_POLL_INTERVAL_MS
 }

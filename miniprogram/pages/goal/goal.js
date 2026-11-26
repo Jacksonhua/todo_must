@@ -1,7 +1,8 @@
 const request = require('../../utils/request.js')
 const format = require('../../utils/format.js')
+const noteSync = require('./note-sync.js')
 
-Page({
+Page(Object.assign({}, noteSync.mixin, {
   data: {
     goalId: '',
     loading: true,
@@ -26,10 +27,17 @@ Page({
   },
 
   onLoad: function (query) {
-    this.setData({ goalId: (query && query.goalId) || '' })
+    var goalId = (query && query.goalId) || ''
+    var self = this
+    this._visible = false
+    this.setData({ goalId: goalId })
+    this.initNoteSync(goalId, function (notes) {
+      self.setData({ notes: notes })
+    })
   },
 
   onShow: function () {
+    this._visible = true
     this.load()
   },
 
@@ -37,8 +45,9 @@ Page({
     var self = this
     if (!this.data.goalId) {
       this.setData({ loading: false, failed: true })
-      return
+      return Promise.resolve()
     }
+    this.noteSync.stop()
     return Promise.all([
       request.get('/api/v1/goals/' + this.data.goalId),
       request.get('/api/v1/goals/' + this.data.goalId + '/notes')
@@ -46,18 +55,19 @@ Page({
       .then(function (results) {
         var goal = results[0]
         var notes = results[1] || []
+        self.noteSync.setNotes(notes)
+        self.noteSync.resetReadState()
         self.setData({
           loading: false,
           failed: false,
           goal: goal,
           items: goal.items || [],
-          notes: notes,
+          notes: self.noteSync.getNotes(),
           dueText: goal.dueDate === format.todayKey() ? '今天到期' : format.dueLabel(goal.dueDate) + '到期'
         })
-        // 打开就当作读过了；失败不影响展示
-        return request
-          .post('/api/v1/goals/' + self.data.goalId + '/notes/read', {})
-          .catch(function () {})
+        return self.noteSync.markReadIfNeeded().then(function () {
+          self.startNoteSync()
+        })
       })
       .catch(function () {
         self.setData({ loading: false, failed: true })
@@ -254,9 +264,9 @@ Page({
       .then(function (note) {
         self.setData({
           sendingNote: false,
-          draftNote: '',
-          notes: self.data.notes.concat([formatNote(note)])
+          draftNote: ''
         })
+        self.noteSync.mergeOne(note)
       })
       .catch(function () {
         self.setData({ sendingNote: false })
@@ -280,8 +290,4 @@ Page({
         goal.dueDate
     })
   }
-})
-
-function formatNote(note) {
-  return Object.assign({}, note, { timeText: format.timeLabel(note.createdAt) })
-}
+}))

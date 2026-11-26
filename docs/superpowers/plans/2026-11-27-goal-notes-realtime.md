@@ -20,7 +20,15 @@
 - 只有自己写的留言显示 `未读` / `已读`；对方写的只显示时间。
 - 已读接口保持“把该目标下别人写给我的未读留言全部标已读”，不改成按 id。
 - 单个类 ≤ 300 行，单个方法 ≤ 50 行；轮询逻辑必须放 `note-sync.js`，不能塞进 `goal.js`。
-- 提交前：`cd backend; mvn -q verify` 和 `node miniprogram/test/index.js` 都必须通过。
+- 提交前：后端 `mvn -q verify` 和 `node miniprogram/test/index.js` 都必须通过。
+
+**本机后端命令（`docs/tools.md`，Maven 不在 PATH）：**
+
+```powershell
+$env:JAVA_HOME='C:\Program Files\Java\jdk-17'
+$env:Path="$env:JAVA_HOME\bin;$env:Path"
+& "$env:TEMP\opencode\tools\apache-maven-3.9.9\bin\mvn.cmd" -q verify
+```
 
 ---
 
@@ -151,8 +159,10 @@ class GoalNoteControllerTest extends AbstractControllerTest {
 在仓库根目录执行：
 
 ```powershell
+$env:JAVA_HOME='C:\Program Files\Java\jdk-17'
+$env:Path="$env:JAVA_HOME\bin;$env:Path"
 cd backend
-mvn -q -Dtest=GoalNoteServiceTest,GoalNoteControllerTest test
+& "$env:TEMP\opencode\tools\apache-maven-3.9.9\bin\mvn.cmd" -q -Dtest=GoalNoteServiceTest,GoalNoteControllerTest test
 ```
 
 预期：编译失败，包含 `cannot find symbol: method readAt()` 或 `constructor GoalNoteView ... cannot be applied to given types`。这就是红灯。
@@ -189,8 +199,10 @@ public record GoalNoteView(Long id, boolean mine, String content,
 - [ ] **Step 5: 运行测试，确认通过**
 
 ```powershell
+$env:JAVA_HOME='C:\Program Files\Java\jdk-17'
+$env:Path="$env:JAVA_HOME\bin;$env:Path"
 cd backend
-mvn -q -Dtest=GoalNoteServiceTest,GoalNoteControllerTest test
+& "$env:TEMP\opencode\tools\apache-maven-3.9.9\bin\mvn.cmd" -q -Dtest=GoalNoteServiceTest,GoalNoteControllerTest test
 ```
 
 预期：命令退出码为 0，输出 `BUILD SUCCESS` 或没有 FAIL；如果失败，先修到绿再继续。
@@ -292,7 +304,7 @@ function noteTimeLabel(value, now) {
 node miniprogram/test/index.js
 ```
 
-预期：`84/84 通过`，其中包含新增的“留言时间：当天带秒，跨天带月日”。
+预期：`83/83 通过`，其中包含新增的“留言时间：当天带秒，跨天带月日”。
 
 - [ ] **Step 5: 提交**
 
@@ -721,7 +733,7 @@ module.exports = {
 node miniprogram/test/index.js
 ```
 
-预期：`90/90 通过`，其中包含新增的 6 条“留言同步”用例。
+预期：`89/89 通过`，其中包含新增的 6 条“留言同步”用例。
 
 - [ ] **Step 7: 接入目标详情页**
 
@@ -831,7 +843,7 @@ function formatNote(note) {
 node miniprogram/test/index.js
 ```
 
-预期：`90/90 通过`。如果 `goal.js` 行数超过 300，先检查是否把轮询逻辑又写回了页面；轮询逻辑必须留在 `note-sync.js`。
+预期：`89/89 通过`。如果 `goal.js` 行数超过 300，先检查是否把轮询逻辑又写回了页面；轮询逻辑必须留在 `note-sync.js`。
 
 - [ ] **Step 9: 提交**
 
@@ -914,7 +926,7 @@ node miniprogram/test/index.js
 node miniprogram/test/index.js
 ```
 
-预期：`91/91 通过`。
+预期：`90/90 通过`。
 
 - [ ] **Step 6: 提交**
 
@@ -933,8 +945,10 @@ git commit -m "feat(goal): 留言显示未读与已读状态"
 - [ ] **Step 1: 后端全量构建与覆盖率门禁**
 
 ```powershell
+$env:JAVA_HOME='C:\Program Files\Java\jdk-17'
+$env:Path="$env:JAVA_HOME\bin;$env:Path"
 cd backend
-mvn -q verify
+& "$env:TEMP\opencode\tools\apache-maven-3.9.9\bin\mvn.cmd" -q verify
 ```
 
 预期：退出码 0。若有测试失败或 JaCoCo 覆盖率不达标，先修到绿。
@@ -946,7 +960,7 @@ cd ..
 node miniprogram/test/index.js
 ```
 
-预期：`91/91 通过`。
+预期：`90/90 通过`。
 
 - [ ] **Step 3: 检查行数红线**
 

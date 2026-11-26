@@ -7,156 +7,45 @@ const request = require('../../utils/request.js')
 const format = require('../../utils/format.js')
 
 const BASE_INTERVAL = config.NOTE_POLL_INTERVAL_MS
-const MAX_INTERVAL = 12000
+const MAX_INTERVAL = config.NOTE_POLL_MAX_INTERVAL_MS
 
-function createNoteSync(options) {
-  const goalId = options.goalId
+/**
+ * 同步器的全部可变状态。
+ *
+ * <p>`generation` 是"这一轮轮询还有效吗"的令牌：`stop()` 让它 +1，
+ * 已经飞出去的请求回来时就能发现自己是上一轮的，不再合并数据、不再续定时器。
+ */
+function createState(options) {
   const baseInterval = options.interval || BASE_INTERVAL
-  const onNotes = options.onNotes
-  const setTimeoutFn = options.setTimeout || setTimeout
-  const clearTimeoutFn = options.clearTimeout || clearTimeout
-
-  let notes = []
-  let timer = null
-  let running = false
-  let delay = baseInterval
-  let readMarked = false
-  let readRetryAt = 0
-  let readRetryDelay = baseInterval
-
-  function notesUrl(suffix) {
-    return '/api/v1/goals/' + goalId + '/notes' + (suffix || '')
-  }
-
-  function schedule() {
-    if (!running || !goalId) {
-      return
-    }
-    timer = setTimeoutFn(function () {
-      pollOnce().then(schedule)
-    }, delay)
-  }
-
-  function start() {
-    stop()
-    running = true
-    delay = baseInterval
-    schedule()
-  }
-
-  function stop() {
-    running = false
-    if (timer) {
-      clearTimeoutFn(timer)
-      timer = null
-    }
-  }
-
-  function pollOnce() {
-    if (!goalId) {
-      return Promise.resolve()
-    }
-    return request
-      .get(notesUrl(), null, { silent: true })
-      .then(function (incoming) {
-        delay = baseInterval
-        merge(incoming || [])
-        return markReadIfNeeded()
-      })
-      .catch(function () {
-        // 轮询失败不弹错；退避后继续
-        delay = Math.min(delay * 2, MAX_INTERVAL)
-      })
-  }
-
-  function merge(incoming) {
-    const before = notes
-    const byId = {}
-    let hasNewOther = false
-
-    before.forEach(function (note) {
-      byId[note.id] = note
-    })
-    incoming.forEach(function (note) {
-      if (!byId[note.id] && !note.mine) {
-        hasNewOther = true
-      }
-      byId[note.id] = formatNote(note)
-    })
-
-    const merged = Object.keys(byId)
-      .map(function (id) { return byId[id] })
-      .sort(function (a, b) { return a.id - b.id })
-
-    notes = merged
-    if (hasNewOther) {
-      readMarked = false
-    }
-    if (changed(before, merged) && onNotes) {
-      onNotes(merged)
-    }
-    return merged
-  }
-
-  function mergeOne(note) {
-    return merge([note])
-  }
-
-  function markReadIfNeeded() {
-    if (readMarked) {
-      return Promise.resolve()
-    }
-    if (!notes.some(function (note) { return !note.mine })) {
-      readMarked = true
-      return Promise.resolve()
-    }
-    if (readRetryAt && Date.now() < readRetryAt) {
-      return Promise.resolve()
-    }
-
-    return request
-      .post(notesUrl('/read'), {}, { silent: true })
-      .then(function () {
-        readMarked = true
-        readRetryAt = 0
-        readRetryDelay = baseInterval
-      })
-      .catch(function () {
-        readMarked = false
-        readRetryAt = Date.now() + readRetryDelay
-        readRetryDelay = Math.min(readRetryDelay * 2, MAX_INTERVAL)
-      })
-  }
-
-  function setNotes(next) {
-    notes = (next || []).map(formatNote)
-  }
-
-  function getNotes() {
-    return notes
-  }
-
-  function resetReadState() {
-    readMarked = false
-    readRetryAt = 0
-    readRetryDelay = baseInterval
-  }
-
   return {
-    start: start,
-    stop: stop,
-    pollOnce: pollOnce,
-    merge: merge,
-    mergeOne: mergeOne,
-    setNotes: setNotes,
-    getNotes: getNotes,
-    resetReadState: resetReadState,
-    markReadIfNeeded: markReadIfNeeded
+    goalId: options.goalId,
+    baseInterval: baseInterval,
+    onNotes: options.onNotes,
+    setTimeout: options.setTimeout || setTimeout,
+    clearTimeout: options.clearTimeout || clearTimeout,
+    notes: [],
+    timer: null,
+    running: false,
+    delay: baseInterval,
+    readMarked: false,
+    readRetryAt: 0,
+    readRetryDelay: baseInterval,
+    generation: 0
   }
+}
+
+function notesUrl(goalId, suffix) {
+  return '/api/v1/goals/' + goalId + '/notes' + (suffix || '')
 }
 
 function formatNote(note) {
   return Object.assign({}, note, { timeText: format.noteTimeLabel(note.createdAt) })
+}
+
+function sortById(byId) {
+  return Object.keys(byId)
+    .map(function (id) { return byId[id] })
+    .sort(function (a, b) { return a.id - b.id })
 }
 
 function changed(before, after) {
@@ -175,6 +64,172 @@ function changed(before, after) {
     }
   }
   return false
+}
+
+/** 定时器：只碰 `state.timer` / `state.generation`，轮询动作由外部注入。 */
+function createScheduler(state, pollOnce) {
+  function schedule() {
+    if (!state.running || !state.goalId) {
+      return
+    }
+    const gen = state.generation
+    state.timer = state.setTimeout(function () {
+      state.timer = null
+      pollOnce(gen).then(function () {
+        if (state.running && gen === state.generation) {
+          schedule()
+        }
+      })
+    }, state.delay)
+  }
+
+  function start() {
+    stop()
+    state.running = true
+    state.delay = state.baseInterval
+    schedule()
+  }
+
+  function stop() {
+    state.running = false
+    state.generation += 1
+    if (state.timer) {
+      state.clearTimeout(state.timer)
+      state.timer = null
+    }
+  }
+
+  return { start: start, stop: stop, schedule: schedule }
+}
+
+/** 已读回执：同一批未读只打一次，失败按退避重试。 */
+function createReadReceipt(state) {
+  function markReadIfNeeded() {
+    if (state.readMarked) {
+      return Promise.resolve()
+    }
+    if (!state.notes.some(function (note) { return !note.mine })) {
+      state.readMarked = true
+      return Promise.resolve()
+    }
+    if (state.readRetryAt && Date.now() < state.readRetryAt) {
+      return Promise.resolve()
+    }
+    return request
+      .post(notesUrl(state.goalId, '/read'), {}, { silent: true })
+      .then(function () {
+        state.readMarked = true
+        state.readRetryAt = 0
+        state.readRetryDelay = state.baseInterval
+      })
+      .catch(function () {
+        state.readMarked = false
+        state.readRetryAt = Date.now() + state.readRetryDelay
+        state.readRetryDelay = Math.min(state.readRetryDelay * 2, MAX_INTERVAL)
+      })
+  }
+
+  function resetReadState() {
+    state.readMarked = false
+    state.readRetryAt = 0
+    state.readRetryDelay = state.baseInterval
+  }
+
+  return { markReadIfNeeded: markReadIfNeeded, resetReadState: resetReadState }
+}
+
+/** 合并：按 id 去重排序；内容没变就不回调页面。 */
+function createMerger(state, resetReadState) {
+  function merge(incoming) {
+    const before = state.notes
+    const byId = {}
+    let hasNewOther = false
+
+    before.forEach(function (note) {
+      byId[note.id] = note
+    })
+    incoming.forEach(function (note) {
+      if (!byId[note.id] && !note.mine) {
+        hasNewOther = true
+      }
+      byId[note.id] = formatNote(note)
+    })
+
+    const merged = sortById(byId)
+    state.notes = merged
+    if (hasNewOther) {
+      state.readMarked = false
+    }
+    if (changed(before, merged) && state.onNotes) {
+      state.onNotes(merged)
+    }
+    return merged
+  }
+
+  function mergeOne(note) {
+    return merge([note])
+  }
+
+  // 整批替换（页面初次加载）等于重新判断已读，所以这里顺带重置。
+  function setNotes(next) {
+    state.notes = (next || []).map(formatNote)
+    resetReadState()
+  }
+
+  function getNotes() {
+    return state.notes
+  }
+
+  return { merge: merge, mergeOne: mergeOne, setNotes: setNotes, getNotes: getNotes }
+}
+
+/** 轮询一次：失败只调大间隔，成功就回到基准间隔。 */
+function createPoller(state, merger, receipt) {
+  function pollOnce(gen) {
+    const generation = gen === undefined ? state.generation : gen
+    if (!state.goalId) {
+      return Promise.resolve()
+    }
+    return request
+      .get(notesUrl(state.goalId), null, { silent: true })
+      .then(function (incoming) {
+        if (generation !== state.generation) {
+          return
+        }
+        state.delay = state.baseInterval
+        merger.merge(incoming || [])
+        return receipt.markReadIfNeeded()
+      })
+      .catch(function () {
+        // 轮询失败不弹错；退避后继续
+        if (generation !== state.generation) {
+          return
+        }
+        state.delay = Math.min(state.delay * 2, MAX_INTERVAL)
+      })
+  }
+
+  return pollOnce
+}
+
+function createNoteSync(options) {
+  const state = createState(options)
+  const receipt = createReadReceipt(state)
+  const merger = createMerger(state, receipt.resetReadState)
+  const pollOnce = createPoller(state, merger, receipt)
+  const scheduler = createScheduler(state, pollOnce)
+
+  return {
+    start: scheduler.start,
+    stop: scheduler.stop,
+    pollOnce: pollOnce,
+    merge: merger.merge,
+    mergeOne: merger.mergeOne,
+    setNotes: merger.setNotes,
+    getNotes: merger.getNotes,
+    resetReadState: receipt.resetReadState,
+    markReadIfNeeded: receipt.markReadIfNeeded
+  }
 }
 
 // 页面 mixin：生命周期、可见性、定时器的接线都放这里，

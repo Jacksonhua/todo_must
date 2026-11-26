@@ -34,6 +34,38 @@ function countReads(requests) {
   }).length
 }
 
+// 假定时器：记录每次调度的间隔，手动触发最早的那个。
+function fakeClock() {
+  const clock = {
+    delays: [],
+    jobs: [],
+    nextId: 1,
+    setTimeout: function (fn, delay) {
+      const id = clock.nextId++
+      clock.delays.push(delay)
+      clock.jobs.push({ id: id, fn: fn })
+      return id
+    },
+    clearTimeout: function (id) {
+      clock.jobs = clock.jobs.filter(function (job) { return job.id !== id })
+    },
+    fireNext: function () {
+      const job = clock.jobs.shift()
+      if (job) {
+        job.fn()
+      }
+    }
+  }
+  return clock
+}
+
+// 让 promise 链跑完：setImmediate 在微任务清空之后才执行。
+function flush() {
+  return new Promise(function (resolve) {
+    setImmediate(resolve)
+  })
+}
+
 test('留言同步：按 id 合并、排序，并生成时间文案', function () {
   const sync = syncWith()
   sync.setNotes([note(2, true)])
@@ -86,6 +118,8 @@ test('留言同步：轮询会更新已有留言的 readAt', function () {
     serverNotes = [note(1, true, '2026-11-27T21:05:00')]
     return sync.pollOnce()
   }).then(function () {
+    assert.equal(requests.length, 1)
+    assert.ok(requests[0].url.indexOf('/notes') > 0)
     assert.equal(sync.getNotes()[0].readAt, '2026-11-27T21:05:00')
   })
 })
@@ -130,6 +164,134 @@ test('留言同步：stop 之后不再调度', function () {
   sync.stop()
   assert.equal(scheduled, null)
   assert.equal(cleared, 1)
+})
+
+test('留言同步：stop 之后在途的轮询回来也不再调度、不回调', async function () {
+  const clock = fakeClock()
+  let pending = null
+  let noted = 0
+  helpers.stubWx(function (options) {
+    // 故意不响应：模拟 GET 还挂在网上
+    pending = options
+  })
+
+  const sync = noteSync.createNoteSync({
+    goalId: '100',
+    onNotes: function () { noted += 1 },
+    setTimeout: clock.setTimeout,
+    clearTimeout: clock.clearTimeout
+  })
+
+  sync.start()
+  clock.fireNext()
+  assert.ok(pending, '定时器触发后应该发出 GET')
+
+  sync.stop()
+  pending.success({ data: { code: 0, data: [note(1, false)] } })
+  await flush()
+
+  assert.equal(noted, 0)
+  assert.equal(clock.jobs.length, 0)
+})
+
+test('留言同步：连续失败按 3000 → 6000 → 12000 退避，成功后回到 3000', async function () {
+  const clock = fakeClock()
+  let mode = 'fail'
+  helpers.stubWx(function (options) {
+    if (options.url.indexOf('/notes/read') > 0) {
+      options.success({ data: { code: 0, data: null } })
+      return
+    }
+    if (mode === 'fail') {
+      options.fail(new Error('network'))
+      return
+    }
+    options.success({ data: { code: 0, data: [] } })
+  })
+
+  const sync = noteSync.createNoteSync({
+    goalId: '100',
+    onNotes: function () {},
+    setTimeout: clock.setTimeout,
+    clearTimeout: clock.clearTimeout
+  })
+
+  sync.start()
+  assert.deepEqual(clock.delays, [3000])
+
+  clock.fireNext()
+  await flush()
+  assert.deepEqual(clock.delays, [3000, 6000])
+
+  clock.fireNext()
+  await flush()
+  assert.deepEqual(clock.delays, [3000, 6000, 12000])
+
+  mode = 'success'
+  clock.fireNext()
+  await flush()
+  assert.deepEqual(clock.delays, [3000, 6000, 12000, 3000])
+
+  sync.stop()
+})
+
+test('留言同步：数据没变化不回调，新增留言才回调', function () {
+  helpers.stubWx(function () {})
+  const calls = []
+  const sync = noteSync.createNoteSync({
+    goalId: '100',
+    onNotes: function (notes) { calls.push(notes.length) }
+  })
+  sync.setNotes([note(1, true)])
+
+  sync.merge([note(1, true)])
+  assert.equal(calls.length, 0)
+
+  sync.merge([note(1, true), note(2, false)])
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0], 2)
+})
+
+test('留言同步：已读回执失败也不弹提示', function () {
+  const state = helpers.stubWx(function (options) {
+    if (options.url.indexOf('/notes/read') > 0) {
+      options.fail(new Error('network'))
+      return
+    }
+    options.success({ data: { code: 0, data: [] } })
+  })
+  const sync = syncWith()
+  sync.setNotes([note(1, false)])
+
+  return sync.markReadIfNeeded().then(function () {
+    assert.equal(state.toast, null)
+  })
+})
+
+test('留言同步：页面 mixin 只在可见时启动，onHide 停止', function () {
+  const page = Object.assign({
+    _visible: false,
+    noteSync: {
+      starts: 0,
+      stops: 0,
+      start: function () { this.starts += 1 },
+      stop: function () { this.stops += 1 }
+    }
+  }, noteSync.mixin)
+
+  page.startNoteSync()
+  assert.equal(page.noteSync.starts, 0)
+
+  page._visible = true
+  page.startNoteSync()
+  assert.equal(page.noteSync.starts, 1)
+
+  page.onHide()
+  assert.equal(page._visible, false)
+  assert.equal(page.noteSync.stops, 1)
+
+  page.startNoteSync()
+  assert.equal(page.noteSync.starts, 1)
 })
 
 module.exports = cases

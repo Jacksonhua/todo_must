@@ -32,7 +32,10 @@ Page(Object.assign({}, noteSync.mixin, {
     this._visible = false
     this.setData({ goalId: goalId })
     this.initNoteSync(goalId, function (notes) {
-      self.setData({ notes: notes })
+      // 页面已经隐藏/卸载时不要再 setData（小程序会告警，数据也没人看）
+      if (self._visible) {
+        self.setData({ notes: notes })
+      }
     })
   },
 
@@ -56,7 +59,6 @@ Page(Object.assign({}, noteSync.mixin, {
         var goal = results[0]
         var notes = results[1] || []
         self.noteSync.setNotes(notes)
-        self.noteSync.resetReadState()
         self.setData({
           loading: false,
           failed: false,
@@ -65,9 +67,9 @@ Page(Object.assign({}, noteSync.mixin, {
           notes: self.noteSync.getNotes(),
           dueText: goal.dueDate === format.todayKey() ? '今天到期' : format.dueLabel(goal.dueDate) + '到期'
         })
-        return self.noteSync.markReadIfNeeded().then(function () {
-          self.startNoteSync()
-        })
+        // 先开轮询再打已读回执：慢的 /notes/read 不该拖住实时更新
+        self.startNoteSync()
+        return self.noteSync.markReadIfNeeded()
       })
       .catch(function () {
         self.setData({ loading: false, failed: true })

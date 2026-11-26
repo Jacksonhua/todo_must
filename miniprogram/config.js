@@ -21,7 +21,9 @@ const BUILD_TIME = '2026-11-27 01:56'
 
 // ── 目标留言轮询 ──────────────────────────────────────────────────────────
 // 只在目标详情页可见时运行；对方的新留言最多等这么久就会出现。
+// 连续失败时按 2 倍退避，封顶 MAX（不要让断网时越退越久，恢复后要立刻回到基准）。
 const NOTE_POLL_INTERVAL_MS = 3000
+const NOTE_POLL_MAX_INTERVAL_MS = 12000
 
 // ── 微信订阅消息模板 id ────────────────────────────────────────────────────
 // 必须与小程序后台申请到的模板**完全一致**（包括后端 app.wechat.subscribe.template-id）。
@@ -33,5 +35,6 @@ module.exports = {
   APP_VERSION: APP_VERSION,
   BUILD_TIME: BUILD_TIME,
   SUBSCRIBE_TEMPLATE_ID: SUBSCRIBE_TEMPLATE_ID,
-  NOTE_POLL_INTERVAL_MS: NOTE_POLL_INTERVAL_MS
+  NOTE_POLL_INTERVAL_MS: NOTE_POLL_INTERVAL_MS,
+  NOTE_POLL_MAX_INTERVAL_MS: NOTE_POLL_MAX_INTERVAL_MS
 }

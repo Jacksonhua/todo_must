@@ -160,6 +160,15 @@ test('时间戳截取成月-日 时:分', function () {
   assert.equal(format.timeLabel(null), '')
 })
 
+test('留言时间：当天带秒，跨天带月日', function () {
+  const format = require('../utils/format.js')
+  const now = new Date(2026, 10, 27, 22, 0, 0)
+
+  assert.equal(format.noteTimeLabel('2026-11-27T21:03:05', now), '21:03:05')
+  assert.equal(format.noteTimeLabel('2026-11-26T21:03:05', now), '11-26 21:03:05')
+  assert.equal(format.noteTimeLabel(null), '')
+})
+
 // ---------- 跑起来 ----------
 
 // 页面逻辑的用例从另一个文件进来（页面模块在 require 时会调用全局 Page()）

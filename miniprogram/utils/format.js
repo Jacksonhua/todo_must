@@ -64,6 +64,18 @@ function timeLabel(value) {
   return normalized.slice(5, 16)
 }
 
+// 'YYYY-MM-DDTHH:mm:ss' → 当天 'HH:mm:ss'，跨天 'MM-DD HH:mm:ss'
+function noteTimeLabel(value, now) {
+  if (!value) {
+    return ''
+  }
+  const normalized = String(value).replace('T', ' ')
+  const date = normalized.slice(5, 10)
+  const time = normalized.slice(11, 19)
+  const today = dateKey(now || new Date()).slice(5)
+  return date === today ? time : date + ' ' + time
+}
+
 // 事件类型 → 给人看的话
 const EVENT_LABELS = {
   COMPLETED: '完成了',
@@ -97,6 +109,7 @@ module.exports = {
   todayKey: todayKey,
   plusDays: plusDays,
   timeLabel: timeLabel,
+  noteTimeLabel: noteTimeLabel,
   daysSinceText: daysSinceText,
   eventLabel: eventLabel
 }

@@ -92,4 +92,13 @@ test('目标详情：已完成的项在模板里不绑 onTick', function () {
   )
 })
 
+test('目标详情：自己留言的气泡下面有未读/已读', function () {
+  const wxml = fs.readFileSync(path.join(__dirname, '..', 'pages/goal/goal.wxml'), 'utf8')
+
+  assert.ok(
+    wxml.indexOf("item.readAt ? '已读' : '未读'") > 0,
+    '自己发的留言必须显示未读/已读状态'
+  )
+})
+
 module.exports = cases

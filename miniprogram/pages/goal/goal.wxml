@@ -141,7 +141,12 @@
 
       <view wx:for="{{notes}}" wx:key="id" class="note {{item.mine ? 'note-mine' : ''}}">
         <view class="note-bubble">{{item.content}}</view>
-        <view class="note-time">{{item.timeText}}</view>
+        <view class="note-time">
+          {{item.timeText}}
+          <text wx:if="{{item.mine}}" class="note-read {{item.readAt ? 'is-read' : ''}}">
+            · {{item.readAt ? '已读' : '未读'}}
+          </text>
+        </view>
       </view>
 
       <view class="card note-input-card">

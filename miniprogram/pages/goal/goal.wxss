@@ -157,6 +157,15 @@
   margin-top: 8rpx;
 }
 
+.note-read {
+  margin-left: 8rpx;
+  color: var(--brand);
+}
+
+.note-read.is-read {
+  color: var(--ink-3);
+}
+
 .note-input-card {
   margin-top: 8rpx;
 }

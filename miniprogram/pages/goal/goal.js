@@ -13,6 +13,8 @@ Page({
     editingItems: false,
     draftItems: [],
     savingItems: false,
+    // WXML 表达式里不能写 &lt; / <，所以在 JS 里算好
+    canAddItem: true,
     // 留言
     draftNote: '',
     sendingNote: false,
@@ -96,17 +98,19 @@ Page({
   // ---------- 编辑清单 ----------
 
   onEditItems: function () {
+    var draft = (this.data.items || []).map(function (item) {
+      return {
+        id: item.id,
+        title: item.title,
+        important: item.important,
+        urgent: item.urgent,
+        repeatDaily: item.repeatDaily
+      }
+    })
     this.setData({
       editingItems: true,
-      draftItems: (this.data.items || []).map(function (item) {
-        return {
-          id: item.id,
-          title: item.title,
-          important: item.important,
-          urgent: item.urgent,
-          repeatDaily: item.repeatDaily
-        }
-      })
+      draftItems: draft,
+      canAddItem: draft.length < 5
     })
   },
 
@@ -132,22 +136,21 @@ Page({
   },
 
   onAddItem: function () {
-    if (this.data.draftItems.length >= 5) {
+    if (!this.data.canAddItem) {
       wx.showToast({ title: '最多 5 项', icon: 'none' })
       return
     }
-    this.setData({
-      draftItems: this.data.draftItems.concat([
-        { id: null, title: '', important: false, urgent: false, repeatDaily: false }
-      ])
-    })
+    var draft = this.data.draftItems.concat([
+      { id: null, title: '', important: false, urgent: false, repeatDaily: false }
+    ])
+    this.setData({ draftItems: draft, canAddItem: draft.length < 5 })
   },
 
   onRemoveItem: function (e) {
     var index = e.currentTarget.dataset.index
     var draft = this.data.draftItems.slice()
     draft.splice(index, 1)
-    this.setData({ draftItems: draft })
+    this.setData({ draftItems: draft, canAddItem: draft.length < 5 })
   },
 
   onSaveItems: function () {

@@ -7,7 +7,9 @@ Page({
     expiresAt: '',
     submitting: false,
     // 清单（可选，0~5 项）
-    items: []
+    items: [],
+    // WXML 表达式里不能写 &lt; / <，所以在 JS 里算好
+    canAddItem: true
   },
 
   onTitleInput: function (e) {
@@ -17,13 +19,14 @@ Page({
   // ---------- 清单（可选） ----------
 
   onAddItem: function () {
-    if (this.data.items.length >= 5) {
+    if (!this.data.canAddItem) {
       wx.showToast({ title: '最多 5 项', icon: 'none' })
       return
     }
-    this.setData({
-      items: this.data.items.concat([{ title: '', important: false, urgent: false, repeatDaily: false }])
-    })
+    var items = this.data.items.concat([
+      { title: '', important: false, urgent: false, repeatDaily: false }
+    ])
+    this.setData({ items: items, canAddItem: items.length < 5 })
   },
 
   onItemTitleInput: function (e) {
@@ -47,7 +50,7 @@ Page({
     var index = e.currentTarget.dataset.index
     var items = this.data.items.slice()
     items.splice(index, 1)
-    this.setData({ items: items })
+    this.setData({ items: items, canAddItem: items.length < 5 })
   },
 
   onCreate: function () {

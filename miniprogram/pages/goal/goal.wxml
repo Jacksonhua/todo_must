@@ -107,7 +107,7 @@
           </view>
         </view>
 
-        <text wx:if="{{draftItems.length &lt; 5}}" class="link brand-text add-item" bindtap="onAddItem">+ 加一项</text>
+        <text wx:if="{{canAddItem}}" class="link brand-text add-item" bindtap="onAddItem">+ 加一项</text>
 
         <view class="btn-stack">
           <button

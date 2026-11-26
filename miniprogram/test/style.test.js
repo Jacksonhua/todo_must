@@ -62,4 +62,30 @@ test('样式：竖排按钮要用 .btn-stack 包，不靠相邻选择器', funct
   })
 })
 
+test('WXML：表达式里不能出现 HTML 实体（&lt; / &gt;）', function () {
+  // WXML 不按 HTML 解析 `&lt;`，会报 "Bad attr wx:if ... unexpected ;"。
+  // 需要在 JS 里算成布尔值再绑（比如 canAddItem）。这是硬编译错误，必须拦住。
+  const dir = path.join(__dirname, '..', 'pages')
+  const offenders = []
+
+  fs.readdirSync(dir, { withFileTypes: true })
+    .filter(function (entry) {
+      return entry.isDirectory()
+    })
+    .forEach(function (entry) {
+      const file = path.join(dir, entry.name, entry.name + '.wxml')
+      if (!fs.existsSync(file)) {
+        return
+      }
+      const text = fs.readFileSync(file, 'utf8')
+      if (/&lt;|&gt;|&amp;/.test(text)) {
+        offenders.push('pages/' + entry.name + '/' + entry.name + '.wxml')
+      }
+    })
+
+  if (offenders.length > 0) {
+    throw new Error('这些 WXML 里用了 HTML 实体，编译会直接失败：' + offenders.join(', '))
+  }
+})
+
 module.exports = cases

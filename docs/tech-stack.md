@@ -141,6 +141,7 @@ GET /api/v1/events?page=1&size=20
 | 数据库 | MySQL 8.0 | PostgreSQL | 原文档 DDL 已是 MySQL 语法（`ON DUPLICATE KEY UPDATE`、内联 `KEY`），换 PG 等于重写 |
 | ORM | MyBatis-Plus | JPA / Hibernate | 需要写带条件的原子更新（`WHERE remaining_count > 0`）和 `ON DUPLICATE KEY`，JPA 在这儿是负担 |
 | 迁移 | Flyway | 手工执行 SQL | 后面必然要改表（打卡日历、评价），需要可追溯的版本化迁移 |
+| 外键 | **保留，但禁止 `ON DELETE CASCADE`** | 全部去掉（阿里手册做法） | 这个库的历史数据只增不改：删父行时该**报错拦住**，而不是静默把子行一起删掉。不带级联的外键仍然挡「插入孤儿数据」（1452）和「删父行留垃圾」（1451）—— 两条都实测过 |
 | 认证 | Spring Security + 自定义 JWT 过滤器 | 自建 `HandlerInterceptor` + `ThreadLocal` | 标准机制可组合、可测试、可审计；红线里已禁止自建拦截器 |
 | 网关 | 无 | Spring Cloud Gateway | 单体应用加网关是纯粹的复杂度；拦截器 + Security 过滤器链足够 |
 | 模块拆分 | 单 Maven 模块 | 多模块 / 微服务 | MVP 阶段，微服务只会让事务边界和部署复杂十倍 |

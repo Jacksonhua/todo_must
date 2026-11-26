@@ -459,4 +459,40 @@ mvn spring-boot:run
 | `ERROR 1452 ... Cannot add or update a child row` | 插入了挂到不存在父行的数据 —— 这是外键**在正常工作**，不是 bug |
 | 清完自增还是 37 | `information_schema` 缓存。加 `SET SESSION information_schema_stats_expiry = 0` 再看 |
 | 启动报 `Table 'xxx' already exists` / Flyway 想从 V1 重跑 | `flyway_schema_history` 被删了。恢复备份，或手工把历史表补回去 |
-| 清完之后旧的登录态还能用 | Redis 里的 `wx:session:*` 没删（但用户已删，访问会 40405） |
+| 清完之后旧的登录态还能用 | Redis 里的 `wx:session:*` 没删（但用户已删，访问会 40101，前端会自动重新登录） |
+### 9.8 只清「目标和关系」（保留用户）
+
+测试时常见：想重走一遍建关系 → 打卡的流程，但不想重新注册账号。
+
+**注意**：`completion` / `event` / `goal_item` / `goal_note` 都通过外键指向 `goal`，
+所以**删 goal 必然把它们一起删掉** —— 这条链的打卡记录和事件会一起没。
+想留历史就别删 goal。
+
+```sql
+-- 顺序不能变：从子表往父表删（外键是 RESTRICT）
+START TRANSACTION;
+
+DELETE FROM comment;      -- 引用 event
+DELETE FROM goal_note;    -- 引用 goal
+DELETE FROM goal_item;    -- 引用 goal
+DELETE FROM event;        -- 引用 goal 和 completion，必须排在 completion 之前
+DELETE FROM completion;   -- 引用 goal
+DELETE FROM goal;         -- 引用 relation
+DELETE FROM relation;     -- 引用 sys_user
+
+COMMIT;
+```
+
+可选：自增回到 1（DDL 自带隐式提交，单独跑）
+
+```sql
+ALTER TABLE goal        AUTO_INCREMENT = 1;
+ALTER TABLE completion  AUTO_INCREMENT = 1;
+ALTER TABLE event       AUTO_INCREMENT = 1;
+ALTER TABLE comment     AUTO_INCREMENT = 1;
+ALTER TABLE goal_item   AUTO_INCREMENT = 1;
+ALTER TABLE goal_note   AUTO_INCREMENT = 1;
+```
+
+清完之后：用户还在（能直接登录），关系没了（首页显示「还没有搭子」，可以重新邀请）。
+`invitation` 里的旧邀请码还留着 —— 想让邀请也从头来，再 `DELETE FROM invitation;`。

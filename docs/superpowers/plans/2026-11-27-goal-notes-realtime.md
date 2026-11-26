@@ -162,7 +162,7 @@ class GoalNoteControllerTest extends AbstractControllerTest {
 $env:JAVA_HOME='C:\Program Files\Java\jdk-17'
 $env:Path="$env:JAVA_HOME\bin;$env:Path"
 cd backend
-& "$env:TEMP\opencode\tools\apache-maven-3.9.9\bin\mvn.cmd" -q -Dtest=GoalNoteServiceTest,GoalNoteControllerTest test
+& "$env:TEMP\opencode\tools\apache-maven-3.9.9\bin\mvn.cmd" -q "-Dtest=GoalNoteServiceTest,GoalNoteControllerTest" test
 ```
 
 预期：编译失败，包含 `cannot find symbol: method readAt()` 或 `constructor GoalNoteView ... cannot be applied to given types`。这就是红灯。
@@ -202,7 +202,7 @@ public record GoalNoteView(Long id, boolean mine, String content,
 $env:JAVA_HOME='C:\Program Files\Java\jdk-17'
 $env:Path="$env:JAVA_HOME\bin;$env:Path"
 cd backend
-& "$env:TEMP\opencode\tools\apache-maven-3.9.9\bin\mvn.cmd" -q -Dtest=GoalNoteServiceTest,GoalNoteControllerTest test
+& "$env:TEMP\opencode\tools\apache-maven-3.9.9\bin\mvn.cmd" -q "-Dtest=GoalNoteServiceTest,GoalNoteControllerTest" test
 ```
 
 预期：命令退出码为 0，输出 `BUILD SUCCESS` 或没有 FAIL；如果失败，先修到绿再继续。

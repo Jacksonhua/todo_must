@@ -99,6 +99,11 @@ test('目标详情：自己留言的气泡下面有未读/已读', function () {
     wxml.indexOf("item.readAt ? '已读' : '未读'") > 0,
     '自己发的留言必须显示未读/已读状态'
   )
+  assert.ok(
+    wxml.indexOf('wx:if="{{item.mine}}"') > 0,
+    '已读/未读只在自己写的留言上显示，不能漏到对方的气泡'
+  )
+  assert.ok(wxml.indexOf('{{item.timeText}}') > 0, '留言必须显示格式化后的时间')
 })
 
 module.exports = cases

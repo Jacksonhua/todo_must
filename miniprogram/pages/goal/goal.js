@@ -56,6 +56,10 @@ Page(Object.assign({}, noteSync.mixin, {
       request.get('/api/v1/goals/' + this.data.goalId + '/notes')
     ])
       .then(function (results) {
+        // 请求途中页面被隐藏/卸载：不要再 setData（onNotes 回调也是同样的判断）
+        if (!self._visible) {
+          return
+        }
         var goal = results[0]
         var notes = results[1] || []
         self.noteSync.setNotes(notes)

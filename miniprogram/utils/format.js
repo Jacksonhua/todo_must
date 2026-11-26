@@ -70,10 +70,13 @@ function noteTimeLabel(value, now) {
     return ''
   }
   const normalized = String(value).replace('T', ' ')
-  const date = normalized.slice(5, 10)
+  const date = normalized.slice(0, 10)
   const time = normalized.slice(11, 19)
-  const today = dateKey(now || new Date()).slice(5)
-  return date === today ? time : date + ' ' + time
+  // 比完整日期而不是 MM-DD：跨年会撞车。纯日期输入时不要留下尾部空格。
+  if (time && date === dateKey(now || new Date())) {
+    return time
+  }
+  return time ? date.slice(5) + ' ' + time : date.slice(5)
 }
 
 // 事件类型 → 给人看的话

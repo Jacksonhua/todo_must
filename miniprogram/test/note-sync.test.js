@@ -19,10 +19,10 @@ function note(id, mine, readAt) {
   }
 }
 
-function syncWith(setTimeoutFn, clearTimeoutFn) {
+function syncWith(setTimeoutFn, clearTimeoutFn, onNotes) {
   return noteSync.createNoteSync({
     goalId: '100',
-    onNotes: function () {},
+    onNotes: onNotes || function () {},
     setTimeout: setTimeoutFn,
     clearTimeout: clearTimeoutFn
   })
@@ -89,7 +89,6 @@ test('留言同步：出现别人的新留言时标一次已读，之后不重�
 
   const sync = syncWith()
   sync.setNotes(serverNotes)
-  sync.resetReadState()
 
   return sync.markReadIfNeeded().then(function () {
     serverNotes = [note(1, true), note(2, false)]
@@ -104,15 +103,15 @@ test('留言同步：出现别人的新留言时标一次已读，之后不重�
 
 test('留言同步：轮询会更新已有留言的 readAt', function () {
   const requests = []
+  const noted = []
   let serverNotes = [note(1, true)]
   helpers.stubWx(function (options) {
     requests.push(options)
     options.success({ data: { code: 0, data: serverNotes } })
   })
 
-  const sync = syncWith()
+  const sync = syncWith(undefined, undefined, function (notes) { noted.push(notes) })
   sync.setNotes(serverNotes)
-  sync.resetReadState()
 
   return sync.markReadIfNeeded().then(function () {
     serverNotes = [note(1, true, '2026-11-27T21:05:00')]
@@ -121,6 +120,7 @@ test('留言同步：轮询会更新已有留言的 readAt', function () {
     assert.equal(requests.length, 1)
     assert.ok(requests[0].url.indexOf('/notes') > 0)
     assert.equal(sync.getNotes()[0].readAt, '2026-11-27T21:05:00')
+    assert.equal(noted.length, 1)
   })
 })
 

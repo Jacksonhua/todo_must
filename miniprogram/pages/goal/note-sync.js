@@ -6,8 +6,9 @@ const config = require('../../config.js')
 const request = require('../../utils/request.js')
 const format = require('../../utils/format.js')
 
-const BASE_INTERVAL = config.NOTE_POLL_INTERVAL_MS
-const MAX_INTERVAL = config.NOTE_POLL_MAX_INTERVAL_MS
+// 配置缺失时退回 3s/12s：baseInterval 为 0 会退化成 0ms 的请求风暴。
+const BASE_INTERVAL = config.NOTE_POLL_INTERVAL_MS || 3000
+const MAX_INTERVAL = config.NOTE_POLL_MAX_INTERVAL_MS || 12000
 
 /**
  * 同步器的全部可变状态。
@@ -16,7 +17,7 @@ const MAX_INTERVAL = config.NOTE_POLL_MAX_INTERVAL_MS
  * 已经飞出去的请求回来时就能发现自己是上一轮的，不再合并数据、不再续定时器。
  */
 function createState(options) {
-  const baseInterval = options.interval || BASE_INTERVAL
+  const baseInterval = options.interval || BASE_INTERVAL || 3000
   return {
     goalId: options.goalId,
     baseInterval: baseInterval,
@@ -99,7 +100,7 @@ function createScheduler(state, pollOnce) {
     }
   }
 
-  return { start: start, stop: stop, schedule: schedule }
+  return { start: start, stop: stop }
 }
 
 /** 已读回执：同一批未读只打一次，失败按退避重试。 */
@@ -108,7 +109,7 @@ function createReadReceipt(state) {
     if (state.readMarked) {
       return Promise.resolve()
     }
-    if (!state.notes.some(function (note) { return !note.mine })) {
+    if (!state.notes.some(function (note) { return !note.mine && !note.readAt })) {
       state.readMarked = true
       return Promise.resolve()
     }
@@ -158,6 +159,7 @@ function createMerger(state, resetReadState) {
     const merged = sortById(byId)
     state.notes = merged
     if (hasNewOther) {
+      // 只清标记：已读回执的退避时间刻意保留，新留言不该打乱退避节奏。
       state.readMarked = false
     }
     if (changed(before, merged) && state.onNotes) {

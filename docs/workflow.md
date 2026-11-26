@@ -158,7 +158,8 @@ Refs: T-012
 | 改动类型 | 必测 |
 |---|---|
 | 业务规则 | 单元测试：规则的**边界**（临界值、重复调用、空值） |
-| SQL / 事务 | 集成测试（Testcontainers MySQL）：唯一键、原子扣减、并发 |
+| 自定义 SQL | SQL 测试（H2，默认 `mvn verify`）：语法、列名、结果映射 |
+| 唯一键 / 原子扣减 / 并发 | 集成测试（真 MySQL，`-Pintegration`） |
 | 接口 | 接口测试（MockMvc + Security）：路由、鉴权、响应体形状 |
 | 外部调用 | mock 掉微信，断言**调用次数**和**参数** |
 | 定时任务 | 集成测试：跑两次不产生重复事件（幂等） |
@@ -167,7 +168,7 @@ Refs: T-012
 
 - 依赖真实的当前时间 → 用注入的 `Clock` 固定
 - 依赖真实网络 / 真实微信接口 → mock
-- 依赖开发者的本地 MySQL → Testcontainers
+- 默认测试依赖开发者本地的 MySQL / Redis → 日常用 H2；只有 `-Pintegration` 才碰真库
 - 只断言"没抛异常"而不断言结果
 - 测试之间有顺序依赖
 
@@ -182,7 +183,7 @@ mvn -q verify
 # 只跑单元测试（快）
 mvn -q test
 
-# 只跑集成测试（Testcontainers，会拉镜像，慢）
+# 只跑集成测试（真 MySQL，库 duotodo_test，需要先建库授权）
 mvn -q verify -Pintegration
 
 # 看覆盖率报告

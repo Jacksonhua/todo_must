@@ -1,15 +1,20 @@
-// 自动登录。
+// 登录态。
 //
-// 没有登录页 —— 打开小程序直接就是首页。所以「拿 token」这件事必须在**任何请求之前**
-// 自动完成，而且并发的请求只能触发一次 wx.login（code 是一次性的，打两次就废一次）。
+// 首页有一个「微信一键登录」按钮：没有 token 时**不自动登录**，等用户点。
+// 其他页面（比如分享进来的接受邀请页）仍然可以靠 request.js 的 ensureLogin()
+// 在后台补登录，分享链路不受影响。
 //
-// 约定：页面**永远不调用**这里。所有请求都走 utils/request.js，它在发请求前会 await
-// ensureLogin()，页面不用关心"登录完了没有"。
+// 约定：页面**永远不调用** ensureLogin()。所有请求都走 utils/request.js，
+// 它在发请求前会 await ensureLogin()，页面不用关心"登录完了没有"。
 const auth = require('./auth.js')
 
 // 正在登录的那一次。并发调用方共用同一个 Promise。
 let inflight = null
 
+/**
+ * 真正登录一次。resolve 的是 /auth/login 的完整响应
+ * （token + userId + nickname + avatarUrl），首页要用它判断资料是否完善。
+ */
 function login() {
   // 懒加载：request.js 也要用 ensureLogin，两个文件顶部互相 require
   // 会拿到半初始化的模块
@@ -27,13 +32,38 @@ function login() {
           .post('/api/v1/auth/login', { code: res.code }, { auth: false })
           .then(function (data) {
             auth.save(data.token)
-            resolve(data.token)
+            resolve(data)
           })
           .catch(reject)
       },
       fail: reject
     })
   })
+}
+
+/**
+ * 用户主动点「微信一键登录」时调用。已有登录态就直接复用，不重复打 wx.login
+ * （code 是一次性的，打两次就废一次）。
+ *
+ * @returns {Promise<{token: string, userId: number, nickname: string, avatarUrl: string}>}
+ */
+function signIn() {
+  if (auth.isLoggedIn()) {
+    return Promise.resolve({ token: auth.get() })
+  }
+  if (!inflight) {
+    inflight = login().then(
+      function (data) {
+        inflight = null
+        return data
+      },
+      function (err) {
+        inflight = null
+        throw err
+      }
+    )
+  }
+  return inflight
 }
 
 /**
@@ -45,19 +75,9 @@ function ensureLogin() {
   if (auth.isLoggedIn()) {
     return Promise.resolve(auth.get())
   }
-  if (!inflight) {
-    inflight = login().then(
-      function (token) {
-        inflight = null
-        return token
-      },
-      function (err) {
-        inflight = null
-        throw err
-      }
-    )
-  }
-  return inflight
+  return signIn().then(function (data) {
+    return data.token
+  })
 }
 
 /**
@@ -72,6 +92,7 @@ function reset() {
 }
 
 module.exports = {
+  signIn: signIn,
   ensureLogin: ensureLogin,
   reset: reset
 }

@@ -108,6 +108,44 @@ class GoalItemServiceTest {
                 .isEqualTo(ErrorCode.NOT_GOAL_OWNER);
     }
 
+    @Test
+    @DisplayName("勾选：勾上以后不能取消 → 40906，且不写库")
+    void uncheckingDoneItemIsRejected() {
+        when(goalAccess.requireOwnedActive(OWNER, GOAL_ID)).thenReturn(goal(LocalDate.of(2026, 11, 14)));
+        when(goalItemMapper.selectById(ITEM_ID)).thenReturn(item(ITEM_ID, GOAL_ID, true));
+
+        assertThatThrownBy(() -> service.setDone(OWNER, GOAL_ID, ITEM_ID, false))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.GOAL_ITEM_ALREADY_DONE);
+
+        verify(goalItemMapper, never()).updateById(any(GoalItem.class));
+    }
+
+    @Test
+    @DisplayName("勾选：重复勾同一项是幂等的，不重复写库")
+    void tickingDoneItemAgainIsIdempotent() {
+        when(goalAccess.requireOwnedActive(OWNER, GOAL_ID)).thenReturn(goal(LocalDate.of(2026, 11, 14)));
+        when(goalItemMapper.selectById(ITEM_ID)).thenReturn(item(ITEM_ID, GOAL_ID, true));
+
+        GoalItemView view = service.setDone(OWNER, GOAL_ID, ITEM_ID, true);
+
+        assertThat(view.done()).isTrue();
+        verify(goalItemMapper, never()).updateById(any(GoalItem.class));
+    }
+
+    @Test
+    @DisplayName("勾选：本来没勾的项发「取消」是空操作，不写库")
+    void uncheckingUntouchedItemChangesNothing() {
+        when(goalAccess.requireOwnedActive(OWNER, GOAL_ID)).thenReturn(goal(LocalDate.of(2026, 11, 14)));
+        when(goalItemMapper.selectById(ITEM_ID)).thenReturn(item(ITEM_ID, GOAL_ID, false));
+
+        GoalItemView view = service.setDone(OWNER, GOAL_ID, ITEM_ID, false);
+
+        assertThat(view.done()).isFalse();
+        verify(goalItemMapper, never()).updateById(any(GoalItem.class));
+    }
+
     // ---------- 编辑清单 ----------
 
     @Test

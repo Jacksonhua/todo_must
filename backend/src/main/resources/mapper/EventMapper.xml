@@ -21,4 +21,29 @@
     WHERE `id` = #{id} AND `confirmed_at` IS NULL
   </update>
 
+  <!--
+    被监督者的「对方回应」。
+    条件：监督者确认过，或者在这个事件下留过评论（评论只可能是监督者写的）。
+    排序：按最近一次回应（确认时间 / 最新评论时间 / 事件时间三者取最大）倒序，
+    这样一条刚被回复的旧事件会顶到最上面。
+  -->
+  <select id="selectFeedback" resultType="com.duotodo.entity.Event">
+    SELECT e.*
+    FROM `event` e
+    LEFT JOIN (
+      SELECT `event_id`, MAX(`created_at`) AS last_comment_at
+      FROM `comment`
+      GROUP BY `event_id`
+    ) c ON c.`event_id` = e.`id`
+    WHERE e.`supervised_id` = #{supervisedId}
+      AND (e.`confirmed_at` IS NOT NULL OR c.`last_comment_at` IS NOT NULL)
+    ORDER BY GREATEST(COALESCE(e.`confirmed_at`, e.`created_at`),
+                      COALESCE(c.`last_comment_at`, e.`created_at`)) DESC
+    LIMIT #{limit}
+  </select>
+
+  <update id="resetSupervisedRead">
+    UPDATE `event` SET `supervised_read_at` = NULL WHERE `id` = #{id}
+  </update>
+
 </mapper>

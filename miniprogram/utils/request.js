@@ -41,7 +41,10 @@ function send(options) {
           resolve(body.data)
           return
         }
-        if (body.code === 40101) {
+        // 40405 = 令牌里的用户已经不存在（重置过开发库）。
+        // 这不是业务错误，而是登录态失效 —— 和 40101 一样重登再重放，
+        // 否则旧令牌会让页面一直空白。
+        if (body.code === 40101 || body.code === 40405) {
           handleUnauthorized(options, resolve, reject)
           return
         }

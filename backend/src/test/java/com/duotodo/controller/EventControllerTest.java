@@ -15,10 +15,12 @@ import com.duotodo.config.SecurityConfig;
 import com.duotodo.dto.CommentView;
 import com.duotodo.dto.EventDetailView;
 import com.duotodo.dto.EventSummaryView;
+import com.duotodo.dto.FeedbackView;
 import com.duotodo.dto.InteractionResult;
 import com.duotodo.entity.EventType;
 import com.duotodo.security.JwtService;
 import com.duotodo.service.EventService;
+import com.duotodo.service.FeedbackService;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,6 +41,9 @@ class EventControllerTest extends AbstractControllerTest {
 
     @MockBean
     private EventService eventService;
+
+    @MockBean
+    private FeedbackService feedbackService;
 
     @MockBean
     private JwtService jwtService;
@@ -84,12 +89,37 @@ class EventControllerTest extends AbstractControllerTest {
         when(eventService.detail(9L, 300L)).thenReturn(new EventDetailView(300L, EventType.COMPLETED,
                 "背单词", "好", LocalDateTime.of(2026, 11, 14, 10, 0), LocalDateTime.of(2026, 11, 14, 10, 0),
                 null, null, "小红", "",
-                List.of(new CommentView(900L, "厉害", LocalDateTime.of(2026, 11, 14, 11, 0)))));
+                List.of(new CommentView(900L, "厉害", LocalDateTime.of(2026, 11, 14, 11, 0))), true));
 
         mockMvc.perform(get("/api/v1/events/300").header("Authorization", "Bearer good-token"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.goalTitle").value("背单词"))
+                .andExpect(jsonPath("$.data.canInteract").value(true))
                 .andExpect(jsonPath("$.data.comments[0].content").value("厉害"));
+    }
+
+    @Test
+    @DisplayName("对方回应：返回监督者昵称与评论")
+    void feedbackReturnsResponses() throws Exception {
+        when(feedbackService.feedback(9L, 50)).thenReturn(List.of(new FeedbackView(
+                300L, EventType.COMPLETED, "背单词",
+                LocalDateTime.of(2026, 11, 14, 10, 0), LocalDateTime.of(2026, 11, 14, 11, 0),
+                null, "小明", "",
+                List.of(new CommentView(900L, "厉害", LocalDateTime.of(2026, 11, 14, 11, 0))))));
+
+        mockMvc.perform(get("/api/v1/events/feedback").header("Authorization", "Bearer good-token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].supervisorNickname").value("小明"))
+                .andExpect(jsonPath("$.data[0].confirmedAt").value("2026-11-14T11:00:00"))
+                .andExpect(jsonPath("$.data[0].comments[0].content").value("厉害"));
+    }
+
+    @Test
+    @DisplayName("对方回应：size 越界 → 40003")
+    void feedbackRejectsBadSize() throws Exception {
+        mockMvc.perform(get("/api/v1/events/feedback?size=999").header("Authorization", "Bearer good-token"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40003));
     }
 
     @Test

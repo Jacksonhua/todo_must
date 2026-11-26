@@ -4,13 +4,16 @@ import com.duotodo.common.PageResult;
 import com.duotodo.common.R;
 import com.duotodo.dto.EventDetailView;
 import com.duotodo.dto.EventSummaryView;
+import com.duotodo.dto.FeedbackView;
 import com.duotodo.dto.InteractionRequest;
 import com.duotodo.dto.InteractionResult;
 import com.duotodo.security.LoginUser;
 import com.duotodo.service.EventService;
+import com.duotodo.service.FeedbackService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
@@ -35,6 +38,7 @@ public class EventController {
     private static final int MAX_SIZE = 100;
 
     private final EventService eventService;
+    private final FeedbackService feedbackService;
 
     /**
      * 我的收件箱。
@@ -46,6 +50,18 @@ public class EventController {
             @RequestParam(defaultValue = "20") @Min(1) @Max(MAX_SIZE) int size,
             @AuthenticationPrincipal LoginUser user) {
         return R.ok(eventService.inbox(user.userId(), unread, page, size));
+    }
+
+    /**
+     * 被监督者收到的「对方回应」：监督者评论过或确认过的事件。
+     *
+     * <p>它和上面的收件箱是两个视角，同一个页面分两组显示。
+     */
+    @GetMapping("/feedback")
+    public R<List<FeedbackView>> feedback(
+            @RequestParam(defaultValue = "50") @Min(1) @Max(MAX_SIZE) int size,
+            @AuthenticationPrincipal LoginUser user) {
+        return R.ok(feedbackService.feedback(user.userId(), size));
     }
 
     /**

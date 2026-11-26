@@ -79,6 +79,18 @@ class AuthControllerTest extends AbstractControllerTest {
     }
 
     @Test
+    @DisplayName("令牌指向的用户已不存在 → 401 + 40101，客户端会重新登录")
+    void deletedUserMeansTokenInvalid() throws Exception {
+        when(jwtService.parseUserId("ghost-token")).thenReturn(36L);
+        when(authService.currentUser(36L))
+                .thenThrow(new com.duotodo.common.BusinessException(com.duotodo.common.ErrorCode.TOKEN_INVALID));
+
+        mockMvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer ghost-token"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(40101));
+    }
+
+    @Test
     @DisplayName("令牌无效 → 401 + 40101")
     void invalidTokenIsRejected() throws Exception {
         when(jwtService.parseUserId("bad-token"))

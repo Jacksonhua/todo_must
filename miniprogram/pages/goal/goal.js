@@ -71,25 +71,37 @@ Page({
 
   // ---------- 勾选 ----------
 
+  /**
+   * 勾一项。**单向**：勾上之后不能取消。
+   *
+   * <p>「做完了」是既成事实，不是开关。模板里已完成项压根不绑这个事件，
+   * 这里再兜一层：已完成的直接忽略，请求也只发 {@code done: true}。
+   */
   onTick: function (e) {
     var self = this
     var itemId = e.currentTarget.dataset.id
-    var done = e.currentTarget.dataset.done === true || e.currentTarget.dataset.done === 'true'
     if (!this.data.goal || !this.data.goal.canTickItems) {
-      return
+      return Promise.resolve()
+    }
+
+    var item = this.data.items.filter(function (it) {
+      return it.id === itemId
+    })[0]
+    if (!item || item.done) {
+      return Promise.resolve()
     }
 
     // 先改本地，失败再回滚 —— 勾选要立刻有反馈
-    var items = this.data.items.map(function (item) {
-      return item.id === itemId ? Object.assign({}, item, { done: !done }) : item
+    var items = this.data.items.map(function (it) {
+      return it.id === itemId ? Object.assign({}, it, { done: true }) : it
     })
     this.setData({ items: items })
 
-    request
-      .patch('/api/v1/goals/' + this.data.goalId + '/items/' + itemId, { done: !done })
+    return request
+      .patch('/api/v1/goals/' + this.data.goalId + '/items/' + itemId, { done: true })
       .catch(function () {
-        var restored = self.data.items.map(function (item) {
-          return item.id === itemId ? Object.assign({}, item, { done: done }) : item
+        var restored = self.data.items.map(function (it) {
+          return it.id === itemId ? Object.assign({}, it, { done: false }) : it
         })
         self.setData({ items: restored })
       })

@@ -18,7 +18,7 @@
 | 微信 | WxJava（`com.github.binarywang:weixin-java-miniapp`） | 4.8.6.B | code2Session / 订阅消息 |
 | 令牌 | JJWT | 0.12.x | HS256 |
 | 构建 | Maven | 3.9+ | 多模块？**否，单模块**，MVP 阶段不拆 |
-| 测试 | JUnit 5 + Mockito + Testcontainers | Boot 托管 | 分层见 `AGENTS.md` §10 |
+| 测试 | JUnit 5 + Mockito + H2（MySQL 模式） | Boot 托管 | 分层见 `AGENTS.md` §10 |
 
 **固定约束**：
 - 单模块 Maven 工程，根包 `com.duotodo`。

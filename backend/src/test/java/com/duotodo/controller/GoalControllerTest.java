@@ -3,6 +3,7 @@ package com.duotodo.controller;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -11,6 +12,7 @@ import com.duotodo.common.BusinessException;
 import com.duotodo.common.ErrorCode;
 import com.duotodo.config.SecurityConfig;
 import com.duotodo.dto.CompleteGoalView;
+import com.duotodo.dto.GoalItemView;
 import com.duotodo.dto.GoalView;
 import com.duotodo.entity.GoalStatus;
 import com.duotodo.security.JwtService;
@@ -175,6 +177,35 @@ class GoalControllerTest extends AbstractControllerTest {
                         .content("{\"title\":\"  \"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(40001));
+    }
+
+    @Test
+    @DisplayName("勾选：done=true 返回勾好的项")
+    void tickItemReturnsDoneItem() throws Exception {
+        when(goalItemService.setDone(7L, 100L, 500L, true))
+                .thenReturn(new GoalItemView(500L, "背单词", false, false, false, true));
+
+        mockMvc.perform(patch("/api/v1/goals/100/items/500")
+                        .header("Authorization", "Bearer good-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"done\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(500))
+                .andExpect(jsonPath("$.data.done").value(true));
+    }
+
+    @Test
+    @DisplayName("勾选：已完成的项不能取消 → 409 / 40906")
+    void cannotUncheckDoneItem() throws Exception {
+        doThrow(new BusinessException(ErrorCode.GOAL_ITEM_ALREADY_DONE))
+                .when(goalItemService).setDone(7L, 100L, 500L, false);
+
+        mockMvc.perform(patch("/api/v1/goals/100/items/500")
+                        .header("Authorization", "Bearer good-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"done\":false}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(40906));
     }
 
     @Test

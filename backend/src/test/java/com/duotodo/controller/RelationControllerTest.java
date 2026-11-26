@@ -15,7 +15,6 @@ import com.duotodo.config.SecurityConfig;
 import com.duotodo.dto.GoalView;
 import com.duotodo.entity.GoalStatus;
 import com.duotodo.security.JwtService;
-import com.duotodo.service.EventService;
 import com.duotodo.service.GoalService;
 import com.duotodo.service.RelationService;
 import java.time.LocalDate;
@@ -41,9 +40,6 @@ class RelationControllerTest extends AbstractControllerTest {
 
     @MockBean
     private GoalService goalService;
-
-    @MockBean
-    private EventService eventService;
 
     @MockBean
     private JwtService jwtService;

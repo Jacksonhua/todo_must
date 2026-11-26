@@ -97,6 +97,32 @@ test('自动登录：令牌失效 → 重登一次并重放原请求，用户无
   })
 })
 
+test('自动登录：令牌指向的用户不存在（40405）→ 同样重登并重放', function () {
+  const calls = []
+  helpers.stubWx(function (options) {
+    calls.push(options)
+    if (options.url.indexOf('/api/v1/auth/login') > 0) {
+      options.success({ data: { code: 0, data: { token: 'fresh-token', userId: 36 } } })
+      return
+    }
+    // 重置开发库后：令牌签名有效，但 sub=36 的用户已经不在了
+    if (options.header.Authorization === 'Bearer ghost-token') {
+      options.success({ data: { code: 40405, message: '用户不存在' } })
+    } else {
+      options.success({ data: { code: 0, data: { ok: true } } })
+    }
+  })
+  const auth = require('../utils/auth.js')
+  auth.save('ghost-token')
+
+  const request = require('../utils/request.js')
+  return request.get('/api/v1/auth/me').then(function (data) {
+    assertEqual(data.ok, true)
+    assertEqual(auth.get(), 'fresh-token')
+    assertEqual(calls.length, 3)
+  })
+})
+
 test('自动登录：重登后还是 40101 → 放弃，不无限重试', function () {
   let calls = 0
   helpers.stubWx(function (options) {
@@ -162,6 +188,39 @@ test('我的页：保存资料带上昵称与头像路径', function () {
     assertEqual(save.data.nickname, '小明')
     assertEqual(save.data.avatarUrl, '/uploads/a.png')
   })
+})
+
+test('我的页：选择微信昵称后以 form 提交的值为准（开发者工具不触发 bindinput）', function () {
+  const requests = []
+  helpers.stubWx(function (options) {
+    requests.push(options)
+    options.success({ data: { code: 0, data: { userId: 7, nickname: '微信昵称', avatarUrl: '' } } })
+  })
+
+  const page = helpers.instantiate(helpers.loadPage('../pages/mine/mine.js'))
+  // 模拟开发者工具：原生输入框里已经是「微信昵称」，但 data 还停在旧值
+  page.setData({ draftNickname: '旧昵称' })
+  page.onSave({ detail: { value: { nickname: ' 微信昵称 ' } } })
+
+  assertEqual(page.data.draftNickname, '微信昵称')
+  return Promise.resolve().then(function () {
+    const save = requests.filter(function (r) {
+      return r.url.indexOf('/api/v1/users/profile') > 0
+    })[0]
+    assertEqual(save !== undefined, true)
+    assertEqual(save.data.nickname, '微信昵称')
+  })
+})
+
+test('我的页：表单提交空昵称时不发保存请求', function () {
+  const state = helpers.stubWx(function () {})
+  const page = helpers.instantiate(helpers.loadPage('../pages/mine/mine.js'))
+  page.setData({ draftNickname: '旧昵称' })
+
+  page.onSave({ detail: { value: { nickname: '   ' } } })
+
+  assertEqual(state.requestOptions, null)
+  assertEqual(state.toast.title, '先填个昵称')
 })
 
 test('我的页：昵称输入框拿到的是微信预填的值', function () {

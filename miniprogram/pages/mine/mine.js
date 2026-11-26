@@ -7,6 +7,8 @@ const config = require('../../config.js')
 Page({
   data: {
     loading: true,
+    // 加载失败不能静默留白：昵称/头像会一直是空字符串，看起来像"没登录"
+    failed: false,
     nickname: '',
     // avatarUrl 是可直接塞进 <image src> 的地址（服务端已经给绝对地址，
     // url.absolute() 只是兜底：老版本后端给的是相对路径）
@@ -31,6 +33,11 @@ Page({
     this.load()
   },
 
+  onRetry: function () {
+    this.setData({ loading: true, failed: false })
+    this.load()
+  },
+
   load: function () {
     var self = this
     return Promise.all([request.get('/api/v1/auth/me'), request.get('/api/v1/me/relations')])
@@ -40,6 +47,7 @@ Page({
         var face = avatar.avatarOf(me.nickname, me.userId)
         self.setData({
           loading: false,
+          failed: false,
           nickname: me.nickname,
           avatarUrl: url.absolute(me.avatarUrl),
           avatarPath: me.avatarUrl || '',
@@ -53,7 +61,8 @@ Page({
         })
       })
       .catch(function () {
-        self.setData({ loading: false })
+        // 不静默留白：昵称/头像空着会让用户以为"没登录"
+        self.setData({ loading: false, failed: true })
       })
   },
 
@@ -117,16 +126,23 @@ Page({
     this.setData({ draftNickname: e.detail.value })
   },
 
-  onSave: function () {
+  onSave: function (e) {
     var self = this
     if (this.data.saving) {
       return
     }
-    this.setData({ saving: true })
+    // 以 form 提交的值优先：开发者工具里选择微信昵称不会触发 bindinput，
+    // this.data.draftNickname 会停在旧值，直接拿它保存等于没改。
+    var nickname = submittedNickname(e, this.data.draftNickname)
+    if (!nickname) {
+      wx.showToast({ title: '先填个昵称', icon: 'none' })
+      return
+    }
+    this.setData({ saving: true, draftNickname: nickname })
 
     request
       .post('/api/v1/users/profile', {
-        nickname: this.data.draftNickname.trim(),
+        nickname: nickname,
         avatarUrl: this.data.draftAvatarPath
       })
       .then(function () {
@@ -166,3 +182,16 @@ Page({
     wx.navigateTo({ url: '/pages/invite/invite' })
   }
 })
+
+/**
+ * 取表单提交的昵称。
+ *
+ * <p>type="nickname" 选择微信昵称时，开发者工具不会触发 bindinput（真机正常），
+ * data 里的草稿会停在旧值；form 提交的 e.detail.value 才是输入框的真实内容。
+ * 没有事件时（单测、旧调用）退回草稿值。
+ */
+function submittedNickname(e, draft) {
+  var fromForm = e && e.detail && e.detail.value ? e.detail.value.nickname : undefined
+  var value = fromForm === undefined || fromForm === null ? draft : fromForm
+  return (value || '').trim()
+}

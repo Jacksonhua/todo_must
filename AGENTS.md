@@ -139,8 +139,13 @@
   | 层 | 范围 | 依赖 |
   |---|---|---|
   | 单元测试 | Service / 领域逻辑 | Mockito mock Mapper，无 DB/Redis/网络 |
-  | 集成测试 | SQL、唯一键、原子扣减、事务 | Testcontainers（MySQL + Redis） |
+  | SQL 测试 | 自定义 mapper SQL 的语法、列名、结果映射 | H2（`MODE=MySQL`），跑在默认 `mvn verify` |
+  | 集成测试 | 唯一键、原子扣减、并发、事务 | 真 MySQL（`-Pintegration`）；本机没有 Docker，不用 Testcontainers |
   | 接口测试 | 路由、鉴权、响应体 | MockMvc + Spring Security |
+- **[后端]** `SQL 测试` 用 H2 只为**不依赖外部服务**。它证明的是"SQL 写对了"，
+  **不证明** MySQL 的锁、字符集、`ON UPDATE`、并发语义 —— 那些仍然由集成测试打真库。
+  H2 跑不了 Flyway 迁移（V1 有 MySQL 专有的索引注释），表结构在
+  `src/test/resources/schema-h2.sql`，**加迁移时记得同步**。
 - **[后端]** 测试**禁止**依赖真实时间、真实网络、真实微信；时间用注入的 `Clock`，微信用 mock。
 - **[后端]** 测试里**动过 `SecurityContextHolder` 就必须在 `@AfterEach` 清空**。
   它是 `ThreadLocal`，同一个线程里会流到后面的测试类：JWT 过滤器看到"已认证"就跳过解析，
@@ -231,6 +236,8 @@
   ```
 
 - 说白了：**一行命令问他，比我自己找快一个数量级。**
+- **问到的答案不要丢**：工具/路径统一记在 `docs/tools.md`。执行中发现了新工具，
+  顺手补一行（位置 + 验证命令），下次会话直接查，不用再问。
 
 ---
 

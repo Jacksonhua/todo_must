@@ -14,7 +14,6 @@ import com.duotodo.common.PageResult;
 import com.duotodo.dto.EventDetailView;
 import com.duotodo.dto.EventSummaryView;
 import com.duotodo.dto.InteractionResult;
-import com.duotodo.dto.RelationEventView;
 import com.duotodo.entity.Comment;
 import com.duotodo.entity.Completion;
 import com.duotodo.entity.Event;
@@ -76,8 +75,9 @@ class EventServiceTest {
     @BeforeEach
     void setUp() {
         Clock fixed = Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
+        EventLookups lookups = new EventLookups(goalMapper, completionMapper, commentMapper, sysUserMapper);
         eventService = new EventService(eventMapper, goalMapper, completionMapper, commentMapper,
-                relationMapper, sysUserMapper, fixed);
+                relationMapper, sysUserMapper, lookups, fixed);
     }
 
     // ---------- 收件箱 ----------
@@ -155,6 +155,27 @@ class EventServiceTest {
                 .isEqualTo(ErrorCode.EVENT_NOT_FOUND);
     }
 
+    @Test
+    @DisplayName("详情：被监督者也能看，但 canInteract=false")
+    void detailVisibleToSupervisedReadOnly() {
+        when(eventMapper.selectById(EVENT_ID)).thenReturn(event());
+        when(commentMapper.selectList(any())).thenReturn(List.of());
+
+        EventDetailView detail = eventService.detail(SUPERVISED_ID, EVENT_ID);
+
+        assertThat(detail.id()).isEqualTo(EVENT_ID);
+        assertThat(detail.canInteract()).isFalse();
+    }
+
+    @Test
+    @DisplayName("详情：监督者 canInteract=true（能评论/确认）")
+    void detailInteractableForSupervisor() {
+        when(eventMapper.selectById(EVENT_ID)).thenReturn(event());
+        when(commentMapper.selectList(any())).thenReturn(List.of());
+
+        assertThat(eventService.detail(USER_ID, EVENT_ID).canInteract()).isTrue();
+    }
+
     // ---------- 已读 ----------
 
     @Test
@@ -190,6 +211,19 @@ class EventServiceTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).getErrorCode())
                 .isEqualTo(ErrorCode.NOT_RELATION_MEMBER);
+    }
+
+    @Test
+    @DisplayName("标记已读：被监督者写 supervised_read_at，不碰监督者的 read_at")
+    void markReadSetsSupervisedTimestamp() {
+        when(eventMapper.selectById(EVENT_ID)).thenReturn(event());
+
+        eventService.markRead(SUPERVISED_ID, EVENT_ID);
+
+        ArgumentCaptor<Event> captor = ArgumentCaptor.forClass(Event.class);
+        verify(eventMapper).updateById(captor.capture());
+        assertThat(captor.getValue().getSupervisedReadAt()).isEqualTo(NOW);
+        assertThat(captor.getValue().getReadAt()).isNull();
     }
 
     // ---------- 评论 + 确认 ----------
@@ -266,46 +300,37 @@ class EventServiceTest {
                 .isEqualTo(ErrorCode.NOT_RELATION_MEMBER);
     }
 
-    // ---------- 关系时间线 ----------
-
     @Test
-    @DisplayName("时间线：返回这条链上的事件与评论")
-    void relationTimelineReturnsEventsWithComments() {
-        when(eventMapper.selectPage(any(Page.class), any())).thenReturn(pageOf(event()));
-        when(goalMapper.selectList(any())).thenReturn(List.of(goal()));
-        when(completionMapper.selectList(any())).thenReturn(List.of(completion()));
-        when(commentMapper.selectList(any())).thenReturn(List.of(comment()));
+    @DisplayName("评论/确认：被监督者不能替监督者确认 → 40301")
+    void interactRejectsSupervised() {
+        when(eventMapper.selectById(EVENT_ID)).thenReturn(event());
 
-        PageResult<RelationEventView> result =
-                eventService.relationTimeline(USER_ID, SUPERVISED_ID, USER_ID, 1, 20);
-
-        assertThat(result.getTotal()).isEqualTo(1);
-        assertThat(result.getList()).hasSize(1);
-        RelationEventView view = result.getList().get(0);
-        assertThat(view.goalTitle()).isEqualTo("背单词");
-        assertThat(view.comments()).hasSize(1);
-        assertThat(view.comments().get(0).content()).isEqualTo("厉害");
-    }
-
-    @Test
-    @DisplayName("时间线：被监督者也能看（能看到对方对我这条链的评论）")
-    void relationTimelineVisibleToSupervised() {
-        when(eventMapper.selectPage(any(Page.class), any())).thenReturn(pageOf(event()));
-        when(goalMapper.selectList(any())).thenReturn(List.of());
-        when(completionMapper.selectList(any())).thenReturn(List.of());
-        when(commentMapper.selectList(any())).thenReturn(List.of());
-
-        assertThat(eventService.relationTimeline(SUPERVISED_ID, SUPERVISED_ID, USER_ID, 1, 20).getList())
-                .hasSize(1);
-    }
-
-    @Test
-    @DisplayName("时间线：非段内成员 → 40301")
-    void relationTimelineRejectsStranger() {
-        assertThatThrownBy(() -> eventService.relationTimeline(99L, SUPERVISED_ID, USER_ID, 1, 20))
+        assertThatThrownBy(() -> eventService.interact(SUPERVISED_ID, EVENT_ID, "好", true))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).getErrorCode())
                 .isEqualTo(ErrorCode.NOT_RELATION_MEMBER);
+    }
+
+    @Test
+    @DisplayName("评论/确认：把被监督者的已读清掉 → 重新变成未读")
+    void interactResetsSupervisedRead() {
+        when(eventMapper.selectById(EVENT_ID)).thenReturn(event());
+        when(relationMapper.selectByPair(SUPERVISED_ID, USER_ID)).thenReturn(relation(1));
+
+        eventService.interact(USER_ID, EVENT_ID, "厉害", true);
+
+        verify(eventMapper).resetSupervisedRead(EVENT_ID);
+    }
+
+    @Test
+    @DisplayName("评论/确认：没写内容也没确认成功 → 不重置已读")
+    void interactDoesNotResetWhenNothingHappened() {
+        when(eventMapper.selectById(EVENT_ID)).thenReturn(event());
+        when(relationMapper.selectByPair(SUPERVISED_ID, USER_ID)).thenReturn(relation(1));
+
+        eventService.interact(USER_ID, EVENT_ID, "  ", true);
+
+        verify(eventMapper, never()).resetSupervisedRead(any());
     }
 
     private Relation relation(int remainingCount) {

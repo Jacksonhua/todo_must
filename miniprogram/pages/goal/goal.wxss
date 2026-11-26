@@ -83,6 +83,11 @@
   margin-right: 10rpx;
 }
 
+/* 一句话解释"为什么勾上不能取消"，否则用户会以为点坏了 */
+.item-hint {
+  margin-top: 16rpx;
+}
+
 /* ---------- 编辑态 ---------- */
 
 .edit-item {

@@ -24,6 +24,9 @@ $env:Path="$env:JAVA_HOME\bin;$env:Path"
 
 > Maven 默认会用 JDK 8 启动，直接跑会编译失败。`JAVA_HOME` 和 `PATH` 两行都不能省。
 
+> 默认 `mvn verify` **不需要 MySQL / Redis**：mapper SQL 测试跑在内存 H2 上。
+> 只有 `-Pintegration` 那层才要真 MySQL（库 `duotodo_test`）。
+
 ### 前端测试
 
 ```powershell

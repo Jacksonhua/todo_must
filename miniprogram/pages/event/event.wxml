@@ -1,11 +1,18 @@
 <view class="page">
   <view class="card detail-card fade-in">
-    <view class="row">
+    <!-- 监督者视角：显示是谁做的、什么时候 -->
+    <view wx:if="{{canInteract}}" class="row">
       <view class="avatar" style="background: {{avatarBg}}">{{avatarInitial}}</view>
       <view class="grow">
         <view class="title ellipsis">{{supervisedNickname}}</view>
         <view class="meta">{{label}} · {{createdAt}}</view>
       </view>
+    </view>
+
+    <!-- 被监督者视角：这是"对方对我的回应"，不用重复自己的头像和名字 -->
+    <view wx:else class="row-between">
+      <text class="strong">{{label}}</text>
+      <text class="meta">{{createdAt}}</text>
     </view>
 
     <view class="goal-box {{label === '完成了' ? '' : 'accent'}}">
@@ -14,12 +21,19 @@
     </view>
 
     <view wx:if="{{note}}" class="note">“{{note}}”</view>
+
+    <view wx:if="{{confirmedText}}" class="row confirm-row">
+      <text class="pill pill-ok">已确认</text>
+      <text class="meta">{{confirmedText}}</text>
+    </view>
   </view>
 
   <view class="section">
     <view class="section-title"><text class="dot dot-accent"></text>评论</view>
 
-    <view wx:if="{{comments.length === 0}}" class="empty" style="padding: 40rpx 0">还没有评论</view>
+    <view wx:if="{{comments.length === 0}}" class="empty" style="padding: 40rpx 0">
+      {{canInteract ? '还没有评论' : '对方只确认了，没有留言'}}
+    </view>
 
     <view wx:for="{{comments}}" wx:key="id" class="card comment-card">
       <view class="row-between">
@@ -30,7 +44,7 @@
     </view>
   </view>
 
-  <view class="footer-bar">
+  <view wx:if="{{canInteract}}" class="footer-bar">
     <input
       class="input grow comment-input"
       placeholder="说点什么…"

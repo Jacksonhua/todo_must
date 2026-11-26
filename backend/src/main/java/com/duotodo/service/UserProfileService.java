@@ -26,7 +26,8 @@ public class UserProfileService {
     public UserView updateProfile(Long userId, UserProfileRequest request) {
         SysUser user = sysUserMapper.selectById(userId);
         if (user == null) {
-            throw new BusinessException(ErrorCode.USER_NOT_FOUND);
+            // 同 AuthService#currentUser：用户没了 = 登录态失效，不是 404
+            throw new BusinessException(ErrorCode.TOKEN_INVALID);
         }
 
         if (request.nickname() != null && !request.nickname().isBlank()) {

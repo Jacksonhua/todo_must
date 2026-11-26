@@ -3,11 +3,16 @@
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.duotodo.mapper.GoalItemMapper">
 
+    <!--
+      javaType 必须写 _int 而不是 int：MyBatis 的别名里 "int" 指的是包装类型 Integer，
+      而 ItemProgress 的构造器参数是原始类型 int —— 写错只会在查到数据时抛
+      NoSuchMethodException。MapperResultMapTest 会守住这条。
+    -->
     <resultMap id="progressMap" type="com.duotodo.dto.ItemProgress">
         <constructor>
             <arg column="goal_id" javaType="java.lang.Long"/>
-            <arg column="total" javaType="int"/>
-            <arg column="done" javaType="int"/>
+            <arg column="total" javaType="_int"/>
+            <arg column="done" javaType="_int"/>
         </constructor>
     </resultMap>
 

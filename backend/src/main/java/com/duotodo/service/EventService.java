@@ -10,7 +10,6 @@ import com.duotodo.dto.CommentView;
 import com.duotodo.dto.EventDetailView;
 import com.duotodo.dto.EventSummaryView;
 import com.duotodo.dto.InteractionResult;
-import com.duotodo.dto.RelationEventView;
 import com.duotodo.entity.Comment;
 import com.duotodo.entity.Completion;
 import com.duotodo.entity.Event;
@@ -29,9 +28,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -51,6 +47,7 @@ public class EventService {
     private final CommentMapper commentMapper;
     private final RelationMapper relationMapper;
     private final SysUserMapper sysUserMapper;
+    private final EventLookups lookups;
     private final Clock clock;
 
     /**
@@ -73,10 +70,13 @@ public class EventService {
     }
 
     /**
-     * 事件详情。只有收件人（监督者）能看。
+     * 事件详情。**段内双方都能看**：监督者看完要评论/确认，被监督者看完只是读。
+     *
+     * <p>{@code canInteract} 只有监督者为 true —— 被监督者不能给自己确认、也不能
+     * 替监督者写评论。
      */
     public EventDetailView detail(Long userId, Long eventId) {
-        Event event = requireOwnEvent(userId, eventId);
+        Event event = requireMemberEvent(userId, eventId);
 
         Goal goal = goalMapper.selectById(event.getGoalId());
         Completion completion = event.getCompletionId() == null
@@ -100,21 +100,30 @@ public class EventService {
                 event.getConfirmedAt(),
                 supervised == null ? DEFAULT_NICKNAME : supervised.getNickname(),
                 supervised == null ? "" : supervised.getAvatarUrl(),
-                comments);
+                comments,
+                Objects.equals(event.getSupervisorId(), userId));
     }
 
     /**
-     * 标记已读。
+     * 标记已读。监督者和被监督者各有一条已读时间，谁点的就写谁那一列。
      */
     @Transactional(rollbackFor = Exception.class)
     public void markRead(Long userId, Long eventId) {
-        Event event = requireOwnEvent(userId, eventId);
-        if (event.getReadAt() != null) {
-            return;
-        }
+        Event event = requireMemberEvent(userId, eventId);
+
         Event update = new Event();
         update.setId(eventId);
-        update.setReadAt(LocalDateTime.now(clock));
+        if (Objects.equals(event.getSupervisorId(), userId)) {
+            if (event.getReadAt() != null) {
+                return;
+            }
+            update.setReadAt(LocalDateTime.now(clock));
+        } else {
+            if (event.getSupervisedReadAt() != null) {
+                return;
+            }
+            update.setSupervisedReadAt(LocalDateTime.now(clock));
+        }
         eventMapper.updateById(update);
     }
 
@@ -132,9 +141,10 @@ public class EventService {
      */
     @Transactional(rollbackFor = Exception.class)
     public InteractionResult interact(Long userId, Long eventId, String content, boolean granted) {
-        Event event = requireOwnEvent(userId, eventId);
+        Event event = requireSupervisorEvent(userId, eventId);
         LocalDateTime now = LocalDateTime.now(clock);
 
+        boolean commented = false;
         if (content != null && !content.isBlank()) {
             Comment comment = new Comment();
             comment.setEventId(eventId);
@@ -142,6 +152,7 @@ public class EventService {
             comment.setContent(content);
             comment.setCreatedAt(now);
             commentMapper.insert(comment);
+            commented = true;
         }
 
         boolean confirmed = false;
@@ -151,81 +162,26 @@ public class EventService {
             confirmed = true;
         }
 
+        // 有新评论或新确认 → 被监督者那边重新变成未读（"对方回应"的红点）
+        if (commented || confirmed) {
+            eventMapper.resetSupervisedRead(eventId);
+        }
+
         return new InteractionResult(confirmed, currentQuota(event));
     }
 
+    /**
+     * 被监督者收到的「对方回应」在 {@link FeedbackService} —— 视角和收件箱相反，不混在这里。
+     */
     private Integer currentQuota(Event event) {
         Relation relation = relationMapper.selectByPair(event.getSupervisedId(), event.getSupervisorId());
         return relation == null ? null : relation.getRemainingCount();
     }
 
     /**
-     * 关系时间线 —— 这条链上发生过的全部事件，双方都可见（含评论）。
-     *
-     * <p>被监督者也要能看到监督者对自己那条链的评论 —— 这是"互相监督"的另一半。
+     * 取出**监督者本人的**事件。评论/确认只能用这个 —— 被监督者不能替对方确认。
      */
-    public PageResult<RelationEventView> relationTimeline(Long userId, Long supervisedId,
-                                                         Long supervisorId, int page, int size) {
-        requireMembership(userId, supervisedId, supervisorId);
-
-        Page<Event> events = eventMapper.selectPage(new Page<>(page, size),
-                Wrappers.<Event>lambdaQuery()
-                        .eq(Event::getSupervisedId, supervisedId)
-                        .eq(Event::getSupervisorId, supervisorId)
-                        .orderByDesc(Event::getCreatedAt));
-
-        Map<Long, Goal> goals = loadGoals(events.getRecords());
-        Map<Long, Completion> completions = loadCompletions(events.getRecords());
-        Map<Long, List<Comment>> commentsByEvent = loadComments(events.getRecords());
-
-        List<RelationEventView> list = events.getRecords().stream()
-                .map(event -> {
-                    Goal goal = goals.get(event.getGoalId());
-                    Completion completion = event.getCompletionId() == null
-                            ? null : completions.get(event.getCompletionId());
-                    return new RelationEventView(
-                            event.getId(),
-                            event.getType(),
-                            goal == null ? "" : goal.getTitle(),
-                            completion == null ? "" : completion.getNote(),
-                            completion == null ? null : completion.getCompletedAt(),
-                            event.getCreatedAt(),
-                            event.getConfirmedAt(),
-                            commentsByEvent.getOrDefault(event.getId(), List.of()).stream()
-                                    .map(comment -> new CommentView(comment.getId(), comment.getContent(),
-                                            comment.getCreatedAt()))
-                                    .toList());
-                })
-                .toList();
-
-        return PageResult.of(list, events.getTotal(), page, size);
-    }
-
-    /**
-     * 段内双方都能看这条关系。
-     */
-    private void requireMembership(Long userId, Long supervisedId, Long supervisorId) {
-        if (!Objects.equals(userId, supervisedId) && !Objects.equals(userId, supervisorId)) {
-            throw new BusinessException(ErrorCode.NOT_RELATION_MEMBER);
-        }
-    }
-
-    private Map<Long, List<Comment>> loadComments(List<Event> events) {
-        Set<Long> eventIds = events.stream().map(Event::getId).filter(Objects::nonNull).collect(Collectors.toSet());
-        if (eventIds.isEmpty()) {
-            return Map.of();
-        }
-        return commentMapper.selectList(Wrappers.<Comment>lambdaQuery()
-                        .in(Comment::getEventId, eventIds)
-                        .orderByAsc(Comment::getCreatedAt))
-                .stream()
-                .collect(Collectors.groupingBy(Comment::getEventId));
-    }
-
-    /**
-     * 取出属于当前用户的事件。别人的事件一律 403 —— 不泄露"存在但不是你收的"这件事。
-     */
-    private Event requireOwnEvent(Long userId, Long eventId) {
+    private Event requireSupervisorEvent(Long userId, Long eventId) {
         Event event = eventMapper.selectById(eventId);
         if (event == null) {
             throw new BusinessException(ErrorCode.EVENT_NOT_FOUND);
@@ -236,13 +192,31 @@ public class EventService {
         return event;
     }
 
+    /**
+     * 取出段内成员（被监督者或监督者）的事件。看详情/标记已读用这个。
+     *
+     * <p>别人的事件一律 403 —— 不泄露"存在但不是你的"这件事。
+     */
+    private Event requireMemberEvent(Long userId, Long eventId) {
+        Event event = eventMapper.selectById(eventId);
+        if (event == null) {
+            throw new BusinessException(ErrorCode.EVENT_NOT_FOUND);
+        }
+        boolean member = Objects.equals(event.getSupervisorId(), userId)
+                || Objects.equals(event.getSupervisedId(), userId);
+        if (!member) {
+            throw new BusinessException(ErrorCode.NOT_RELATION_MEMBER);
+        }
+        return event;
+    }
+
     private List<EventSummaryView> toSummaries(List<Event> events) {
         if (events.isEmpty()) {
             return Collections.emptyList();
         }
-        Map<Long, Goal> goals = loadGoals(events);
-        Map<Long, Completion> completions = loadCompletions(events);
-        Map<Long, SysUser> users = loadUsers(events);
+        Map<Long, Goal> goals = lookups.goals(events);
+        Map<Long, Completion> completions = lookups.completions(events);
+        Map<Long, SysUser> users = lookups.supervisedUsers(events);
 
         return events.stream()
                 .map(event -> {
@@ -262,32 +236,5 @@ public class EventService {
                             supervised == null ? "" : supervised.getAvatarUrl());
                 })
                 .toList();
-    }
-
-    private Map<Long, Goal> loadGoals(List<Event> events) {
-        Set<Long> ids = events.stream().map(Event::getGoalId).filter(Objects::nonNull).collect(Collectors.toSet());
-        if (ids.isEmpty()) {
-            return Map.of();
-        }
-        return goalMapper.selectList(Wrappers.<Goal>lambdaQuery().in(Goal::getId, ids))
-                .stream().collect(Collectors.toMap(Goal::getId, Function.identity()));
-    }
-
-    private Map<Long, Completion> loadCompletions(List<Event> events) {
-        Set<Long> ids = events.stream().map(Event::getCompletionId).filter(Objects::nonNull).collect(Collectors.toSet());
-        if (ids.isEmpty()) {
-            return Map.of();
-        }
-        return completionMapper.selectList(Wrappers.<Completion>lambdaQuery().in(Completion::getId, ids))
-                .stream().collect(Collectors.toMap(Completion::getId, Function.identity()));
-    }
-
-    private Map<Long, SysUser> loadUsers(List<Event> events) {
-        Set<Long> ids = events.stream().map(Event::getSupervisedId).filter(Objects::nonNull).collect(Collectors.toSet());
-        if (ids.isEmpty()) {
-            return Map.of();
-        }
-        return sysUserMapper.selectList(Wrappers.<SysUser>lambdaQuery().in(SysUser::getId, ids))
-                .stream().collect(Collectors.toMap(SysUser::getId, Function.identity()));
     }
 }

@@ -45,6 +45,14 @@ public enum ErrorCode {
     GOAL_ALREADY_EXISTS(40904, "已有进行中的目标"),
     INVITATION_EXPIRED(40905, "邀请码已过期"),
 
+    /**
+     * 子任务勾上之后不能取消。
+     *
+     * <p>「做完了」是既成事实，不是可以来回拨的开关；允许取消等于允许把
+     * 打卡记录改回去，清单进度也就不可信了。
+     */
+    GOAL_ITEM_ALREADY_DONE(40906, "这一项已经完成，不能取消"),
+
     // 422 业务规则不允许
     NEXT_GOAL_REQUIRED(42201, "打卡必须填写下一个目标"),
     GOAL_TITLE_EMPTY(42202, "目标标题不能为空"),

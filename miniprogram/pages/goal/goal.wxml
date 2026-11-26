@@ -51,14 +51,15 @@
         </view>
 
         <view wx:for="{{items}}" wx:key="id" class="item">
+          <!-- 勾上就定案：已完成项不再绑事件，也没有"取消"这条路 -->
           <view
-            wx:if="{{goal.canTickItems}}"
-            class="item-check {{item.done ? 'item-check-on' : ''}}"
+            wx:if="{{goal.canTickItems && !item.done}}"
+            class="item-check"
             data-id="{{item.id}}"
-            data-done="{{item.done}}"
             bindtap="onTick"
-          >{{item.done ? '✓' : ''}}</view>
-          <view wx:else class="item-check item-check-readonly">{{item.done ? '✓' : ''}}</view>
+          ></view>
+          <view wx:elif="{{item.done}}" class="item-check item-check-on">✓</view>
+          <view wx:else class="item-check item-check-readonly"></view>
 
           <view class="grow">
             <view class="item-title {{item.done ? 'item-title-done' : ''}}">{{item.title}}</view>
@@ -68,6 +69,10 @@
               <text wx:if="{{item.repeatDaily}}" class="pill">每天</text>
             </view>
           </view>
+        </view>
+
+        <view wx:if="{{goal.canTickItems && items.length > 0}}" class="meta item-hint">
+          勾上就算做完了，不能取消
         </view>
       </view>
 

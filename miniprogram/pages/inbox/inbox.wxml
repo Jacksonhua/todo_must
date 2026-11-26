@@ -1,42 +1,89 @@
 <view class="page">
   <view wx:if="{{loading}}" class="empty">加载中…</view>
 
-  <view wx:elif="{{list.length === 0}}" class="card empty-card fade-in">
+  <view wx:elif="{{failed}}" class="card empty-card fade-in">
+    <view class="empty-emoji">📡</view>
+    <view class="empty-title">没加载出来</view>
+    <view class="empty-text">网络好像不太通，点一下再试</view>
+    <button class="btn btn-primary btn-block" bindtap="onRetry">重新加载</button>
+  </view>
+
+  <view wx:elif="{{list.length === 0 && feedback.length === 0}}" class="card empty-card fade-in">
     <view class="empty-emoji">📭</view>
     <view class="empty-title">还没有消息</view>
-    <view class="empty-text">对方完成或者没完成目标时，你会在这里收到通知</view>
+    <view class="empty-text">对方完成或者没完成目标、监督者评论或确认时，都会出现在这里</view>
   </view>
 
-  <view wx:else class="list">
-    <view
-      wx:for="{{list}}"
-      wx:key="id"
-      class="card event-item {{item.readAt ? '' : 'unread'}}"
-      data-id="{{item.id}}"
-      bindtap="onOpen"
-    >
-      <view class="row">
-        <view class="avatar avatar-sm" style="background: {{item.avatarBg}}">{{item.avatarInitial}}</view>
-        <view class="grow">
-          <view class="row-between">
-            <text class="strong ellipsis">{{item.supervisedNickname}}</text>
-            <text class="meta">{{item.timeText}}</text>
+  <block wx:else>
+    <!-- 我作为监督者：等我处理 -->
+    <view wx:if="{{list.length > 0}}" class="section">
+      <view class="section-title"><text class="dot dot-brand"></text>等我处理</view>
+
+      <view
+        wx:for="{{list}}"
+        wx:key="id"
+        class="card event-item {{item.readAt ? '' : 'unread'}}"
+        data-id="{{item.id}}"
+        bindtap="onOpen"
+      >
+        <view class="row">
+          <view class="avatar avatar-sm" style="background: {{item.avatarBg}}">{{item.avatarInitial}}</view>
+          <view class="grow">
+            <view class="row-between">
+              <text class="strong ellipsis">{{item.supervisedNickname}}</text>
+              <text class="meta">{{item.timeText}}</text>
+            </view>
+            <view class="event-label">{{item.label}}</view>
           </view>
-          <view class="event-label">{{item.label}}</view>
+        </view>
+
+        <view class="goal-box {{item.type === 'COMPLETED' ? '' : 'accent'}}">
+          <view class="goal-title">{{item.goalTitle}}</view>
+        </view>
+
+        <view wx:if="{{item.note}}" class="note">“{{item.note}}”</view>
+
+        <view class="row-between footer-row">
+          <text wx:if="{{item.confirmedAt}}" class="pill pill-ok">已确认</text>
+          <text wx:else class="meta">还没确认</text>
+          <text wx:if="{{!item.readAt}}" class="pill pill-accent">未读</text>
         </view>
       </view>
+    </view>
 
-      <view class="goal-box {{item.type === 'COMPLETED' ? '' : 'accent'}}">
-        <view class="goal-title">{{item.goalTitle}}</view>
-      </view>
+    <!-- 我作为被监督者：监督者给我的回应 -->
+    <view wx:if="{{feedback.length > 0}}" class="section">
+      <view class="section-title"><text class="dot dot-accent"></text>对方回应</view>
 
-      <view wx:if="{{item.note}}" class="note">“{{item.note}}”</view>
+      <view
+        wx:for="{{feedback}}"
+        wx:key="id"
+        class="card event-item {{item.unread ? 'unread' : ''}}"
+        data-id="{{item.id}}"
+        bindtap="onOpen"
+      >
+        <view class="row">
+          <view class="avatar avatar-sm" style="background: {{item.avatarBg}}">{{item.avatarInitial}}</view>
+          <view class="grow">
+            <view class="row-between">
+              <text class="strong ellipsis">{{item.supervisorNickname}}</text>
+              <text class="meta">{{item.responseTime}}</text>
+            </view>
+            <view class="event-label">{{item.responseText}}</view>
+          </view>
+        </view>
 
-      <view class="row-between footer-row">
-        <text wx:if="{{item.confirmedAt}}" class="pill pill-ok">已确认</text>
-        <text wx:else class="meta">还没确认</text>
-        <text wx:if="{{!item.readAt}}" class="pill pill-accent">未读</text>
+        <view class="goal-box {{item.type === 'COMPLETED' ? '' : 'accent'}}">
+          <view class="goal-title">{{item.goalTitle}}</view>
+        </view>
+
+        <view wx:if="{{item.commentText}}" class="note">“{{item.commentText}}”</view>
+
+        <view class="row-between footer-row">
+          <text class="meta">{{item.label}}</text>
+          <text wx:if="{{item.unread}}" class="pill pill-accent">未读</text>
+        </view>
       </view>
     </view>
-  </view>
+  </block>
 </view>

@@ -1,6 +1,14 @@
 <view class="page">
   <view wx:if="{{loading}}" class="empty">加载中…</view>
 
+  <!-- 加载失败要给重试入口，不能把昵称/头像留成空白 -->
+  <view wx:elif="{{failed}}" class="card empty-card fade-in">
+    <view class="empty-emoji">📡</view>
+    <view class="empty-title">没加载出来</view>
+    <view class="empty-text">网络好像不太通，点一下再试</view>
+    <button class="btn btn-primary btn-block" bindtap="onRetry">重新加载</button>
+  </view>
+
   <block wx:else>
     <view class="hero profile-hero fade-in">
       <image wx:if="{{avatarUrl}}" class="avatar avatar-lg avatar-img" src="{{avatarUrl}}" mode="aspectFill" binderror="onAvatarError" />
@@ -26,34 +34,42 @@
       </view>
 
       <view wx:else class="card">
-        <view class="field-label">头像</view>
-        <view class="row">
-          <image wx:if="{{draftAvatarUrl}}" class="avatar avatar-lg avatar-img" src="{{draftAvatarUrl}}" mode="aspectFill" binderror="onDraftAvatarError" />
-          <view wx:else class="avatar avatar-lg" style="background: {{avatarBg}}">{{avatarInitial}}</view>
-          <button class="btn btn-ghost btn-small" open-type="chooseAvatar" bind:chooseavatar="onChooseAvatar">
-            选微信头像
-          </button>
-        </view>
+        <!--
+          必须用 form 提交昵称：type="nickname" 选择微信昵称时，开发者工具
+          不会触发 bindinput（真机正常），data 里会一直是旧值。
+          form 提交读的是输入框当前的原生值，另外微信的昵称安全检测也要求走 form。
+        -->
+        <form bindsubmit="onSave">
+          <view class="field-label">头像</view>
+          <view class="row">
+            <image wx:if="{{draftAvatarUrl}}" class="avatar avatar-lg avatar-img" src="{{draftAvatarUrl}}" mode="aspectFill" binderror="onDraftAvatarError" />
+            <view wx:else class="avatar avatar-lg" style="background: {{avatarBg}}">{{avatarInitial}}</view>
+            <button class="btn btn-ghost btn-small" open-type="chooseAvatar" bind:chooseavatar="onChooseAvatar">
+              选微信头像
+            </button>
+          </view>
 
-        <view class="field-label">昵称</view>
-        <input
-          class="input"
-          type="nickname"
-          placeholder="点一下可以从微信昵称里选"
-          maxlength="32"
-          value="{{draftNickname}}"
-          bindinput="onNicknameInput"
-        />
+          <view class="field-label">昵称</view>
+          <input
+            class="input"
+            type="nickname"
+            name="nickname"
+            placeholder="点一下可以从微信昵称里选"
+            maxlength="32"
+            value="{{draftNickname}}"
+            bindinput="onNicknameInput"
+          />
 
-        <view class="actions">
-          <button class="btn btn-quiet grow" bindtap="onCancel">算了</button>
-          <button
-            class="btn btn-primary grow"
-            bindtap="onSave"
-            loading="{{saving}}"
-            disabled="{{saving}}"
-          >保存</button>
-        </view>
+          <view class="actions">
+            <button class="btn btn-quiet grow" bindtap="onCancel">算了</button>
+            <button
+              class="btn btn-primary grow"
+              form-type="submit"
+              loading="{{saving}}"
+              disabled="{{saving}}"
+            >保存</button>
+          </view>
+        </form>
       </view>
     </view>
 

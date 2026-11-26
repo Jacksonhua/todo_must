@@ -108,20 +108,17 @@ PUT    /goals/{goalId}/items
   // 校验：不是归属人 40302 · 目标已完成 40901 · 超过 5 项 40002 · 空标题 40001
 
 PATCH  /goals/{goalId}/items/{itemId}
-  body: { done }                      // 目标状态，不是 toggle（重复提交不会翻来翻去）
+  body: { done }                      // 只会是 true；**勾上之后不能取消**
   → data: { id, title, important, urgent, repeatDaily, done }
   // 只能勾【已到期】的目标：到期日 > 今天 → 42211
   // itemId 必须属于这条目标，否则 40406（防跨目标越权）
+  // 已完成的再勾一次 = 幂等成功；已完成的想取消 → 40906
+  // 服务端只往库里写 true，从不写 false —— 并发下也不会把已勾的改回去
 
 POST   /relations/{supervisedId}/{supervisorId}/goals
   body: { title }                     // ≤ 20 字；仅当该关系下没有进行中的目标时可调用（补建兜底）
   → data: { id, title, dueDate, status }
   // 只有【目标归属人】（被监督者）能定自己的目标 —— 监督者调用返回 40302
-
-GET    /relations/{supervisedId}/{supervisorId}/events?page=&size=
-  // 这条链的事件流，双方都可见，含评论
-  → data: { list: [ { id, type, goalTitle, note, completedAt, createdAt,
-                       comments: [ { content, createdAt } ], confirmedAt } ] }
 
 POST   /goals/{goalId}/complete
   body: { note, nextTitle }           // nextTitle 必填（链不可断）；note 可空
@@ -160,21 +157,30 @@ POST   /goals/{goalId}/notes/read
 
 **约束**：`nextTitle` 必填，空则 400 —— 链不可断。`nextTitle` ≤ 20 字。
 
-## 收件箱（监督者视角）
+## 收件箱（两个视角）
 
 ```
 GET  /events?unread=true&page=1&size=20
   → data: { list: [ { id, type, goalTitle, note, createdAt, readAt, confirmedAt,
                        supervisedNickname, supervisedAvatarUrl } ],
              total, page, size }
-  // 只返回"发给我的"事件；别人的事件一律 40301
+  // 只返回"发给我的"事件（我是监督者）；别人的事件一律 40301
+
+GET  /events/feedback?size=50
+  → data: [ { id, type, goalTitle, createdAt, confirmedAt, supervisedReadAt,
+               supervisorNickname, supervisorAvatarUrl,
+               comments: [ { id, content, createdAt } ] } ]
+  // 我是被监督者时收到的「对方回应」：监督者评论过或确认过的事件
+  // 按最近一次回应倒序；supervisedReadAt = null 表示未读
+  // 监督者评论/确认后，这一列会被重置为 null
 
 GET  /events/{eventId}
   → data: { id, type, goalTitle, note, completedAt, createdAt, confirmedAt,
-            supervisedNickname, supervisedAvatarUrl,
+            supervisedNickname, supervisedAvatarUrl, canInteract,
             comments: [ { id, content, createdAt } ] }
+  // 段内双方都能看；canInteract 只有监督者为 true
 
-POST /events/{eventId}/interactions
+POST /events/{eventId}/interactions        // 只有监督者
   body: { content, granted }          // 一次调用同时完成"评论"和"确认"
   //   content  → 追加一条 comment（可为空）
   //   granted=true 且该事件尚未确认 → confirmed_at=now, remaining_count+1（幂等）
@@ -182,6 +188,7 @@ POST /events/{eventId}/interactions
 
 POST /events/{eventId}/read
   → data: {}
+  // 谁调用就写谁的已读：监督者写 read_at，被监督者写 supervised_read_at
 ```
 
 ## 微信模板

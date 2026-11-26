@@ -8,6 +8,15 @@
   margin-top: 12rpx;
 }
 
+.confirm-row {
+  margin-top: 16rpx;
+  align-items: center;
+}
+
+.confirm-row .pill {
+  margin-right: 12rpx;
+}
+
 .comment-card {
   padding: 24rpx 28rpx;
 }

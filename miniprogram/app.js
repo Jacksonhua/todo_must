@@ -1,21 +1,10 @@
-const session = require('./utils/session.js')
-
+// 不在启动时静默登录。
+//
+// 首页需要明确显示「微信一键登录」入口：用户点了才 wx.login。
+// 其他页面（接受邀请等）仍由 utils/request.js 在发请求前自动补登录，
+// 所以分享链接打开后不会卡住。
 App({
   globalData: {
     userInfo: null
-  },
-
-  /**
-   * 没有登录页 —— 一打开就在后台把登录做完，首页直接显示。
-   *
-   * <p>这里只是"提前开始"，不阻塞任何人：请求层会 await 同一个
-   * `ensureLogin()` Promise，所以页面不用关心登录完成没有。
-   */
-  onLaunch: function () {
-    session.ensureLogin().catch(function (err) {
-      // 不吞异常只是在这里没地方抛：真正的失败会由页面那次请求抛给调用方，
-      // 用户看到的是"网络好像不太通" + 重试入口
-      console.error('自动登录失败', err && err.message)
-    })
   }
 })

@@ -54,7 +54,10 @@ public class AuthService {
     public UserView currentUser(Long userId) {
         SysUser user = sysUserMapper.selectById(userId);
         if (user == null) {
-            throw new BusinessException(ErrorCode.USER_NOT_FOUND);
+            // 令牌本身有效，但它指向的用户已经不存在（典型场景：重置了开发库）。
+            // 这不是"资源不存在"，而是登录态失效 —— 返回 401 让客户端重新登录，
+            // 否则客户端会拿着一个永远 404 的幽灵令牌卡死。
+            throw new BusinessException(ErrorCode.TOKEN_INVALID);
         }
         return new UserView(user.getId(), user.getNickname(), avatarUrlResolver.toAbsolute(user.getAvatarUrl()));
     }

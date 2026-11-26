@@ -93,14 +93,14 @@ class UserProfileServiceTest {
     }
 
     @Test
-    @DisplayName("用户不存在 → 40405")
-    void userNotFound() {
+    @DisplayName("用户不存在 → 40101（令牌失效，让客户端重新登录）")
+    void userNotFoundMeansTokenInvalid() {
         when(sysUserMapper.selectById(any())).thenReturn(null);
 
         assertThatThrownBy(() -> service.updateProfile(7L, new UserProfileRequest("小明", null)))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).getErrorCode())
-                .isEqualTo(ErrorCode.USER_NOT_FOUND);
+                .isEqualTo(ErrorCode.TOKEN_INVALID);
     }
 
     private SysUser user() {

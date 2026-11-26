@@ -96,7 +96,16 @@ public class GoalItemService {
     }
 
     /**
-     * 勾选 / 取消勾选。
+     * 勾选一项。**单向**：勾上之后不能取消。
+     *
+     * <p>「做完了」是既成事实，不是可以来回拨的开关 —— 能取消的话，清单进度
+     * 和打卡记录就对不上了。所以这里：
+     * <ul>
+     *   <li>只往库里写 {@code true}，**从不写 false** —— 并发下也不会把已勾的改回去</li>
+     *   <li>已勾的再勾一次是幂等成功（双击、重放都不会报错）</li>
+     *   <li>已勾的想取消 → {@link ErrorCode#GOAL_ITEM_ALREADY_DONE}</li>
+     *   <li>还没勾的发「取消」是空操作，不写库</li>
+     * </ul>
      *
      * <p>到期日还没到就拒绝（{@link ErrorCode#GOAL_NOT_DUE_YET}）——
      * 今天声明明天做完了，是自相矛盾的声明。
@@ -113,12 +122,23 @@ public class GoalItemService {
             throw new BusinessException(ErrorCode.GOAL_ITEM_NOT_FOUND);
         }
 
+        boolean alreadyDone = Boolean.TRUE.equals(item.getDone());
+        if (!done) {
+            if (alreadyDone) {
+                throw new BusinessException(ErrorCode.GOAL_ITEM_ALREADY_DONE);
+            }
+            return GoalItemView.from(item);
+        }
+        if (alreadyDone) {
+            return GoalItemView.from(item);
+        }
+
         GoalItem patch = new GoalItem();
         patch.setId(itemId);
-        patch.setDone(done);
+        patch.setDone(true);
         goalItemMapper.updateById(patch);
 
-        item.setDone(done);
+        item.setDone(true);
         return GoalItemView.from(item);
     }
 

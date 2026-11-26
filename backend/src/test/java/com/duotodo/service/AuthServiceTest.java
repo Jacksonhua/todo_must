@@ -150,14 +150,14 @@ class AuthServiceTest {
     }
 
     @Test
-    @DisplayName("取当前用户：用户不存在 → 40405")
-    void currentUserNotFound() {
+    @DisplayName("取当前用户：令牌指向的用户已不存在 → 40101（不是 404）")
+    void currentUserNotFoundMeansTokenInvalid() {
         when(sysUserMapper.selectById(7L)).thenReturn(null);
 
         assertThatThrownBy(() -> authService.currentUser(7L))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).getErrorCode())
-                .isEqualTo(ErrorCode.USER_NOT_FOUND);
+                .isEqualTo(ErrorCode.TOKEN_INVALID);
     }
 
     @Test

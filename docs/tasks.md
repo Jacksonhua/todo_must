@@ -1252,6 +1252,199 @@ POST /goals/{goalId}/notes/read     标记已读
 
 ---
 
+### ☑ T-040 一有清单项 `/me/relations` 就 500：`javaType="int"` 其实是 `Integer`
+
+**背景** 用户报错：
+
+```
+Caused by: org.apache.ibatis.reflection.ReflectionException: Error instantiating class
+com.duotodo.dto.ItemProgress with invalid types (Long,Integer,Integer) or values (1,3,0).
+Cause: java.lang.NoSuchMethodException:
+com.duotodo.dto.ItemProgress.<init>(java.lang.Long,java.lang.Integer,java.lang.Integer)
+```
+
+**根因** MyBatis 的类型别名里，`int` / `long` 指的是**包装类型**：
+
+```java
+registerAlias("int", Integer.class);
+registerAlias("long", Long.class);
+registerAlias("_int", int.class);     // 原始类型要带下划线
+registerAlias("_long", long.class);
+```
+
+而 `ItemProgress(Long, int, int)`、`UnreadNotes(Long, long)` 的构造器参数是**原始类型**，
+`getDeclaredConstructor(Long, Integer, Integer)` 必然找不到。
+
+最坑的地方是**它只在第一次查到数据时才炸**：结果集为空时 MyBatis 根本不会实例化对象，
+所以空库自测、以及 mock 掉 Mapper 的单元测试全都能过。`GoalNoteMapper` 的未读留言计数
+（`javaType="long"`）是同一个坑，只是还没被数据触发。
+
+**改法** 两处 `javaType` 改成 `_int` / `_long`，并在 XML 里留注释说明为什么不能写 `int`。
+
+**回归测试** 新增 `MapperResultMapTest`：用真实 MyBatis `Configuration` 解析 mapper XML，
+把每个 `<constructor><arg javaType>` 解析出的类型拿去 `getDeclaredConstructor(...)`。
+先写测试 → 红（两个 mapper 同时报 `NoSuchMethodException`）→ 改 XML → 绿。
+以后再加构造器映射，写错别名会在 `mvn verify` 就拦住，不用等真机。
+
+**真库验证** 用本机 `duotodo` 库跑了一遍：
+
+```
+goalItemMapper.progressByGoalIds([1]) → ItemProgress[goalId=1, total=3, done=0]
+```
+
+正是报错里那组 `(1, 3, 0)`。
+
+**测试** 后端 246 个，0 失败 0 错误；行覆盖率 96.3%。
+
+---
+
+### ☑ T-041 子任务勾上之后不能取消
+
+**背景** 用户：「被监督者进入任务详情页，可以选择完成子任务，但是完成后又可以取消，这个不合理吧」
+
+**为什么不能取消** 「做完了」是既成事实，不是可以来回拨的开关。允许取消等于允许事后
+把清单进度改回去 —— 首页那个「2/5」、打卡记录、监督者看到的东西就全对不上了。
+
+**改法（前后端都拦）**
+
+- 后端 `GoalItemService.setDone`：**只往库里写 `true`，从不写 `false`**。
+  取消请求分两种：已完成的 → `40906`（409）；本来就没勾的 → 空操作。
+  已完成的再勾一次是**幂等成功**（双击、网络重放都不会报错）。
+  不写 false 还有一个关键好处：并发下也不会有请求把刚勾上的又改回去
+- 前端 `goal.wxml`：已完成的项压根**不绑** `onTick`，画成实心勾
+- 前端 `goal.js`：事件里再兜一层，已完成的直接忽略，请求体只可能是 `{ done: true }`
+- 清单底部加一句「勾上就算做完了，不能取消」—— 否则用户会以为点坏了
+
+**测试**
+
+- 后端 3 个（`GoalItemServiceTest`）：已勾的取消 → 40906 且不写库、重复勾幂等、
+  没勾的取消是空操作；接口层 2 个（`GoalControllerTest`）：`done=true` 正常返回、
+  `done=false` → 409 / 40906
+- 前端 5 个（新增 `goal.test.js`）：只提交 `done=true`、已完成的再点不发请求、
+  失败回滚、没到期不发请求、模板里可点的框排除了已完成项
+  （先红后绿：4 个新用例在改代码前全部失败）
+
+**测试结果** 后端 251 个，0 失败；行覆盖率 96.4%。前端 80/80。
+
+---
+
+### ☑ T-042 首页只留卡片：删掉关系动态页与所有入口按钮
+
+**背景** 用户：首页卡片已经能点进详情，不需要「去打卡」/「看动态」这样的按钮；
+关系动态页的内容（完成、21:00 未完成、改期）应该并入日历的"当日详情"。
+
+**结论**
+
+- 首页**两个角色都只保留卡片**，一个按钮都不放，整卡点击 → 目标详情
+- 「去打卡」本来就在目标详情页里（清单 → 打卡 → 留言的顺序正好）
+- **关系动态页删掉**：它只是"按关系查的事件流"，而监督者的收件箱已经有同样的事件；
+  被监督者真正需要的事件评论/确认，计划在日历的当日详情里解决
+- 后端 `GET /relations/{a}/{b}/events` 随之删除 —— 日历需要的是"按日期查"，
+  不是"按关系查"，不保留没人调用的接口
+
+**同时确认的既有设计**：改期**会新建一条目标**（旧的标 `POSTPONED`，新的 `ACTIVE`）。
+因为 `goal` 是"某一天"的载体、`event` 只存 `goal_id`，原地改日期会让历史事件"跟着漂"，
+日历上旧日期也会凭空消失。遗留一点：`POSTPONED` 事件还没记"改到哪天"，做日历时要补。
+
+**改动**
+
+- `index.wxml` / `index.js`：卡片去掉「去打卡」「去看看」「看动态」，整卡绑 `onOpenGoal`；
+  删 `onCheckIn` / `onOpenRelation`
+- 删 `pages/relation/*`、`app.json` 路由
+- 删 `RelationController.timeline`、`EventService.relationTimeline`、`RelationEventView`、相关测试
+- `docs/API.md` 去掉该接口
+
+**测试** 后端 251 个，0 失败；前端 79 个（删掉 6 个关系页用例，新增 3 个卡片用例）。
+
+---
+
+### ☑ T-043 被监督者也能收到「对方回应」
+
+**背景** 用户：「监督者评论和确认都应该有通知才好」。
+
+以前只有监督者有收件箱（`inbox` 只查 `supervisor_id`），被监督者给出去的反馈是单向的：
+打卡 → 监督者评论/确认 → 然后就没有然后了。
+
+**形态**：站内，复用同一个「收件箱」tab，两组：
+
+| 分组 | 谁看 | 内容 |
+|---|---|---|
+| 等我处理 | 监督者 | 完成 / 未完成 / 改期，等我评论确认 |
+| 对方回应 | 被监督者 | 监督者在我事件下的评论和确认 |
+
+点进去都是事件详情，但被监督者是**只读**的：`canInteract=false`，页面不渲染输入框，
+后端 `interact` 也仍然只认监督者（`requireSupervisorEvent`）。
+
+**数据**：`event` 加一列 `supervised_read_at`（V6），和监督者的 `read_at` 分开：
+
+- 监督者评论或确认成功 → 重置为 NULL（重新变成未读）
+- 被监督者打开详情 → 写当前时间
+- 列表条件：`supervised_id = 我` 且（`confirmed_at` 非空 **或** 有评论）
+
+**三个决定**
+
+- **不新建 notification 表**：评论和确认本来就挂在事件上，按事件聚合正好；
+  新表只会多一份要同步的状态
+- **两个接口而不是一个混合响应**：`/events` 保持原样，新增 `/events/feedback`。
+  页面并发拉两个，互不影响
+- **排序在 SQL 里做**：`ORDER BY GREATEST(COALESCE(confirmed_at, created_at),
+  COALESCE(最新评论时间, created_at)) DESC` —— 按事件创建时间排的话，
+  一条刚被评论的旧事件会沉到列表底部
+
+**真库验证**（事务回滚，没留数据）：插入一条带确认 + 评论的事件，
+`eventMapper.selectFeedback` 返回 1 条，`supervisedReadAt=null`，
+`FeedbackView` 里的监督者昵称、头像、评论都对。
+
+**测试** 后端 259 个（新增 11 个：评论/确认/只读详情/角色越权/已读分列/两个重置分支/
+接口层 3 个/空输入不查库），前端 82 个（新增 3 个：两个视角合并、只确认只评论的区分、
+只读详情不发请求）。
+
+**顺手拆了两个类**：`EventService` 加完这些就 329 行，超过 300 行的红线。按职责拆成
+`EventLookups`（批量补关联行，收件箱和「对方回应」共用）和 `FeedbackService`
+（对方回应，视角和收件箱相反）。三个类分别是 240 / 79 / 64 行。
+
+---
+
+### ☑ T-044 默认测试改用内存库（H2）跑真实 SQL
+
+**背景** 用户：「我觉得你测试是不是可以用内存数据库测试呢」。
+
+今天两个 bug（`javaType="int"` 解析成 `Integer`、`selectFeedback` 的 SQL）都是
+**mock 掉 Mapper 的单元测试抓不到**的 —— 必须真的查到一行才会炸。之前只能靠临时探针
+打本机开发库来验，探针还不能留在仓库里。
+
+**先验证可行性（没猜）**
+
+- `selectFeedback` 这条 SQL 在 H2 `MODE=MySQL` 下能跑：反引号、派生表、
+  `GREATEST/COALESCE`、`LIMIT ?` 都支持
+- 但 **Flyway 迁移跑不了**：V1 有 MySQL 专有的索引注释
+  （`KEY idx_due (...) COMMENT '...'`），H2 报 `expected "USING, ,, )"`
+- 已发布的迁移不能改（§6），所以不能"让 H2 吃真实迁移"
+
+**做法**
+
+- 加 `com.h2database:h2`（test scope）
+- `src/test/resources/schema-h2.sql`：**最终结构的 H2 版**，只去掉 MySQL 专有装饰
+  （字符集、索引注释、`ON UPDATE`），表/列/唯一键/外键都保留
+- `AbstractMapperSqlTest`：`@SpringBootTest` + H2 内联属性（`flyway.enabled=false` +
+  `spring.sql.init` 建表），负责清库和造数据
+- 4 个测试类、17 个用例：清单进度、未读留言、标记已读、最后一次打卡、未读数、
+  确认幂等、对方回应的排序/limit、重置已读、标记已推送、关系与额度、邀请码占用
+- 全部跑在默认 `mvn verify` 里，不需要 Docker、不需要 MySQL
+
+**反向验证（确认守卫真的有效）**：把 `GoalItemMapper.xml` 的 `_int` 改回 `int`，
+`GoalMapperSqlTest` 立刻红，报的是**一模一样**的
+`ReflectionException: ... ItemProgress.<init>(Long,Integer,Integer)`。改回来即绿。
+
+**边界（写进 `AGENTS.md` §10）**
+
+H2 只证明"SQL 写对了、列名对了、结果映射对了"。它**不证明** MySQL 的锁、字符集、
+`ON UPDATE`、并发语义 —— 唯一键和原子扣减仍然由 `-Pintegration` 那层打真库。
+
+**测试** 后端 276 个（新增 17 个），0 失败，行覆盖率 96.8%。
+
+---
+
 ## 依赖关系与建议顺序
 
 ```

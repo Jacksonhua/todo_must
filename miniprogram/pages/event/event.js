@@ -13,13 +13,16 @@ Page({
     createdAt: '',
     readAt: '',
     confirmedAt: '',
+    confirmedText: '',
     supervisedNickname: '',
     avatarInitial: '',
     avatarBg: '',
     comments: [],
     content: '',
     confirmLabel: '评论并确认',
-    submitting: false
+    submitting: false,
+    // 只有监督者能评论/确认；被监督者从「对方回应」进来时是只读
+    canInteract: true
   },
 
   onLoad: function (query) {
@@ -49,9 +52,11 @@ Page({
           createdAt: data.createdAt ? format.timeLabel(data.createdAt) : '',
           readAt: data.readAt,
           confirmedAt: data.confirmedAt,
+          confirmedText: data.confirmedAt ? format.timeLabel(data.confirmedAt) : '',
           supervisedNickname: data.supervisedNickname,
           avatarInitial: face.initial,
           avatarBg: face.background,
+          canInteract: data.canInteract !== false,
           comments: (data.comments || []).map(function (comment) {
             return Object.assign({}, comment, { timeText: format.timeLabel(comment.createdAt) })
           })
@@ -80,6 +85,10 @@ Page({
   onSubmit: function () {
     var self = this
 
+    // 被监督者只能看，不给任何写入口（后端也会 403，这里是别把按钮亮出来）
+    if (!this.data.canInteract) {
+      return
+    }
     if (this.data.submitting) {
       return
     }

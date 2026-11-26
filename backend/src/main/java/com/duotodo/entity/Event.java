@@ -40,6 +40,14 @@ public class Event {
     /** 为空表示未读（首页红点）。 */
     private LocalDateTime readAt;
 
+    /**
+     * 被监督者的已读时间。
+     *
+     * <p>和监督者的 {@code readAt} 分开：监督者评论/确认后这一列被重置为 null，
+     * 被监督者那边就多一条"对方回应"的未读。
+     */
+    private LocalDateTime supervisedReadAt;
+
     /** 监督者确认的时刻；为空表示还没确认。 */
     private LocalDateTime confirmedAt;
 

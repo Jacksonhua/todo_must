@@ -3,10 +3,11 @@
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.duotodo.mapper.GoalNoteMapper">
 
+    <!-- 同 GoalItemMapper：原始类型要写 _long，写 "long" 会解析成包装类型 Long。 -->
     <resultMap id="unreadMap" type="com.duotodo.dto.UnreadNotes">
         <constructor>
             <arg column="goal_id" javaType="java.lang.Long"/>
-            <arg column="unread" javaType="long"/>
+            <arg column="unread" javaType="_long"/>
         </constructor>
     </resultMap>
 

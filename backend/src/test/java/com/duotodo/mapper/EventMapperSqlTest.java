@@ -1,0 +1,125 @@
+package com.duotodo.mapper;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.duotodo.entity.Event;
+import com.duotodo.entity.EventType;
+import java.time.LocalDateTime;
+import java.util.List;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+/** 收件箱 / 「对方回应」/ 已读 的自定义 SQL。 */
+class EventMapperSqlTest extends AbstractMapperSqlTest {
+
+    @Test
+    @DisplayName("未读数：只算 read_at IS NULL 的")
+    void countUnreadOnlyCountsUnread() {
+        long supervisedId = user("小A");
+        long supervisorId = user("小B");
+        relation(supervisedId, supervisorId, 0);
+        long goalId = goal(supervisedId, supervisorId, "背单词", "2026-11-14");
+
+        long first = event(supervisedId, supervisorId, EventType.COMPLETED.getCode(), goalId, null,
+                "2026-11-14 10:00:00", null);
+        event(supervisedId, supervisorId, EventType.NOT_COMPLETED.getCode(), goalId, null,
+                "2026-11-14 21:00:00", null);
+        jdbc.update("UPDATE `event` SET `read_at` = ? WHERE `id` = ?",
+                java.sql.Timestamp.valueOf("2026-11-14 10:05:00"), first);
+
+        assertThat(eventMapper.countUnread(supervisorId, supervisedId)).isEqualTo(1L);
+    }
+
+    @Test
+    @DisplayName("确认：第一次抢到返回 1，第二次返回 0（幂等）")
+    void confirmIfNotConfirmedIsIdempotent() {
+        long supervisedId = user("小A");
+        long supervisorId = user("小B");
+        relation(supervisedId, supervisorId, 0);
+        long goalId = goal(supervisedId, supervisorId, "背单词", "2026-11-14");
+        long eventId = event(supervisedId, supervisorId, EventType.COMPLETED.getCode(), goalId, null,
+                "2026-11-14 10:00:00", null);
+
+        LocalDateTime now = LocalDateTime.of(2026, 11, 14, 11, 0);
+        assertThat(eventMapper.confirmIfNotConfirmed(eventId, now)).isEqualTo(1);
+        assertThat(eventMapper.confirmIfNotConfirmed(eventId, now.plusHours(1))).isZero();
+
+        assertThat(eventMapper.selectById(eventId).getConfirmedAt()).isEqualTo(now);
+    }
+
+    @Test
+    @DisplayName("对方回应：只返回被确认/被评论过的事件，按最近一次回应倒序")
+    void selectFeedbackOrdersByLatestResponse() {
+        long supervisedId = user("小A");
+        long supervisorId = user("小B");
+        relation(supervisedId, supervisorId, 0);
+        long goalId = goal(supervisedId, supervisorId, "背单词", "2026-11-14");
+
+        // e1: 10:00 的事件，11:00 被确认
+        long e1 = event(supervisedId, supervisorId, EventType.COMPLETED.getCode(), goalId, null,
+                "2026-11-14 10:00:00", "2026-11-14 11:00:00");
+        // e2: 09:00 的事件，12:00 才被评论 —— 虽然事件更早，但回应更晚，要排最前
+        long e2 = event(supervisedId, supervisorId, EventType.NOT_COMPLETED.getCode(), goalId, null,
+                "2026-11-14 09:00:00", null);
+        comment(e2, supervisorId, "加油", "2026-11-14 12:00:00");
+        // e3: 没被确认也没被评论 —— 不该出现
+        event(supervisedId, supervisorId, EventType.POSTPONED.getCode(), goalId, null,
+                "2026-11-14 08:00:00", null);
+
+        // e1 已经被读过
+        jdbc.update("UPDATE `event` SET `supervised_read_at` = ? WHERE `id` = ?",
+                java.sql.Timestamp.valueOf("2026-11-14 11:05:00"), e1);
+
+        List<Event> feedback = eventMapper.selectFeedback(supervisedId, 50);
+
+        assertThat(feedback).extracting(Event::getId).containsExactly(e2, e1);
+        assertThat(feedback.get(0).getSupervisedReadAt()).isNull();
+        assertThat(feedback.get(1).getSupervisedReadAt())
+                .isEqualTo(LocalDateTime.of(2026, 11, 14, 11, 5));
+    }
+
+    @Test
+    @DisplayName("对方回应：limit 生效")
+    void selectFeedbackRespectsLimit() {
+        long supervisedId = user("小A");
+        long supervisorId = user("小B");
+        relation(supervisedId, supervisorId, 0);
+        long goalId = goal(supervisedId, supervisorId, "背单词", "2026-11-14");
+
+        event(supervisedId, supervisorId, EventType.COMPLETED.getCode(), goalId, null,
+                "2026-11-14 10:00:00", "2026-11-14 11:00:00");
+
+        assertThat(eventMapper.selectFeedback(supervisedId, 0)).isEmpty();
+        assertThat(eventMapper.selectFeedback(supervisedId, 1)).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("重置被监督者已读：有新的评论/确认时重新变未读")
+    void resetSupervisedReadSetsNull() {
+        long supervisedId = user("小A");
+        long supervisorId = user("小B");
+        relation(supervisedId, supervisorId, 0);
+        long goalId = goal(supervisedId, supervisorId, "背单词", "2026-11-14");
+        long eventId = event(supervisedId, supervisorId, EventType.COMPLETED.getCode(), goalId, null,
+                "2026-11-14 10:00:00", "2026-11-14 11:00:00");
+        jdbc.update("UPDATE `event` SET `supervised_read_at` = ? WHERE `id` = ?",
+                java.sql.Timestamp.valueOf("2026-11-14 11:05:00"), eventId);
+
+        assertThat(eventMapper.resetSupervisedRead(eventId)).isEqualTo(1);
+        assertThat(eventMapper.selectById(eventId).getSupervisedReadAt()).isNull();
+    }
+
+    @Test
+    @DisplayName("标记已推送：pushed 从 0 变 1")
+    void markPushed() {
+        long supervisedId = user("小A");
+        long supervisorId = user("小B");
+        relation(supervisedId, supervisorId, 0);
+        long goalId = goal(supervisedId, supervisorId, "背单词", "2026-11-14");
+        long eventId = event(supervisedId, supervisorId, EventType.COMPLETED.getCode(), goalId, null,
+                "2026-11-14 10:00:00", null);
+
+        assertThat(eventMapper.markPushed(eventId)).isEqualTo(1);
+        assertThat(eventMapper.selectById(eventId).getPushed()).isTrue();
+    }
+}

@@ -1,4 +1,4 @@
-// 收件箱 / 事件详情 / 关系动态的测试。
+// 收件箱 / 事件详情的测试。
 const helpers = require('./helpers.js')
 
 const cases = []
@@ -11,6 +11,10 @@ function test(name, fn) {
 
 test('收件箱：列出事件并映射文案', function () {
   const state = helpers.stubWx(function (options) {
+    if (options.url.indexOf('/api/v1/events/feedback') > 0) {
+      options.success({ data: { code: 0, data: [] } })
+      return
+    }
     options.success({
       data: {
         code: 0,
@@ -51,6 +55,116 @@ test('收件箱：列出事件并映射文案', function () {
     assertEqual(page.data.list[0].timeText, '11-14 10:03')
     // 有一条未读 -> tabBar 上要有角标
     assertEqual(state.tabBadge.index, 1)
+    assertEqual(state.tabBadge.text, '1')
+  })
+})
+
+test('收件箱：监督者的回应出现在「对方回应」里，并计入角标', function () {
+  const state = helpers.stubWx(function (options) {
+    if (options.url.indexOf('/api/v1/events/feedback') > 0) {
+      options.success({
+        data: {
+          code: 0,
+          data: [
+            {
+              id: 300,
+              type: 'COMPLETED',
+              goalTitle: '背单词',
+              createdAt: '2026-11-14T10:03:00',
+              confirmedAt: '2026-11-14T11:00:00',
+              supervisedReadAt: null,
+              supervisorNickname: '小明',
+              comments: [
+                { id: 901, content: '上一条', createdAt: '2026-11-14T10:30:00' },
+                { id: 900, content: '厉害', createdAt: '2026-11-14T11:00:00' }
+              ]
+            }
+          ]
+        }
+      })
+      return
+    }
+    // 待处理那条已经读过了，角标不应该算它
+    options.success({
+      data: {
+        code: 0,
+        data: {
+          total: 1,
+          list: [
+            {
+              id: 400,
+              type: 'COMPLETED',
+              goalTitle: '跑步',
+              note: '',
+              createdAt: '2026-11-14T09:00:00',
+              readAt: '2026-11-14T09:05:00',
+              confirmedAt: null,
+              supervisedNickname: '小红'
+            }
+          ]
+        }
+      }
+    })
+  })
+  const page = helpers.instantiate(helpers.loadPage('../pages/inbox/inbox.js'))
+
+  return page.load().then(function () {
+    assertEqual(page.data.feedback.length, 1)
+    const item = page.data.feedback[0]
+    assertEqual(item.supervisorNickname, '小明')
+    // 列表上放**最近一条**评论，不是最早那条
+    assertEqual(item.commentText, '厉害')
+    assertEqual(item.responseText, '确认了 · 评论了')
+    assertEqual(item.unread, true)
+    // 待处理已读 + 回应未读 → 角标 1
+    assertEqual(state.tabBadge.text, '1')
+  })
+})
+
+test('对方回应：只确认、只评论都能区分', function () {
+  const state = helpers.stubWx(function (options) {
+    if (options.url.indexOf('/api/v1/events/feedback') > 0) {
+      options.success({
+        data: {
+          code: 0,
+          data: [
+            {
+              id: 1,
+              type: 'COMPLETED',
+              goalTitle: '背单词',
+              createdAt: '2026-11-14T10:00:00',
+              confirmedAt: '2026-11-14T10:10:00',
+              supervisedReadAt: '2026-11-14T10:20:00',
+              supervisorNickname: '小明',
+              comments: []
+            },
+            {
+              id: 2,
+              type: 'NOT_COMPLETED',
+              goalTitle: '跑步',
+              createdAt: '2026-11-14T21:00:00',
+              confirmedAt: null,
+              supervisedReadAt: null,
+              supervisorNickname: '小明',
+              comments: [{ id: 9, content: '加油', createdAt: '2026-11-14T21:10:00' }]
+            }
+          ]
+        }
+      })
+      return
+    }
+    options.success({ data: { code: 0, data: { total: 0, list: [] } } })
+  })
+  const page = helpers.instantiate(helpers.loadPage('../pages/inbox/inbox.js'))
+
+  return page.load().then(function () {
+    assertEqual(page.data.feedback[0].responseText, '确认了')
+    assertEqual(page.data.feedback[0].commentText, '')
+    assertEqual(page.data.feedback[0].unread, false)
+    assertEqual(page.data.feedback[1].responseText, '评论了')
+    assertEqual(page.data.feedback[1].commentText, '加油')
+    assertEqual(page.data.feedback[1].unread, true)
+    // 只有一条未读
     assertEqual(state.tabBadge.text, '1')
   })
 })
@@ -167,59 +281,50 @@ test('事件详情：已经确认过了 → 不再弹窗，只评论', function 
   })
 })
 
-// ---------- 关系动态 ----------
-
-test('关系动态：加载这条链的时间线', function () {
-  const state = helpers.stubWx(function (options) {
-    options.success({
-      data: {
-        code: 0,
+test('事件详情：被监督者只读 —— 没有输入框，提交也不发请求', function () {
+  const requests = []
+  helpers.stubWx(function (options) {
+    requests.push(options)
+    if (options.url.indexOf('/api/v1/events/300') > 0 && options.method === 'GET') {
+      options.success({
         data: {
-          total: 1,
-          list: [
-            {
-              id: 300,
-              type: 'COMPLETED',
-              goalTitle: '背单词',
-              createdAt: '2026-11-14T10:03:00',
-              completedAt: '2026-11-14T10:03:00',
-              comments: [{ id: 900, content: '厉害', createdAt: '2026-11-14T11:00:00' }]
-            }
-          ]
+          code: 0,
+          data: {
+            id: 300,
+            type: 'COMPLETED',
+            goalTitle: '背单词',
+            note: '',
+            createdAt: '2026-11-14T10:03:00',
+            confirmedAt: '2026-11-14T11:00:00',
+            canInteract: false,
+            supervisedNickname: '小红',
+            comments: [{ id: 900, content: '厉害', createdAt: '2026-11-14T11:00:00' }]
+          }
         }
-      }
+      })
+      return
+    }
+    options.success({ data: { code: 0, data: null } })
+  })
+
+  const page = helpers.instantiate(helpers.loadPage('../pages/event/event.js'))
+  page.onLoad({ eventId: '300' })
+
+  return Promise.resolve()
+    .then(function () {
+      return Promise.resolve()
     })
-  })
-  const page = helpers.instantiate(helpers.loadPage('../pages/relation/relation.js'))
+    .then(function () {
+      assertEqual(page.data.canInteract, false)
+      assertEqual(page.data.confirmedText, '11-14 11:00')
 
-  page.onLoad({ supervisedId: '7', supervisorId: '9' })
-
-  return Promise.resolve().then(function () {
-    assertEqual(state.requestOptions.url.indexOf('/api/v1/relations/7/9/events') > 0, true)
-    assertEqual(page.data.list.length, 1)
-    assertEqual(page.data.list[0].label, '完成了')
-    assertEqual(page.data.list[0].commentList.length, 1)
-  })
-})
-
-test('关系动态：supervisorId 是 undefined 就不发请求（不弹 40003）', function () {
-  const state = helpers.stubWx(function () {})
-
-  const page = helpers.instantiate(helpers.loadPage('../pages/relation/relation.js'))
-  page.onLoad({ supervisedId: '7', supervisorId: 'undefined' })
-
-  assertEqual(state.requestOptions, null)
-  assertEqual(page.data.loading, false)
-})
-
-test('关系动态：缺参数也不发请求', function () {
-  const state = helpers.stubWx(function () {})
-
-  const page = helpers.instantiate(helpers.loadPage('../pages/relation/relation.js'))
-  page.onLoad({})
-
-  assertEqual(state.requestOptions, null)
-  assertEqual(page.data.loading, false)
+      // 被监督者不能评论/确认：连请求都不该发
+      page.onSubmit()
+      const post = requests.filter(function (r) {
+        return r.url.indexOf('/interactions') > 0
+      })[0]
+      assertEqual(post, undefined)
+    })
 })
 
 // ---------- 工具 ----------

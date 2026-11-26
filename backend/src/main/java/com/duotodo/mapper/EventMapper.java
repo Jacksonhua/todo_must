@@ -30,4 +30,18 @@ public interface EventMapper extends BaseMapper<Event> {
      * @return 抢到确认权返回 1；已被确认过返回 0
      */
     int confirmIfNotConfirmed(@Param("id") Long id, @Param("confirmedAt") java.time.LocalDateTime confirmedAt);
+
+    /**
+     * 被监督者的「对方回应」：监督者评论过或确认过的事件，按**最近一次回应**倒序。
+     *
+     * <p>排序必须让数据库做：按事件创建时间排的话，一条刚被评论的旧事件
+     * 会沉在列表底部，用户看不到"刚刚有人回复我"。
+     */
+    java.util.List<Event> selectFeedback(@Param("supervisedId") Long supervisedId,
+                                         @Param("limit") int limit);
+
+    /**
+     * 监督者有了新评论/新确认 → 把被监督者那条"已读"清掉，重新变成未读。
+     */
+    int resetSupervisedRead(@Param("id") Long id);
 }

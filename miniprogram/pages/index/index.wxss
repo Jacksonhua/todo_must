@@ -100,3 +100,71 @@
 .footer {
   padding: 32rpx 24rpx 8rpx;
 }
+
+.login-hint {
+  margin-top: 20rpx;
+  text-align: center;
+}
+
+/* ---------- 登录后的资料面板 ---------- */
+
+.sheet-mask {
+  position: fixed;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 100;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(20, 24, 36, 0.45);
+}
+
+.sheet {
+  width: 100%;
+  background: var(--card);
+  border-top-left-radius: var(--r-lg);
+  border-top-right-radius: var(--r-lg);
+  padding: 40rpx 32rpx 60rpx;
+  box-shadow: 0 -12rpx 32rpx rgba(24, 30, 60, 0.12);
+  animation: sheet-up 0.24s ease both;
+}
+
+.sheet-title {
+  font-size: 36rpx;
+  font-weight: 700;
+}
+
+.sheet-sub {
+  font-size: 26rpx;
+  color: var(--ink-3);
+  margin-top: 8rpx;
+}
+
+.sheet-avatar-row {
+  margin-top: 32rpx;
+}
+
+.field-label {
+  font-size: 26rpx;
+  color: var(--ink-2);
+  margin: 32rpx 0 14rpx;
+}
+
+.actions {
+  display: flex;
+  margin-top: 36rpx;
+}
+
+.actions .btn {
+  margin-right: 20rpx;
+}
+
+.actions .btn:last-child {
+  margin-right: 0;
+}
+
+@keyframes sheet-up {
+  from { opacity: 0; transform: translateY(40rpx); }
+  to { opacity: 1; transform: translateY(0); }
+}

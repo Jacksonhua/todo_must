@@ -18,10 +18,11 @@ import java.util.List;
  * @param supervisedNickname  被监督者昵称
  * @param supervisedAvatarUrl 被监督者头像
  * @param comments            评论列表（按时间正序）
+ * @param canInteract         当前用户能不能评论/确认（只有监督者能）
  */
 public record EventDetailView(Long id, EventType type, String goalTitle, String note,
                               LocalDateTime completedAt, LocalDateTime createdAt,
                               LocalDateTime readAt, LocalDateTime confirmedAt,
                               String supervisedNickname, String supervisedAvatarUrl,
-                              List<CommentView> comments) {
+                              List<CommentView> comments, boolean canInteract) {
 }

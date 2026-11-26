@@ -175,6 +175,9 @@ require('./avatar.test.js').forEach(function (item) {
 require('./checkin.test.js').forEach(function (item) {
   cases.push(item)
 })
+require('./goal.test.js').forEach(function (item) {
+  cases.push(item)
+})
 require('./inbox.test.js').forEach(function (item) {
   cases.push(item)
 })

@@ -201,9 +201,27 @@
 }
 
 .note-send {
-  flex-shrink: 0;
-  width: 112rpx;
-  padding: 0 12rpx;
+  /* 固定宽度，不参与 flex 分配 —— 剩余空间全部给输入框 */
+  flex: 0 0 104rpx;
+  width: 104rpx;
+  min-height: 88rpx;
   margin-left: 16rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-pill);
+  background: linear-gradient(135deg, var(--brand) 0%, var(--brand-2) 100%);
+  color: #ffffff;
   font-size: 28rpx;
+  font-weight: 600;
+  box-shadow: 0 6rpx 16rpx rgba(91, 108, 255, 0.22);
+}
+
+.note-send-off {
+  opacity: 0.45;
+  box-shadow: none;
+}
+
+.note-send-hover {
+  opacity: 0.85;
 }

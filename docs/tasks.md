@@ -1457,7 +1457,9 @@ H2 只证明"SQL 写对了、列名对了、结果映射对了"。它**不证明
 - 留言输入从页面流里抽出来，做成 `position: fixed` 的 `.note-bar`
 - `adjust-position="{{false}}"` + `bindkeyboardheightchange`：自己拿键盘高度，
   把整条栏的 `bottom` 顶到键盘上方（发送按钮永远可见）
-- 输入框和「发送」同一行，`auto-height`，最高 240rpx；发送按钮收窄到 112rpx
+- 输入框和「发送」同一行，`auto-height`，最高 240rpx；发送按钮收窄到 104rpx
+- **发送按钮用 `view` 而不是原生 `button`**：`button` 在小程序里有自己的默认盒模型，
+  真机上宽度被撑满过；`view` + `flex: 0 0 104rpx` 是硬保证，剩余空间全给输入框
 - `show-confirm-bar="{{false}}"`：去掉键盘上方那栏「完成」（用户反馈多余）
 - `fixed`：textarea 在 `position: fixed` 区域里必须显式声明，否则部分机型位置会错
 - `confirm-type="send"` + `bindconfirm`：键盘右下角的「发送」也能直接发，

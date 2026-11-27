@@ -173,12 +173,15 @@
         bindkeyboardheightchange="onKeyboardHeight"
         bindblur="onNoteBlur"
       />
-      <button
-        class="btn btn-primary note-send"
+      <!--
+        用 view 而不是原生 button：button 在小程序里有自己的默认盒模型，
+        在 flex 里宽度不受控（真机上被撑满过）。view 的宽度是硬保证的。
+      -->
+      <view
+        class="note-send {{sendingNote || !draftNote ? 'note-send-off' : ''}}"
+        hover-class="note-send-hover"
         bindtap="onSendNote"
-        loading="{{sendingNote}}"
-        disabled="{{sendingNote || !draftNote}}"
-      >发送</button>
+      >{{sendingNote ? '发送中' : '发送'}}</view>
     </view>
   </block>
 </view>

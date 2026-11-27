@@ -279,4 +279,15 @@ test('目标详情：留言输入栏固定在底部，并自己跟随键盘', fu
   )
 })
 
+test('目标详情：发送按钮是固定窄宽度，不用原生 button 的默认盒模型', function () {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'pages/goal/goal.wxss'), 'utf8')
+  const start = css.indexOf('.note-send {')
+  assert.ok(start >= 0, '缺少 .note-send 样式')
+  const block = css.slice(start, css.indexOf('}', start))
+
+  // flex: 0 0 固定宽度 —— 输入框吃剩余空间，按钮不能被撑满
+  assert.ok(/flex:\s*0 0 \d+rpx/.test(block), '发送按钮要用 flex-basis 固定宽度')
+  assert.ok(/width:\s*\d+rpx/.test(block), '发送按钮要有显式宽度')
+})
+
 module.exports = cases

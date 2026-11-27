@@ -17,6 +17,15 @@
   margin-right: 12rpx;
 }
 
+.late-row {
+  margin-top: 16rpx;
+  align-items: center;
+}
+
+.late-row .pill {
+  margin-right: 12rpx;
+}
+
 .comment-card {
   padding: 24rpx 28rpx;
 }

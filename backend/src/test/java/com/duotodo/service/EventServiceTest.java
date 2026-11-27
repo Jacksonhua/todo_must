@@ -28,6 +28,7 @@ import com.duotodo.mapper.GoalMapper;
 import com.duotodo.mapper.RelationMapper;
 import com.duotodo.mapper.SysUserMapper;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -111,6 +112,46 @@ class EventServiceTest {
 
         assertThat(result.getList()).isEmpty();
         assertThat(result.getTotal()).isZero();
+    }
+
+    @Test
+    @DisplayName("收件箱：21 点后补打卡 —— 未完成事件带补上时间，完成事件标成补打卡")
+    void lateCompletionIsMarked() {
+        Event missed = event();
+        missed.setType(EventType.NOT_COMPLETED);
+        Event completed = event();
+        completed.setId(301L);
+        completed.setType(EventType.COMPLETED);
+
+        when(eventMapper.selectPage(any(Page.class), any())).thenReturn(pageOf(missed, completed));
+        Goal goal = goal();
+        goal.setDueDate(LocalDate.of(2026, 11, 14));
+        goal.setCompletedAt(LocalDateTime.of(2026, 11, 14, 22, 10));
+        when(goalMapper.selectList(any())).thenReturn(List.of(goal));
+        when(completionMapper.selectList(any())).thenReturn(List.of(completion()));
+        when(sysUserMapper.selectList(any())).thenReturn(List.of(user()));
+
+        List<EventSummaryView> list = eventService.inbox(USER_ID, true, 1, 20).getList();
+
+        // 未完成那条：带上"后来补上了"的时刻，但它自己不是补打卡事件
+        assertThat(list.get(0).goalCompletedAt()).isEqualTo(LocalDateTime.of(2026, 11, 14, 22, 10));
+        assertThat(list.get(0).lateCompletion()).isFalse();
+        // 完成那条：22:10 晚于到期日 21:00 → 补打卡
+        assertThat(list.get(1).lateCompletion()).isTrue();
+    }
+
+    @Test
+    @DisplayName("收件箱：21 点前完成不算补打卡")
+    void earlyCompletionIsNotLate() {
+        when(eventMapper.selectPage(any(Page.class), any())).thenReturn(pageOf(event()));
+        Goal goal = goal();
+        goal.setDueDate(LocalDate.of(2026, 11, 14));
+        goal.setCompletedAt(LocalDateTime.of(2026, 11, 14, 20, 0));
+        when(goalMapper.selectList(any())).thenReturn(List.of(goal));
+        when(completionMapper.selectList(any())).thenReturn(List.of(completion()));
+        when(sysUserMapper.selectList(any())).thenReturn(List.of(user()));
+
+        assertThat(eventService.inbox(USER_ID, true, 1, 20).getList().get(0).lateCompletion()).isFalse();
     }
 
     // ---------- 详情 ----------

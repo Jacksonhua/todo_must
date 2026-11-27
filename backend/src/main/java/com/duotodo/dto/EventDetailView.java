@@ -19,10 +19,14 @@ import java.util.List;
  * @param supervisedAvatarUrl 被监督者头像
  * @param comments            评论列表（按时间正序）
  * @param canInteract         当前用户能不能评论/确认（只有监督者能）
+ * @param goalCompletedAt     这条目标最终被完成的时刻；null = 没完成
+ *                            （「未完成」事件如果有值，说明 21:00 之后补上了）
+ * @param lateCompletion      完成事件是否是补打卡（完成时刻晚于到期日 21:00）
  */
 public record EventDetailView(Long id, EventType type, String goalTitle, String note,
                               LocalDateTime completedAt, LocalDateTime createdAt,
                               LocalDateTime readAt, LocalDateTime confirmedAt,
                               String supervisedNickname, String supervisedAvatarUrl,
-                              List<CommentView> comments, boolean canInteract) {
+                              List<CommentView> comments, boolean canInteract,
+                              LocalDateTime goalCompletedAt, boolean lateCompletion) {
 }

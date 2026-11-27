@@ -14,6 +14,9 @@ Page({
     readAt: '',
     confirmedAt: '',
     confirmedText: '',
+    // 「未完成」事件后来补上了的时刻（只在这种情况下才有值）
+    lateText: '',
+    isMissed: false,
     supervisedNickname: '',
     avatarInitial: '',
     avatarBg: '',
@@ -38,14 +41,15 @@ Page({
       .then(function (data) {
         var face = avatar.avatarOf(data.supervisedNickname, data.supervisedNickname)
         self.setData({
-          label: format.eventLabel(data.type),
+          label: format.eventLabel(data.type, data.lateCompletion),
           /**
            * 按钮文案要跟事件类型对得上：
            *   完成   → 评论并确认（我认可你做到了，同意继续提醒）
            *   未完成 → 评论，并继续接收提醒（不是"认可你没做"）
            * 两种都只弹一次微信授权、都只 +1 一次（后端条件更新保证）。
            */
-          confirmLabel: data.type === 'MISSED' ? '评论，并继续接收提醒' : '评论并确认',
+          confirmLabel: data.type === 'NOT_COMPLETED' ? '评论，并继续接收提醒' : '评论并确认',
+          isMissed: data.type === 'NOT_COMPLETED',
           goalTitle: data.goalTitle,
           note: data.note,
           completedAt: data.completedAt ? format.timeLabel(data.completedAt) : '',
@@ -53,6 +57,7 @@ Page({
           readAt: data.readAt,
           confirmedAt: data.confirmedAt,
           confirmedText: data.confirmedAt ? format.timeLabel(data.confirmedAt) : '',
+          lateText: data.goalCompletedAt ? format.timeLabel(data.goalCompletedAt) : '',
           supervisedNickname: data.supervisedNickname,
           avatarInitial: face.initial,
           avatarBg: face.background,

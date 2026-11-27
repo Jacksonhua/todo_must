@@ -166,9 +166,12 @@ POST   /goals/{goalId}/notes/read
 ```
 GET  /events?unread=true&page=1&size=20
   → data: { list: [ { id, type, goalTitle, note, createdAt, readAt, confirmedAt,
-                       supervisedNickname, supervisedAvatarUrl } ],
+                       supervisedNickname, supervisedAvatarUrl,
+                       goalCompletedAt, lateCompletion } ],
              total, page, size }
   // 只返回"发给我的"事件（我是监督者）；别人的事件一律 40301
+  // goalCompletedAt：这条目标最终完成的时刻（「未完成」事件非空 = 后来补上了）
+  // lateCompletion：完成事件是不是补打卡（完成时刻晚于到期日 21:00）
 
 GET  /events/feedback?size=50
   → data: [ { id, type, goalTitle, createdAt, confirmedAt, supervisedReadAt,
@@ -181,6 +184,7 @@ GET  /events/feedback?size=50
 GET  /events/{eventId}
   → data: { id, type, goalTitle, note, completedAt, createdAt, confirmedAt,
             supervisedNickname, supervisedAvatarUrl, canInteract,
+            goalCompletedAt, lateCompletion,
             comments: [ { id, content, createdAt } ] }
   // 段内双方都能看；canInteract 只有监督者为 true
 
@@ -194,6 +198,11 @@ POST /events/{eventId}/read
   → data: {}
   // 谁调用就写谁的已读：监督者写 read_at，被监督者写 supervised_read_at
 ```
+
+> **21:00 之后再补打卡**：会先有一条「未完成」事件，再有一条「完成」事件 ——
+> 两条都推送、都各自确认（每条推送一次授权，额度模型不变）。
+> 未完成事件带 `goalCompletedAt`（前端显示「后来补上了」），
+> 完成事件 `lateCompletion=true`（前端显示「补打卡了」）。
 
 ## 微信模板
 

@@ -86,7 +86,16 @@ const EVENT_LABELS = {
   POSTPONED: '改期了'
 }
 
-function eventLabel(type) {
+/**
+ * 事件类型 → 给人看的话。
+ *
+ * <p>`late=true` 表示完成时刻晚于到期日 21:00 —— 那是补打卡，
+ * 和正常完成要能一眼区分开（时间线上会先有一条「未完成」）。
+ */
+function eventLabel(type, late) {
+  if (type === 'COMPLETED' && late) {
+    return '补打卡了'
+  }
   return EVENT_LABELS[type] || '有新动态'
 }
 

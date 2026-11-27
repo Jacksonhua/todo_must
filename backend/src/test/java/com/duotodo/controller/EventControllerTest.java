@@ -66,7 +66,8 @@ class EventControllerTest extends AbstractControllerTest {
     void inboxReturnsPage() throws Exception {
         when(eventService.inbox(9L, true, 1, 20)).thenReturn(PageResult.of(
                 List.of(new EventSummaryView(300L, EventType.COMPLETED, "背单词", "好",
-                        LocalDateTime.of(2026, 11, 14, 10, 0), null, null, "小红", "")), 1, 1, 20));
+                        LocalDateTime.of(2026, 11, 14, 10, 0), null, null, "小红", "",
+                        LocalDateTime.of(2026, 11, 14, 10, 0), false)), 1, 1, 20));
 
         mockMvc.perform(get("/api/v1/events").header("Authorization", "Bearer good-token"))
                 .andExpect(status().isOk())
@@ -89,7 +90,8 @@ class EventControllerTest extends AbstractControllerTest {
         when(eventService.detail(9L, 300L)).thenReturn(new EventDetailView(300L, EventType.COMPLETED,
                 "背单词", "好", LocalDateTime.of(2026, 11, 14, 10, 0), LocalDateTime.of(2026, 11, 14, 10, 0),
                 null, null, "小红", "",
-                List.of(new CommentView(900L, "厉害", LocalDateTime.of(2026, 11, 14, 11, 0))), true));
+                List.of(new CommentView(900L, "厉害", LocalDateTime.of(2026, 11, 14, 11, 0))), true,
+                LocalDateTime.of(2026, 11, 14, 10, 0), false));
 
         mockMvc.perform(get("/api/v1/events/300").header("Authorization", "Bearer good-token"))
                 .andExpect(status().isOk())

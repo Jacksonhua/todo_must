@@ -23,6 +23,12 @@
   margin-top: 4rpx;
 }
 
+.late-done {
+  margin-left: 8rpx;
+  font-size: 24rpx;
+  color: var(--ok);
+}
+
 .note {
   font-size: 26rpx;
   color: var(--ink-2);

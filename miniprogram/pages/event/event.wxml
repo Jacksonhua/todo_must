@@ -22,6 +22,12 @@
 
     <view wx:if="{{note}}" class="note">“{{note}}”</view>
 
+    <!-- 21:00 判了未完成、后来又被补上：把补上的时刻挂在这条事件上 -->
+    <view wx:if="{{isMissed && lateText}}" class="row late-row">
+      <text class="pill pill-ok">后来补上了</text>
+      <text class="meta">{{lateText}}</text>
+    </view>
+
     <view wx:if="{{confirmedText}}" class="row confirm-row">
       <text class="pill pill-ok">已确认</text>
       <text class="meta">{{confirmedText}}</text>

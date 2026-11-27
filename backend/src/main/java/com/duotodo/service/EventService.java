@@ -13,6 +13,7 @@ import com.duotodo.dto.InteractionResult;
 import com.duotodo.entity.Comment;
 import com.duotodo.entity.Completion;
 import com.duotodo.entity.Event;
+import com.duotodo.entity.EventType;
 import com.duotodo.entity.Goal;
 import com.duotodo.entity.Relation;
 import com.duotodo.entity.SysUser;
@@ -101,7 +102,9 @@ public class EventService {
                 supervised == null ? DEFAULT_NICKNAME : supervised.getNickname(),
                 supervised == null ? "" : supervised.getAvatarUrl(),
                 comments,
-                Objects.equals(event.getSupervisorId(), userId));
+                Objects.equals(event.getSupervisorId(), userId),
+                goal == null ? null : goal.getCompletedAt(),
+                isLateCompletion(event, goal));
     }
 
     /**
@@ -233,8 +236,26 @@ public class EventService {
                             event.getReadAt(),
                             event.getConfirmedAt(),
                             supervised == null ? DEFAULT_NICKNAME : supervised.getNickname(),
-                            supervised == null ? "" : supervised.getAvatarUrl());
+                            supervised == null ? "" : supervised.getAvatarUrl(),
+                            goal == null ? null : goal.getCompletedAt(),
+                            isLateCompletion(event, goal));
                 })
                 .toList();
+    }
+
+    /**
+     * 完成事件是不是「补打卡」：完成时刻晚于到期日当天 21:00。
+     *
+     * <p>21:00 之后补上的会先有一条「未完成」事件，再来一条这个 —— 两条都要推送、
+     * 都要各自确认（每条推送一次授权），但文案上要能区分开。
+     */
+    private static boolean isLateCompletion(Event event, Goal goal) {
+        if (event.getType() != EventType.COMPLETED || goal == null) {
+            return false;
+        }
+        LocalDateTime completedAt = goal.getCompletedAt();
+        return completedAt != null
+                && goal.getDueDate() != null
+                && completedAt.isAfter(goal.getDueDate().atTime(21, 0));
     }
 }

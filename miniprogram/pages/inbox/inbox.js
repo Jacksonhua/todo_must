@@ -87,8 +87,10 @@ Page({
 function mapEvent(item) {
   var face = avatar.avatarOf(item.supervisedNickname, item.supervisedNickname)
   return Object.assign({}, item, {
-    label: format.eventLabel(item.type),
+    label: format.eventLabel(item.type, item.lateCompletion),
     timeText: format.timeLabel(item.createdAt),
+    // 「未完成」事件后来被补上了：把补上的时刻带出来
+    lateText: item.goalCompletedAt ? format.timeLabel(item.goalCompletedAt) : '',
     avatarInitial: face.initial,
     avatarBg: face.background
   })

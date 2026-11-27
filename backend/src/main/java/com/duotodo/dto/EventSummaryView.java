@@ -15,8 +15,12 @@ import java.time.LocalDateTime;
  * @param confirmedAt         确认时间；null = 还没确认
  * @param supervisedNickname  被监督者昵称
  * @param supervisedAvatarUrl 被监督者头像
+ * @param goalCompletedAt     这条目标最终被完成的时刻；null = 没完成
+ *                            （「未完成」事件如果有值，说明 21:00 之后补上了）
+ * @param lateCompletion      完成事件是否是补打卡（完成时刻晚于到期日 21:00）
  */
 public record EventSummaryView(Long id, EventType type, String goalTitle, String note,
                                LocalDateTime createdAt, LocalDateTime readAt, LocalDateTime confirmedAt,
-                               String supervisedNickname, String supervisedAvatarUrl) {
+                               String supervisedNickname, String supervisedAvatarUrl,
+                               LocalDateTime goalCompletedAt, boolean lateCompletion) {
 }

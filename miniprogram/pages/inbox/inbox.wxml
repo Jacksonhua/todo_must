@@ -33,7 +33,10 @@
               <text class="strong ellipsis">{{item.supervisedNickname}}</text>
               <text class="meta">{{item.timeText}}</text>
             </view>
-            <view class="event-label">{{item.label}}</view>
+            <view class="event-label">
+              {{item.label}}
+              <text wx:if="{{item.type === 'NOT_COMPLETED' && item.lateText}}" class="late-done">后来补上了 · {{item.lateText}}</text>
+            </view>
           </view>
         </view>
 

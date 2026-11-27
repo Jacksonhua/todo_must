@@ -327,6 +327,97 @@ test('事件详情：被监督者只读 —— 没有输入框，提交也不发
     })
 })
 
+test('事件详情：未完成事件的按钮是「评论，并继续接收提醒」', function () {
+  helpers.stubWx(function (options) {
+    if (options.url.indexOf('/api/v1/events/300') > 0 && options.method === 'GET') {
+      options.success({
+        data: {
+          code: 0,
+          data: {
+            id: 300,
+            type: 'NOT_COMPLETED',
+            goalTitle: '背单词',
+            note: '',
+            createdAt: '2026-11-14T21:00:00',
+            confirmedAt: null,
+            canInteract: true,
+            goalCompletedAt: '2026-11-14T22:10:00',
+            lateCompletion: false,
+            supervisedNickname: '小红',
+            comments: []
+          }
+        }
+      })
+      return
+    }
+    options.success({ data: { code: 0, data: null } })
+  })
+
+  const page = helpers.instantiate(helpers.loadPage('../pages/event/event.js'))
+  page.onLoad({ eventId: '300' })
+
+  return Promise.resolve()
+    .then(function () {
+      return Promise.resolve()
+    })
+    .then(function () {
+      // 以前判断的是 'MISSED'，导致这里永远显示「评论并确认」
+      assertEqual(page.data.confirmLabel, '评论，并继续接收提醒')
+      assertEqual(page.data.isMissed, true)
+      assertEqual(page.data.lateText, '11-14 22:10')
+    })
+})
+
+test('收件箱：21 点后补打卡 —— 完成标「补打卡了」，未完成带「后来补上了」', function () {
+  helpers.stubWx(function (options) {
+    if (options.url.indexOf('/api/v1/events/feedback') > 0) {
+      options.success({ data: { code: 0, data: [] } })
+      return
+    }
+    options.success({
+      data: {
+        code: 0,
+        data: {
+          total: 2,
+          list: [
+            {
+              id: 300,
+              type: 'NOT_COMPLETED',
+              goalTitle: '背单词',
+              note: '',
+              createdAt: '2026-11-14T21:00:00',
+              readAt: null,
+              confirmedAt: null,
+              goalCompletedAt: '2026-11-14T22:10:00',
+              lateCompletion: false,
+              supervisedNickname: '小红'
+            },
+            {
+              id: 301,
+              type: 'COMPLETED',
+              goalTitle: '背单词',
+              note: '补上了',
+              createdAt: '2026-11-14T22:10:00',
+              readAt: null,
+              confirmedAt: null,
+              goalCompletedAt: '2026-11-14T22:10:00',
+              lateCompletion: true,
+              supervisedNickname: '小红'
+            }
+          ]
+        }
+      }
+    })
+  })
+  const page = helpers.instantiate(helpers.loadPage('../pages/inbox/inbox.js'))
+
+  return page.load().then(function () {
+    assertEqual(page.data.list[0].label, '还没完成')
+    assertEqual(page.data.list[0].lateText, '11-14 22:10')
+    assertEqual(page.data.list[1].label, '补打卡了')
+  })
+})
+
 // ---------- 工具 ----------
 
 function assertEqual(actual, expected) {

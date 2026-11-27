@@ -146,10 +146,15 @@ public class EventService {
      * <p>两件事在同一个动作里完成：
      * <ul>
      *   <li>写一条评论（内容为空就只评论不写）—— 评论是**流水**，同一事件下可以留多条</li>
-     *   <li>确认 = 授权"下次还通知我"，给订阅方 +1 额度</li>
+     *   <li>把事件标成「已处理」（{@code confirmed_at}）—— 评论/确认都算处理过</li>
+     *   <li>额度 +1 **只在真的授权时**（{@code granted=true}）</li>
      * </ul>
      *
-     * <p>**确认是幂等的**：一个事件只能被确认一次，重复提交不会重复加额度。
+     * <p>为什么「处理完」和「额度」要拆开：微信一次性订阅必须用户授权，
+     * 但没配模板、或者用户拒绝授权时，待办也必须能消掉 —— 否则角标永远清不掉。
+     * 没授权就不加额度，账不会假。
+     *
+     * <p>**处理是幂等的**：一个事件只能处理一次，重复提交不会重复加额度。
      * 用 {@code AND confirmed_at IS NULL} 的条件更新保证，不靠先查后写。
      */
     @Transactional(rollbackFor = Exception.class)
@@ -173,9 +178,12 @@ public class EventService {
         boolean resolvedMissed = event.getType() == EventType.NOT_COMPLETED
                 && isGoalCompleted(event.getGoalId());
 
+        // 评论也算「处理过」：先把待办清掉；额度只跟真正的授权走
+        boolean handled = !resolvedMissed && eventMapper.confirmIfNotConfirmed(eventId, now) > 0;
+
         boolean confirmed = false;
-        if (!resolvedMissed && granted && eventMapper.confirmIfNotConfirmed(eventId, now) > 0) {
-            // 抢到了确认权 → 授予订阅方一次额度
+        if (handled && granted) {
+            // 真的拿到了订阅授权 → 授予订阅方一次额度
             relationMapper.incrementQuota(event.getSupervisedId(), event.getSupervisorId());
             confirmed = true;
         }

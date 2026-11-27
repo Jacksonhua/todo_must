@@ -195,9 +195,11 @@ GET  /events/{eventId}
   // 段内双方都能看；canInteract 只有监督者为 true
 
 POST /events/{eventId}/interactions        // 只有监督者
-  body: { content, granted }          // 一次调用同时完成"评论"和"确认"
+  body: { content, granted }          // 一次调用同时完成"处理"和"授权"
   //   content  → 追加一条 comment（可为空）
-  //   granted=true 且该事件尚未确认 → confirmed_at=now, remaining_count+1（幂等）
+  //   处理     → confirmed_at=now（幂等；评论/确认都算处理过，待办/角标据此清除）
+  //   授权     → 只有 granted=true 才 remaining_count+1
+  //   granted=false（没配模板 / 用户拒绝）也清待办，但不加额度 —— 账不能假
   → data: { confirmed: boolean, remainingCount }
 
 POST /events/{eventId}/read

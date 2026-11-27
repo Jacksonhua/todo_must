@@ -143,7 +143,8 @@ Page({
         if (data && data.confirmed) {
           wx.showToast({ title: '已确认，还能提醒 ' + data.remainingCount + ' 次', icon: 'none' })
         } else {
-          wx.showToast({ title: '已评论', icon: 'success' })
+          // 没拿到订阅授权（没配模板 / 用户拒绝）：事件照样算处理完，只是不加提醒次数
+          wx.showToast({ title: '已处理', icon: 'success' })
         }
         // 确认后待处理少一条，角标马上更新
         badge.refresh()

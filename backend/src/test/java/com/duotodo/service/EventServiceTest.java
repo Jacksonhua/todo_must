@@ -313,16 +313,18 @@ class EventServiceTest {
     }
 
     @Test
-    @DisplayName("拒绝微信授权：评论照写，但不加额度")
+    @DisplayName("拒绝微信授权：评论照写、待办也清掉，但不加额度")
     void interactWithoutGrant() {
         when(eventMapper.selectById(EVENT_ID)).thenReturn(event());
+        when(eventMapper.confirmIfNotConfirmed(EVENT_ID, NOW)).thenReturn(1);
         when(relationMapper.selectByPair(SUPERVISED_ID, USER_ID)).thenReturn(relation(0));
 
         InteractionResult result = eventService.interact(USER_ID, EVENT_ID, "厉害", false);
 
         assertThat(result.confirmed()).isFalse();
         verify(commentMapper).insert(any(Comment.class));
-        verify(eventMapper, never()).confirmIfNotConfirmed(any(), any());
+        // 没授权也要把事件标成已处理，否则待办角标永远消不掉
+        verify(eventMapper).confirmIfNotConfirmed(EVENT_ID, NOW);
         verify(relationMapper, never()).incrementQuota(any(), any());
     }
 

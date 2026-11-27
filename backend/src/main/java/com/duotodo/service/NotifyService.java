@@ -6,9 +6,12 @@ import com.duotodo.common.AppProperties;
 import com.duotodo.common.Texts;
 import com.duotodo.domain.EventRaised;
 import com.duotodo.entity.Goal;
+import com.duotodo.entity.PushLog;
+import com.duotodo.entity.PushResult;
 import com.duotodo.entity.SysUser;
 import com.duotodo.mapper.EventMapper;
 import com.duotodo.mapper.GoalMapper;
+import com.duotodo.mapper.PushLogMapper;
 import com.duotodo.mapper.RelationMapper;
 import com.duotodo.mapper.SysUserMapper;
 import java.time.Clock;
@@ -41,6 +44,7 @@ public class NotifyService {
     private final EventMapper eventMapper;
     private final SysUserMapper sysUserMapper;
     private final GoalMapper goalMapper;
+    private final PushLogMapper pushLogMapper;
     private final WxMaService wxMaService;
     private final AppProperties appProperties;
     private final Clock clock;
@@ -53,22 +57,30 @@ public class NotifyService {
         int deducted = relationMapper.decrementQuota(raised.supervisedId(), raised.supervisorId());
         if (deducted == 0) {
             log.info("额度不足，事件留在站内 eventId={}", raised.eventId());
+            writeLog(raised.eventId(), null, PushResult.SKIPPED_NO_QUOTA, null);
             return;
         }
 
-        if (send(raised)) {
+        PushOutcome outcome = send(raised);
+        if (outcome.result() == PushResult.SUCCESS) {
             eventMapper.markPushed(raised.eventId());
         }
+
+        // 真正尝试过的才记模板 id；额度不足 / 没 openid 的跳过没有用模板
+        boolean attempted = outcome.result() == PushResult.SUCCESS || outcome.result() == PushResult.FAILED;
+        writeLog(raised.eventId(),
+                attempted ? appProperties.getWechat().getSubscribe().getTemplateId() : null,
+                outcome.result(), outcome.errorCode());
     }
 
     /**
-     * 组装模板并发送。返回是否真的发出去。
+     * 组装模板并发送。
      */
-    private boolean send(EventRaised raised) {
+    private PushOutcome send(EventRaised raised) {
         SysUser receiver = sysUserMapper.selectById(raised.supervisorId());
         if (receiver == null || receiver.getOpenid() == null || receiver.getOpenid().isBlank()) {
             log.warn("接收方没有 openid，放弃推送 eventId={}", raised.eventId());
-            return false;
+            return new PushOutcome(PushResult.SKIPPED_NO_OPENID, null);
         }
         SysUser sender = sysUserMapper.selectById(raised.supervisedId());
         Goal goal = goalMapper.selectById(raised.goalId());
@@ -100,10 +112,34 @@ public class NotifyService {
             // 打卡心得【不】进模板：超长触发 47003、含敏感词触发 45168，都是用户内容，防不住
             wxMaService.getMsgService().sendSubscribeMsg(message);
             log.info("订阅消息推送成功 eventId={} receiver={}", raised.eventId(), raised.supervisorId());
-            return true;
+            return new PushOutcome(PushResult.SUCCESS, null);
         } catch (WxErrorException ex) {
-            log.warn("订阅消息推送失败 eventId={} errCode={}", raised.eventId(), ex.getError().getErrorCode());
-            return false;
+            int errorCode = ex.getError().getErrorCode();
+            log.warn("订阅消息推送失败 eventId={} errCode={}", raised.eventId(), errorCode);
+            return new PushOutcome(PushResult.FAILED, errorCode);
         }
+    }
+
+    /**
+     * 写一条审计日志。
+     *
+     * <p>审计是**旁路**：写失败只 warn，不能反过来影响已经发生的推送 ——
+     * 额度已经扣了、消息可能已经发出去了，这里再抛异常只会让调用方以为整次推送失败。
+     */
+    private void writeLog(Long eventId, String templateId, PushResult result, Integer errorCode) {
+        try {
+            PushLog entry = new PushLog();
+            entry.setEventId(eventId);
+            entry.setTemplateId(templateId);
+            entry.setResult(result);
+            entry.setErrorCode(errorCode);
+            entry.setCreatedAt(LocalDateTime.now(clock));
+            pushLogMapper.insert(entry);
+        } catch (RuntimeException ex) {
+            log.warn("推送日志写入失败 eventId={} result={}", eventId, result, ex);
+        }
+    }
+
+    private record PushOutcome(PushResult result, Integer errorCode) {
     }
 }

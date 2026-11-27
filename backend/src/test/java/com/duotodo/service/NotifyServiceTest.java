@@ -14,9 +14,12 @@ import com.duotodo.common.AppProperties;
 import com.duotodo.domain.EventRaised;
 import com.duotodo.entity.EventType;
 import com.duotodo.entity.Goal;
+import com.duotodo.entity.PushLog;
+import com.duotodo.entity.PushResult;
 import com.duotodo.entity.SysUser;
 import com.duotodo.mapper.EventMapper;
 import com.duotodo.mapper.GoalMapper;
+import com.duotodo.mapper.PushLogMapper;
 import com.duotodo.mapper.RelationMapper;
 import com.duotodo.mapper.SysUserMapper;
 import java.time.Clock;
@@ -56,6 +59,9 @@ class NotifyServiceTest {
     private GoalMapper goalMapper;
 
     @Mock
+    private PushLogMapper pushLogMapper;
+
+    @Mock
     private WxMaService wxMaService;
 
     @Mock
@@ -69,7 +75,7 @@ class NotifyServiceTest {
         appProperties.getWechat().getSubscribe().setTemplateId("template-1");
         Clock fixed = Clock.fixed(LocalDateTime.of(2026, 11, 14, 10, 0).toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
         notifyService = new NotifyService(relationMapper, eventMapper, sysUserMapper, goalMapper,
-                wxMaService, appProperties, fixed);
+                pushLogMapper, wxMaService, appProperties, fixed);
 
         when(wxMaService.getMsgService()).thenReturn(wxMaMsgService);
         when(sysUserMapper.selectById(SUPERVISOR_ID)).thenReturn(user(SUPERVISOR_ID, "小明", "o-receiver"));
@@ -86,6 +92,12 @@ class NotifyServiceTest {
 
         verify(wxMaMsgService).sendSubscribeMsg(any(WxMaSubscribeMessage.class));
         verify(eventMapper).markPushed(EVENT_ID);
+
+        PushLog log = capturedLog();
+        assertThat(log.getEventId()).isEqualTo(EVENT_ID);
+        assertThat(log.getResult()).isEqualTo(PushResult.SUCCESS);
+        assertThat(log.getTemplateId()).isEqualTo("template-1");
+        assertThat(log.getErrorCode()).isNull();
     }
 
     @Test
@@ -97,6 +109,10 @@ class NotifyServiceTest {
 
         verify(wxMaMsgService, never()).sendSubscribeMsg(any(WxMaSubscribeMessage.class));
         verify(eventMapper, never()).markPushed(any());
+
+        PushLog log = capturedLog();
+        assertThat(log.getResult()).isEqualTo(PushResult.SKIPPED_NO_QUOTA);
+        assertThat(log.getTemplateId()).isNull();
     }
 
     @Test
@@ -111,6 +127,10 @@ class NotifyServiceTest {
         verify(eventMapper, never()).markPushed(any());
         // 额度已经扣掉了，且**不回补** —— 这是 ADR-0003 的核心
         verify(relationMapper).decrementQuota(SUPERVISED_ID, SUPERVISOR_ID);
+
+        PushLog log = capturedLog();
+        assertThat(log.getResult()).isEqualTo(PushResult.FAILED);
+        assertThat(log.getErrorCode()).isEqualTo(43101);
     }
 
     @Test
@@ -123,6 +143,19 @@ class NotifyServiceTest {
 
         verify(wxMaMsgService, never()).sendSubscribeMsg(any(WxMaSubscribeMessage.class));
         verify(eventMapper, never()).markPushed(any());
+        assertThat(capturedLog().getResult()).isEqualTo(PushResult.SKIPPED_NO_OPENID);
+    }
+
+    @Test
+    @DisplayName("推送日志写失败：不影响已经成功的推送")
+    void pushLogFailureDoesNotBreakPush() throws WxErrorException {
+        when(relationMapper.decrementQuota(SUPERVISED_ID, SUPERVISOR_ID)).thenReturn(1);
+        doThrow(new RuntimeException("db down")).when(pushLogMapper).insert(any(PushLog.class));
+
+        notifyService.push(raised());
+
+        verify(wxMaMsgService).sendSubscribeMsg(any(WxMaSubscribeMessage.class));
+        verify(eventMapper).markPushed(EVENT_ID);
     }
 
     @Test
@@ -156,6 +189,12 @@ class NotifyServiceTest {
 
     private EventRaised raised() {
         return new EventRaised(EVENT_ID, SUPERVISED_ID, SUPERVISOR_ID, EventType.COMPLETED, GOAL_ID);
+    }
+
+    private PushLog capturedLog() {
+        ArgumentCaptor<PushLog> captor = ArgumentCaptor.forClass(PushLog.class);
+        verify(pushLogMapper).insert(captor.capture());
+        return captor.getValue();
     }
 
     private SysUser user(Long id, String nickname, String openid) {

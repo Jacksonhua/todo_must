@@ -13,6 +13,7 @@
 --   （字符集、索引注释、ON UPDATE 这些对查询语义没影响）。
 -- =============================================================================
 
+DROP TABLE IF EXISTS `push_log`;
 DROP TABLE IF EXISTS `goal_note`;
 DROP TABLE IF EXISTS `goal_item`;
 DROP TABLE IF EXISTS `comment`;
@@ -96,6 +97,16 @@ CREATE TABLE `event` (
   CONSTRAINT `fk_event_supervisor` FOREIGN KEY (`supervisor_id`) REFERENCES `sys_user` (`id`),
   CONSTRAINT `fk_event_goal` FOREIGN KEY (`goal_id`) REFERENCES `goal` (`id`),
   CONSTRAINT `fk_event_completion` FOREIGN KEY (`completion_id`) REFERENCES `completion` (`id`)
+);
+
+CREATE TABLE `push_log` (
+  `id`          BIGINT AUTO_INCREMENT PRIMARY KEY,
+  `event_id`    BIGINT      NOT NULL,
+  `template_id` VARCHAR(64) NULL,
+  `result`      TINYINT     NOT NULL,
+  `error_code`  INT         NULL,
+  `created_at`  DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT `fk_push_event` FOREIGN KEY (`event_id`) REFERENCES `event` (`id`)
 );
 
 CREATE TABLE `comment` (

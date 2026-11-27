@@ -55,6 +55,7 @@ abstract class AbstractMapperSqlTest {
     @BeforeEach
     void cleanDatabase() {
         // 按外键依赖倒序删，不然 H2 会拦
+        jdbc.update("DELETE FROM `push_log`");
         jdbc.update("DELETE FROM `comment`");
         jdbc.update("DELETE FROM `goal_note`");
         jdbc.update("DELETE FROM `goal_item`");

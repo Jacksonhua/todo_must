@@ -1627,6 +1627,35 @@ WXML 守固定栏/键盘跟随/`fixed`/无「完成」栏。前端 104/104 通�
 
 ---
 
+### ☑ T-052 新增 `push_log`：每次推送尝试留一行
+
+**背景** 用户问「提醒次数、消息模板、发送记录数据库有没有」。结论是只有
+`relation.remaining_count`（当前值）和 `event.pushed`（0/1 标记），失败原因只在日志里。
+讨论后决定只补 `push_log`，不动额度模型。
+
+**做法**
+
+- V7 迁移：`push_log(id, event_id, template_id, result, error_code, created_at)`
+  - `result`：`SUCCESS` / `FAILED` / `SKIPPED_NO_QUOTA` / `SKIPPED_NO_OPENID`（枚举，`@EnumValue`）
+  - 只有 `SUCCESS` / `FAILED` 对应扣了 1 次额度；`SKIPPED_*` 没扣
+- `NotifyService` 每个分支写一行：
+  - 额度不足 → `SKIPPED_NO_QUOTA`（template_id 为 null）
+  - 没 openid → `SKIPPED_NO_OPENID`
+  - 微信报错 → `FAILED` + `error_code`
+  - 成功 → `SUCCESS` + 当时用的 `template_id`
+- **审计是旁路**：日志插入失败只 `warn`，不影响已经发生的推送；`event.pushed` 仍是快查标记
+- 没有加 `pushed_at` / `push_error`（避免和 `push_log` 两个真相），
+  也没有加 `quota_granted_at` / `quota_log`（用户选 B）
+
+**注意（未解决）**：`confirmed_at` 不区分「处理过」和「加过额度」，所以
+`remaining_count` 的 +1 仍然还原不出来；要补的话是另一个任务（`event.quota_granted_at`
+或 `quota_log`）。
+
+**测试** 后端 290 个（新增 2 个：`NotifyService` 日志行断言 + 日志写失败不影响推送；
+H2 新增 `push_log` 落库/枚举映射；清理顺序补了 `push_log`）。
+
+---
+
 ## 依赖关系与建议顺序
 
 ```

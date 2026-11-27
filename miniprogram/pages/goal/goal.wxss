@@ -1,3 +1,8 @@
+.goal-page {
+  /* 底部固定输入栏会盖住最后一条留言，留出它的高度 */
+  padding-bottom: calc(160rpx + env(safe-area-inset-bottom));
+}
+
 .goal-hero {
   background: linear-gradient(135deg, #5b6cff 0%, #8a5bff 100%);
   padding: 48rpx 32rpx 56rpx;
@@ -166,10 +171,38 @@
   color: var(--ink-3);
 }
 
-.note-input-card {
-  margin-top: 8rpx;
+/* ---------- 底部输入栏（固定，跟随键盘） ---------- */
+
+.note-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  display: flex;
+  align-items: flex-end;
+  padding: 16rpx 24rpx calc(16rpx + env(safe-area-inset-bottom));
+  background: rgba(255, 255, 255, 0.98);
+  box-shadow: 0 -8rpx 24rpx rgba(24, 30, 60, 0.06);
+  /* 键盘高度变化时平滑上移，不要跳一下 */
+  transition: bottom 0.15s ease;
 }
 
-.note-input-card .btn {
-  margin-top: 20rpx;
+.note-input {
+  flex: 1;
+  min-height: 88rpx;
+  max-height: 240rpx;
+  box-sizing: border-box;
+  padding: 20rpx 24rpx;
+  background: #f7f8fc;
+  border-radius: var(--r-md);
+  font-size: 28rpx;
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+.note-send {
+  flex-shrink: 0;
+  width: 148rpx;
+  margin-left: 16rpx;
+  font-size: 28rpx;
 }

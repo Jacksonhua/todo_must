@@ -228,4 +228,49 @@ test('目标详情：没有子项点去打卡直接跳', function () {
   assert.ok(state.navigateUrl.indexOf('/pages/checkin/checkin') === 0)
 })
 
+test('目标详情：键盘弹起时输入栏抬高，失焦落回底部', function () {
+  helpers.stubWx(function () {})
+  const p = page({ goalId: '100' })
+
+  p.onKeyboardHeight({ detail: { height: 320 } })
+  assert.equal(p.data.keyboardHeight, 320)
+
+  p.onNoteBlur()
+  assert.equal(p.data.keyboardHeight, 0)
+})
+
+test('目标详情：键盘上的「发送」以输入框的实际内容为准', function () {
+  const requests = []
+  helpers.stubWx(function (options) {
+    requests.push(options)
+    options.success({
+      data: { code: 0, data: { id: 1, content: '手机上直接发', createdAt: '2026-11-14T10:00:00', mine: true } }
+    })
+  })
+  const p = page({ goalId: '100', draftNote: '旧草稿', notes: [] })
+  // onSendNote 会调同步器合并；这里只关心请求内容
+  p.noteSync = { mergeOne: function () {} }
+
+  return p.onSendNote({ detail: { value: '手机上直接发' } }).then(function () {
+    assert.equal(requests[0].data.content, '手机上直接发')
+    assert.equal(p.data.draftNote, '')
+  })
+})
+
+test('目标详情：留言输入栏固定在底部，并自己跟随键盘', function () {
+  const wxml = fs.readFileSync(path.join(__dirname, '..', 'pages/goal/goal.wxml'), 'utf8')
+
+  assert.ok(wxml.indexOf('class="note-bar"') > 0, '输入栏应该是固定的 note-bar')
+  assert.ok(
+    wxml.indexOf('adjust-position="{{false}}"') > 0,
+    '要自己跟随键盘，不能让页面再自动上推一次'
+  )
+  assert.ok(
+    wxml.indexOf('bindkeyboardheightchange="onKeyboardHeight"') > 0,
+    '必须监听键盘高度，否则发送按钮还是会被盖住'
+  )
+  assert.ok(wxml.indexOf('hold-keyboard') > 0, '点发送时不能先收起键盘')
+  assert.ok(wxml.indexOf('confirm-type="send"') > 0, '键盘右下角应该是「发送」')
+})
+
 module.exports = cases

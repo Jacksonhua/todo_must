@@ -20,6 +20,8 @@ Page(Object.assign({}, noteSync.mixin, checkinFlow.mixin, {
     // 留言
     draftNote: '',
     sendingNote: false,
+    // 固定输入栏离底部的距离 = 键盘高度；键盘收起时是 0
+    keyboardHeight: 0,
     // 改标题
     editingTitle: false,
     draftTitle: '',
@@ -51,6 +53,8 @@ Page(Object.assign({}, noteSync.mixin, checkinFlow.mixin, {
       clearTimeout(this._checkinTimer)
       this._checkinTimer = null
     }
+    // 从别的页面回来时键盘一定已经收了，别让输入栏停在半空
+    this.setData({ keyboardHeight: 0 })
     this._visible = true
     this.load()
   },
@@ -227,9 +231,31 @@ Page(Object.assign({}, noteSync.mixin, checkinFlow.mixin, {
     this.setData({ draftNote: e.detail.value })
   },
 
-  onSendNote: function () {
+  /**
+   * 键盘高度变化 → 把固定输入栏顶到键盘上方。
+   *
+   * <p>输入栏是 `position: fixed; bottom: 0` 的，键盘弹起时会被盖住。
+   * `adjust-position=false` 关掉页面自动上推，这里自己跟随，发送按钮才永远可见。
+   */
+  onKeyboardHeight: function (e) {
+    var height = (e && e.detail && e.detail.height) || 0
+    if (height !== this.data.keyboardHeight) {
+      this.setData({ keyboardHeight: height })
+    }
+  },
+
+  /** 失焦兜底：个别机型不收 height=0 的事件，输入栏要能落回底部。 */
+  onNoteBlur: function () {
+    if (this.data.keyboardHeight !== 0) {
+      this.setData({ keyboardHeight: 0 })
+    }
+  },
+
+  onSendNote: function (e) {
     var self = this
-    var content = (this.data.draftNote || '').trim()
+    // 键盘右下角「发送」会带 e.detail.value；以它为准，避免最后一次 input 事件没到
+    var fromConfirm = e && e.detail && typeof e.detail.value === 'string' ? e.detail.value : null
+    var content = (fromConfirm === null ? this.data.draftNote : fromConfirm || '').trim()
     if (!content) {
       return
     }

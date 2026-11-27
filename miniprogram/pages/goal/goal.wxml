@@ -1,4 +1,4 @@
-<view class="page">
+<view class="page goal-page">
   <view wx:if="{{loading}}" class="empty">加载中…</view>
 
   <view wx:elif="{{failed}}" class="card empty-card fade-in">
@@ -148,22 +148,35 @@
           </text>
         </view>
       </view>
+    </view>
 
-      <view class="card note-input-card">
-        <textarea
-          class="input textarea"
-          placeholder="写一句（最多 255 字）"
-          maxlength="255"
-          value="{{draftNote}}"
-          bindinput="onNoteInput"
-        />
-        <button
-          class="btn btn-primary btn-block"
-          bindtap="onSendNote"
-          loading="{{sendingNote}}"
-          disabled="{{sendingNote || !draftNote}}"
-        >发送</button>
-      </view>
+    <!--
+      留言输入固定在底部：键盘弹起时整条栏顶到键盘上方，发送按钮永远可见。
+      adjust-position=false 是我们自己跟随键盘（onKeyboardHeight），
+      hold-keyboard 让点「发送」时不会先收起键盘。
+    -->
+    <view class="note-bar" style="bottom: {{keyboardHeight}}px">
+      <textarea
+        class="note-input"
+        placeholder="写一句（最多 255 字）"
+        maxlength="255"
+        auto-height
+        adjust-position="{{false}}"
+        hold-keyboard
+        confirm-type="send"
+        cursor-spacing="24"
+        value="{{draftNote}}"
+        bindinput="onNoteInput"
+        bindconfirm="onSendNote"
+        bindkeyboardheightchange="onKeyboardHeight"
+        bindblur="onNoteBlur"
+      />
+      <button
+        class="btn btn-primary note-send"
+        bindtap="onSendNote"
+        loading="{{sendingNote}}"
+        disabled="{{sendingNote || !draftNote}}"
+      >发送</button>
     </view>
   </block>
 </view>

@@ -1,0 +1,42 @@
+erDiagram
+    USER ||--o{ RELATION : "supervised_id"
+    USER ||--o{ RELATION : "supervisor_id"
+    RELATION ||--o{ GOAL : "relation_id（待实现）"
+    GOAL ||--o| COMPLETION : "uk_goal"
+    GOAL ||--o{ GOAL_ITEM : "0~5 项"
+    GOAL ||--o{ GOAL_NOTE : "双方留言"
+    GOAL ||--o{ EVENT : "goal_id"
+    EVENT ||--o{ COMMENT : "event_id"
+    USER ||--o{ USER_PUSH_QUOTA : "user_id + template_id（待实现）"
+    EVENT ||--o{ PUSH_LOG : "push 留痕"
+
+    RELATION {
+        bigint id PK "待实现：自增主键"
+        bigint supervised_id
+        bigint supervisor_id
+        int generation "待实现"
+        tinyint status "1 ACTIVE 2 DISSOLVED 3 BROKEN"
+        int streak_count "待实现"
+        datetime immunity_expires_at "待实现"
+        int remaining_count "待退役"
+    }
+    GOAL {
+        bigint id PK
+        bigint relation_id FK "待实现"
+        varchar title "20 字"
+        date due_date
+        tinyint status "0 ACTIVE 2 TERMINATED"
+    }
+    EVENT {
+        bigint id PK
+        bigint goal_id
+        tinyint type "1 COMPLETED 2 NOT_COMPLETED 3 POSTPONED"
+        bigint receiver_id "待实现"
+        tinyint pushed
+        datetime confirmed_at
+    }
+    USER_PUSH_QUOTA {
+        bigint user_id PK
+        varchar template_id PK "daily / break"
+        int remaining_count
+    }

@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="app.diagrams.net" agent="duotodo" version="24.7.17">
+  <diagram id="05-postpone" name="05-postpone">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1250" pageHeight="1250" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="a" value="被监督者点「推迟」" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fillColor=#E8F1FB;strokeColor=#2F4B7C;fontColor=#16324F;" vertex="1" parent="1">
+          <mxGeometry x="430" y="30" width="320" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="b" value="目标到期日 ≤ 今天？" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5F6B7A;fontColor=#202124;" vertex="1" parent="1">
+          <mxGeometry x="460" y="130" width="260" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="c" value="42211&lt;br&gt;不能操作未到期的目标" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fillColor=#FFFFFF;strokeColor=#9AA0A6;fontColor=#3C4043;" vertex="1" parent="1">
+          <mxGeometry x="60" y="140" width="280" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="d" value="连续第 2 次推迟？" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5F6B7A;fontColor=#202124;" vertex="1" parent="1">
+          <mxGeometry x="460" y="260" width="260" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="e" value="弹确认：今天会算缺卡" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fillColor=#EAF7F4;strokeColor=#3FB8A6;fontColor=#134E47;" vertex="1" parent="1">
+          <mxGeometry x="430" y="390" width="320" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="f" value="取消，什么都不发生" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fillColor=#FFFFFF;strokeColor=#9AA0A6;fontColor=#3C4043;" vertex="1" parent="1">
+          <mxGeometry x="120" y="500" width="280" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="g" value="新到期日 = 今天 + 1&lt;br&gt;服务端计算，客户端不能选" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fillColor=#EAF7F4;strokeColor=#3FB8A6;fontColor=#134E47;" vertex="1" parent="1">
+          <mxGeometry x="430" y="500" width="340" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="h" value="旧目标终止 + 接上新目标&lt;br&gt;写「推迟」事件" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fillColor=#EAF7F4;strokeColor=#3FB8A6;fontColor=#134E47;" vertex="1" parent="1">
+          <mxGeometry x="430" y="610" width="340" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="i" value="已有未确认的「未完成」事件？" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5F6B7A;fontColor=#202124;" vertex="1" parent="1">
+          <mxGeometry x="450" y="720" width="300" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="j" value="自动标已读、结案&lt;br&gt;（和补打卡一致）" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fillColor=#FFFFFF;strokeColor=#9AA0A6;fontColor=#3C4043;" vertex="1" parent="1">
+          <mxGeometry x="100" y="860" width="300" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="k" value="只留推迟事件" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fillColor=#FFFFFF;strokeColor=#9AA0A6;fontColor=#3C4043;" vertex="1" parent="1">
+          <mxGeometry x="830" y="860" width="240" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="l" value="推送监督者（-1）" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fillColor=#EAF7F4;strokeColor=#3FB8A6;fontColor=#134E47;" vertex="1" parent="1">
+          <mxGeometry x="430" y="960" width="300" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="m" value="监督者评论 + 确认（+1）" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fillColor=#EAF7F4;strokeColor=#3FB8A6;fontColor=#134E47;" vertex="1" parent="1">
+          <mxGeometry x="430" y="1050" width="300" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n" value="当天算履约，连胜 +1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fillColor=#EAF7F4;strokeColor=#3FB8A6;fontColor=#134E47;" vertex="1" parent="1">
+          <mxGeometry x="430" y="1140" width="300" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5F6B7A;fontSize=11;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="a" target="b">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" value="否" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5F6B7A;fontSize=11;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="b" target="c">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" value="是" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5F6B7A;fontSize=11;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="b" target="d">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" value="是" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5F6B7A;fontSize=11;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="d" target="e">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" value="取消" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5F6B7A;fontSize=11;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="e" target="f">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" value="确认" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5F6B7A;fontSize=11;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="e" target="g">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e7" value="否" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5F6B7A;fontSize=11;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="d" target="g">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e8" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5F6B7A;fontSize=11;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="g" target="h">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e9" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5F6B7A;fontSize=11;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="h" target="i">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e10" value="有" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5F6B7A;fontSize=11;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="i" target="j">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e11" value="没有" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5F6B7A;fontSize=11;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="i" target="k">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e12" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5F6B7A;fontSize=11;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="j" target="l">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e13" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5F6B7A;fontSize=11;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="k" target="l">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e14" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5F6B7A;fontSize=11;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="l" target="m">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e15" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5F6B7A;fontSize=11;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="m" target="n">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

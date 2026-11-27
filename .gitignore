@@ -46,3 +46,7 @@ backend/uploads/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# ---- 生成产物（docs/deck）----
+docs/deck/deck.html
+

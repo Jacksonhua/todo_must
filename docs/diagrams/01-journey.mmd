@@ -1,0 +1,12 @@
+flowchart LR
+    A["微信登录"] --> B["写下第一个目标"] --> C["生成邀请码<br/>7 天有效"] --> D["分享给监督者"] --> E["接受并开启提醒<br/>一次点击弹订阅"]
+    E --> F{"granted"}
+    F -->|"同意"| G["建关系 + 初始目标<br/>额度 +1"]
+    F -->|"拒绝"| H["建关系 + 初始目标<br/>额度 0"]
+    G --> I["进入每日闭环"]
+    H --> I
+
+    classDef done fill:#E8F1FB,stroke:#2F4B7C,color:#16324F
+    classDef todo fill:#EAF7F4,stroke:#3FB8A6,color:#134E47
+    class A,B,C,D,E,F done
+    class G,H,I todo

@@ -1,0 +1,12 @@
+flowchart LR
+    A["打卡"] --> B["写「完成」事件"] --> C["提交后<br/>扣额度 1"] --> D["调微信"]
+    D --> E{"结果"}
+    E -->|"成功"| F["微信通知"]
+    E -->|"失败 / 超时"| G["push_log 留痕<br/>额度不回补"]
+    F --> H["评论 + 确认<br/>额度 +1"]
+    G --> H
+
+    classDef now fill:#E8F1FB,stroke:#2F4B7C,color:#16324F
+    classDef next fill:#EAF7F4,stroke:#3FB8A6,color:#134E47
+    class A,B,C,D,E now
+    class F,G,H,N next

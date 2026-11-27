@@ -1,0 +1,19 @@
+flowchart LR
+    subgraph G1["第 1 代（历史，只读）"]
+        R1["relation.id = 101<br/>generation = 1<br/>status = BROKEN"]
+        D1["goal / event<br/>relation_id = 101"]
+        R1 -.-> D1
+    end
+
+    subgraph G2["第 2 代（当前）"]
+        R2["relation.id = 207<br/>generation = 2<br/>status = ACTIVE"]
+        D2["goal / event<br/>relation_id = 207"]
+        R2 -.-> D2
+    end
+
+    R1 -->|"断卡后重新邀请<br/>MAX(generation) + 1"| R2
+
+    classDef old fill:#F4F4F5,stroke:#9AA0A6,color:#3C4043
+    classDef cur fill:#EAF7F4,stroke:#3FB8A6,color:#134E47
+    class R1,D1 old
+    class R2,D2 cur

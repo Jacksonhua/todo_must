@@ -1,0 +1,14 @@
+flowchart LR
+    A["新关系<br/>送 1 张豁免"] --> B["履约中"]
+    B -->|"满 7 天"| C["里程碑<br/>刷新豁免"]
+    C --> B
+    B -->|"缺卡"| D{"有豁免？"}
+    D -->|"有"| E["消耗 1 张<br/>连胜继续"]
+    E --> B
+    D -->|"没有"| F["断卡<br/>目标终止"]
+    F -->|"重新邀请"| A
+
+    classDef ok fill:#EAF7F4,stroke:#3FB8A6,color:#134E47
+    classDef bad fill:#FDECEC,stroke:#C0392B,color:#7B241C
+    class A,B,C,D,E ok
+    class F bad

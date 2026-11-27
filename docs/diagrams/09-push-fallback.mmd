@@ -1,0 +1,20 @@
+flowchart LR
+    A["事务提交"] --> B{"额度 > 0"}
+    B -->|"否"| C["跳过<br/>不调微信"]
+    B -->|"是"| D["扣 1"]
+    D --> E["调微信"]
+    E --> F{"结果"}
+    F -->|"成功"| G["SUCCESS"]
+    F -->|"业务错误"| H["FAILED<br/>error_code"]
+    F -->|"超时 / SDK 异常"| I["FAILED（空）<br/>缺口：补 catch"]
+    C --> J["事件留在收件箱"]
+    G --> J
+    H --> J
+    I --> J
+
+    classDef ok fill:#EAF7F4,stroke:#3FB8A6,color:#134E47
+    classDef warn fill:#FFF6E5,stroke:#D68910,color:#7E5109
+    classDef gap fill:#FDECEC,stroke:#C0392B,color:#7B241C
+    class G ok
+    class C,H warn
+    class I gap

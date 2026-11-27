@@ -1,0 +1,7 @@
+flowchart LR
+    A["00:00<br/>目标进入今天"] --> B["到 20:59<br/>可打卡 / 可推迟"] --> C["21:00<br/>扫未完成并推送"] --> D["21 点后<br/>补打卡再写一条"] --> E["23:59<br/>确认截止"] --> F["次日 00:05<br/>结算连胜"]
+
+    classDef now fill:#E8F1FB,stroke:#2F4B7C,color:#16324F
+    classDef next fill:#EAF7F4,stroke:#3FB8A6,color:#134E47
+    class A,B,C now
+    class D,E,F next

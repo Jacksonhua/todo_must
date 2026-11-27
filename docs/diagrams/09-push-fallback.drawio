@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="app.diagrams.net" agent="duotodo" version="24.7.17">
+  <diagram id="09-push-fallback" name="09-push-fallback">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="950" pageHeight="1100" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="a" value="事务提交&lt;br&gt;AFTER_COMMIT" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fillColor=#FFFFFF;strokeColor=#9AA0A6;fontColor=#3C4043;" vertex="1" parent="1">
+          <mxGeometry x="290" y="30" width="340" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="b" value="收件人额度 &gt; 0？" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5F6B7A;fontColor=#202124;" vertex="1" parent="1">
+          <mxGeometry x="340" y="130" width="240" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="c" value="SKIPPED_NO_QUOTA&lt;br&gt;不扣、不调微信" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fillColor=#FFFFFF;strokeColor=#9AA0A6;fontColor=#3C4043;" vertex="1" parent="1">
+          <mxGeometry x="60" y="270" width="300" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="d" value="条件扣减 1&lt;br&gt;WHERE remaining_count &gt; 0" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fillColor=#FFFFFF;strokeColor=#9AA0A6;fontColor=#3C4043;" vertex="1" parent="1">
+          <mxGeometry x="560" y="270" width="320" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="e" value="sendSubscribeMessage" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fillColor=#FFFFFF;strokeColor=#9AA0A6;fontColor=#3C4043;" vertex="1" parent="1">
+          <mxGeometry x="580" y="390" width="280" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="f" value="结果？" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5F6B7A;fontColor=#202124;" vertex="1" parent="1">
+          <mxGeometry x="620" y="490" width="200" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="g" value="SUCCESS&lt;br&gt;event.pushed = 1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fillColor=#EAF7F4;strokeColor=#3FB8A6;fontColor=#134E47;" vertex="1" parent="1">
+          <mxGeometry x="300" y="630" width="300" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="h" value="FAILED&lt;br&gt;error_code = 43101 等" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fillColor=#FFFFFF;strokeColor=#9AA0A6;fontColor=#3C4043;" vertex="1" parent="1">
+          <mxGeometry x="650" y="630" width="260" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="i" value="FAILED（error_code 空）&lt;br&gt;当前缺口：补 catch" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fillColor=#FDECEC;strokeColor=#C0392B;fontColor=#7B241C;" vertex="1" parent="1">
+          <mxGeometry x="60" y="630" width="300" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="j" value="事件仍在收件箱&lt;br&gt;用户下次进来照样能看到" style="rounded=1;whiteSpace=wrap;html=1;arcSize=10;fillColor=#FFFFFF;strokeColor=#9AA0A6;fontColor=#3C4043;" vertex="1" parent="1">
+          <mxGeometry x="340" y="780" width="340" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5F6B7A;fontSize=11;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="a" target="b">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" value="是" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5F6B7A;fontSize=11;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="b" target="d">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" value="否" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5F6B7A;fontSize=11;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="b" target="c">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5F6B7A;fontSize=11;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="d" target="e">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5F6B7A;fontSize=11;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="e" target="f">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" value="成功" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5F6B7A;fontSize=11;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="f" target="g">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e7" value="微信业务错误" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5F6B7A;fontSize=11;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="f" target="h">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e8" value="超时 / SDK 异常" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5F6B7A;fontSize=11;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="f" target="i">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e9" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5F6B7A;fontSize=11;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="g" target="j">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e10" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5F6B7A;fontSize=11;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="h" target="j">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e11" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5F6B7A;fontSize=11;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="i" target="j">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e12" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5F6B7A;fontSize=11;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="c" target="j">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

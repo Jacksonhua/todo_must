@@ -1,0 +1,39 @@
+flowchart LR
+    subgraph EV["触发"]
+        E1["邀请被接受<br/>待实现"]
+        E2["21:00 未完成"]
+        E3["21:00 提醒自己<br/>待实现"]
+        E4["完成打卡"]
+        E5["推迟<br/>待实现推送"]
+        E6["断卡<br/>待实现"]
+    end
+
+    subgraph RC["收件人"]
+        R1["被监督者"]
+        R2["监督者"]
+        R3["双方"]
+    end
+
+    subgraph TP["模板"]
+        T1["daily<br/>thing4 区分状态"]
+        T2["break<br/>断卡专属"]
+    end
+
+    subgraph QU["额度"]
+        Q1["被监督者 daily"]
+        Q2["监督者 daily"]
+        Q3["各自 break"]
+    end
+
+    E1 --> R1 --> T1 --> Q1
+    E3 --> R1 --> T1 --> Q1
+    E2 --> R3
+    E4 --> R2 --> T1 --> Q2
+    E5 --> R2 --> T1 --> Q2
+    E2 --> R2 --> T1 --> Q2
+    E6 --> R3 --> T2 --> Q3
+
+    classDef now fill:#E8F1FB,stroke:#2F4B7C,color:#16324F
+    classDef next fill:#EAF7F4,stroke:#3FB8A6,color:#134E47
+    class E2,E4,R2,T1,Q2 now
+    class E1,E3,E5,E6,T2,Q1,Q3 next

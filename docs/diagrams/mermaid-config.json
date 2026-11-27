@@ -1,0 +1,20 @@
+{
+  "theme": "base",
+  "themeVariables": {
+    "fontFamily": "Microsoft YaHei, PingFang SC, Noto Sans SC, sans-serif",
+    "fontSize": "26px",
+    "primaryColor": "#E8F1FB",
+    "primaryBorderColor": "#2F4B7C",
+    "primaryTextColor": "#16324F",
+    "lineColor": "#5F6B7A",
+    "secondaryColor": "#EAF7F4",
+    "tertiaryColor": "#FFFFFF",
+    "clusterBkg": "#FFFFFF",
+    "clusterBorder": "#C6D3E3",
+    "edgeLabelBackground": "#FFFFFF",
+    "titleColor": "#16324F"
+  },
+  "flowchart": { "curve": "basis", "nodeSpacing": 34, "rankSpacing": 48, "padding": 14, "wrappingWidth": 240 },
+  "sequence": { "actorMargin": 60, "messageMargin": 34, "boxMargin": 8 },
+  "themeCSS": ".label foreignObject div { line-height: 1.45; }"
+}

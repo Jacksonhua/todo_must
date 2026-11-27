@@ -1,0 +1,16 @@
+flowchart LR
+    A["点「推迟」"] --> B{"到期日<br/>≤ 今天"}
+    B -->|"否"| C["42211"]
+    B -->|"是"| D{"连续<br/>第 2 次"}
+    D -->|"是"| E["弹确认<br/>今天算缺卡"]
+    D -->|"否"| F["新到期日<br/>今天 + 1"]
+    E --> F
+    F --> G["写「推迟」事件<br/>未完成自动结案"]
+    G --> H["推送监督者<br/>额度 -1"]
+    H --> I["评论 + 确认<br/>额度 +1"]
+    I --> J["当天履约<br/>连胜 +1"]
+
+    classDef now fill:#E8F1FB,stroke:#2F4B7C,color:#16324F
+    classDef next fill:#EAF7F4,stroke:#3FB8A6,color:#134E47
+    class A,B,C,D now
+    class E,F,G,H,I,J next

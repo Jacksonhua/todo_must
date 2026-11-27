@@ -15,25 +15,14 @@
       bindinput="onNoteInput"
     />
 
-    <view class="field-label required-label">
-      <text>明天的目标</text>
-      <text class="pill">必填</text>
-    </view>
-    <input
-      class="input"
-      placeholder="明天要做的事（最多 20 字）"
-      maxlength="20"
-      value="{{nextTitle}}"
-      bindinput="onNextTitleInput"
-    />
-    <view class="meta hint">链条不能断 —— 填了明天，21 点没做完对方就会收到提醒。</view>
+    <view class="meta hint">打完卡会直接进明天那条目标，标题和清单在那里改。</view>
 
     <view class="btn-stack">
       <button
         class="btn btn-primary btn-block submit"
         bindtap="onSubmit"
         loading="{{submitting}}"
-        disabled="{{!canSubmit || submitting}}"
+        disabled="{{submitting}}"
       >完成打卡</button>
 
       <button class="btn btn-quiet btn-block" bindtap="onPostpone">今天真做不了，改期</button>

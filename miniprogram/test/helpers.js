@@ -13,6 +13,7 @@ function stubWx(responder) {
     toast: null,
     modal: null,
     navigateUrl: null,
+    redirectUrl: null,
     switchTabUrl: null,
     reLaunchUrl: null,
     subscribeOptions: null,
@@ -61,6 +62,9 @@ function stubWx(responder) {
     },
     navigateTo: function (options) {
       state.navigateUrl = options.url
+    },
+    redirectTo: function (options) {
+      state.redirectUrl = options.url
     },
     switchTab: function (options) {
       state.switchTabUrl = options.url

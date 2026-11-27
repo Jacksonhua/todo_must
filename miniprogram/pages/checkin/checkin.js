@@ -8,8 +8,6 @@ Page({
     dueDate: '',
     dueLabel: '',
     note: '',
-    nextTitle: '',
-    canSubmit: false,
     submitting: false
   },
 
@@ -21,18 +19,12 @@ Page({
       dueDate: (query && query.dueDate) || '',
       dueLabel: format.dueLabel((query && query.dueDate) || null)
     })
+    // 线上留 1 秒让 toast 看得见；测试里会把它改成 0
+    this._redirectDelay = this._redirectDelay === undefined ? 1000 : this._redirectDelay
   },
 
   onNoteInput: function (e) {
     this.setData({ note: e.detail.value })
-  },
-
-  onNextTitleInput: function (e) {
-    var nextTitle = e.detail.value
-    this.setData({
-      nextTitle: nextTitle,
-      canSubmit: !!nextTitle.trim()
-    })
   },
 
   onPostpone: function () {
@@ -48,30 +40,37 @@ Page({
     })
   },
 
+  /**
+   * 打卡。
+   *
+   * <p>打卡页不再要求填「明天的目标」：明天先沿用今天的标题（后端的
+   * 「链不可断」校验仍然成立），打卡成功后直接进明天那条目标，
+   * 标题和清单在那边改 —— 那页本来就有完整的编辑器。
+   */
   onSubmit: function () {
     var self = this
-    var nextTitle = this.data.nextTitle.trim()
-
-    // 按钮已经禁用了，这里再拦一道 —— 不依赖 UI 状态
-    if (!nextTitle) {
-      wx.showToast({ title: '得填下一个目标，链条不能断', icon: 'none' })
-      return
-    }
     if (this.data.submitting) {
       return
     }
+    var nextTitle = (this.data.title || '').trim()
     this.setData({ submitting: true })
 
-    request
+    return request
       .post('/api/v1/goals/' + this.data.goalId + '/complete', {
-        note: this.data.note.trim(),
+        note: (this.data.note || '').trim(),
         nextTitle: nextTitle
       })
-      .then(function () {
+      .then(function (data) {
+        var nextGoalId = data && data.nextGoal && data.nextGoal.id
         wx.showToast({ title: '打卡成功，明天也要加油', icon: 'success' })
         setTimeout(function () {
-          wx.navigateBack()
-        }, 1200)
+          if (nextGoalId) {
+            // 停在打卡页没意义：直接进明天那条，标题/清单在那里改
+            wx.redirectTo({ url: '/pages/goal/goal?goalId=' + nextGoalId })
+          } else {
+            wx.navigateBack()
+          }
+        }, self._redirectDelay)
       })
       .catch(function () {
         self.setData({ submitting: false })

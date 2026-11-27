@@ -1,6 +1,8 @@
 // 打卡与改期的测试。
 //
-// 重点覆盖 AGENTS.md 点名的红线：下一个目标为空不能提交。
+// 打卡页不再要求填「明天的目标」：没填就沿用当前标题，打卡后进明天那条目标。
+const fs = require('fs')
+const path = require('path')
 const helpers = require('./helpers.js')
 
 const cases = []
@@ -11,47 +13,46 @@ function test(name, fn) {
 
 // ---------- 打卡 ----------
 
-test('打卡页：【下一个目标为空】按钮禁用', function () {
-  helpers.stubWx(function () {})
-  const page = helpers.instantiate(helpers.loadPage('../pages/checkin/checkin.js'))
-
-  page.onLoad({ goalId: '100', title: '背单词', dueDate: '2026-11-14' })
-  page.onNextTitleInput({ detail: { value: '' } })
-
-  assertEqual(page.data.canSubmit, false)
-})
-
-test('打卡页：【下一个目标为空】提交被拦下来，不发请求', function () {
-  const state = helpers.stubWx(function () {})
-  const page = helpers.instantiate(helpers.loadPage('../pages/checkin/checkin.js'))
-
-  page.onLoad({ goalId: '100', title: '背单词', dueDate: '2026-11-14' })
-  page.onNextTitleInput({ detail: { value: '   ' } })
-  page.onSubmit()
-
-  assertEqual(state.requestOptions, null)
-  assertEqual(state.toast.title, '得填下一个目标，链条不能断')
-})
-
-test('打卡页：填了下一个目标就能提交', function () {
+test('打卡页：不再要求填明天的目标，只写心得也能提交', function () {
   const state = helpers.stubWx(function (options) {
-    options.success({ data: { code: 0, data: { completionId: 500 } } })
+    options.success({ data: { code: 0, data: { completionId: 500, nextGoal: { id: 101 } } } })
   })
   const page = helpers.instantiate(helpers.loadPage('../pages/checkin/checkin.js'))
 
   page.onLoad({ goalId: '100', title: '背单词', dueDate: '2026-11-14' })
-  page.onNextTitleInput({ detail: { value: '跑步 3 公里' } })
-
-  assertEqual(page.data.canSubmit, true)
-
   page.onNoteInput({ detail: { value: '今天背了 20 个' } })
   page.onSubmit()
 
   return Promise.resolve().then(function () {
     assertEqual(state.requestOptions.url.indexOf('/api/v1/goals/100/complete') > 0, true)
-    assertEqual(state.requestOptions.data.nextTitle, '跑步 3 公里')
     assertEqual(state.requestOptions.data.note, '今天背了 20 个')
+    // 明天先沿用今天的标题 —— 后端的「链不可断」校验仍然成立
+    assertEqual(state.requestOptions.data.nextTitle, '背单词')
   })
+})
+
+test('打卡页：打卡成功直接进明天那条目标', function () {
+  const state = helpers.stubWx(function (options) {
+    options.success({ data: { code: 0, data: { completionId: 500, nextGoal: { id: 101 } } } })
+  })
+  const page = helpers.instantiate(helpers.loadPage('../pages/checkin/checkin.js'))
+
+  page.onLoad({ goalId: '100', title: '背单词', dueDate: '2026-11-14' })
+  page._redirectDelay = 0
+  page.onSubmit()
+
+  return new Promise(function (resolve) {
+    setTimeout(resolve, 10)
+  }).then(function () {
+    assertEqual(state.redirectUrl, '/pages/goal/goal?goalId=101')
+  })
+})
+
+test('打卡页：模板里没有「明天的目标」输入框', function () {
+  const wxml = fs.readFileSync(path.join(__dirname, '..', 'pages/checkin/checkin.wxml'), 'utf8')
+
+  assertEqual(wxml.indexOf('明天的目标') < 0, true)
+  assertEqual(wxml.indexOf('nextTitle') < 0, true)
 })
 
 test('打卡页：提交中不重复发', function () {
@@ -62,7 +63,6 @@ test('打卡页：提交中不重复发', function () {
   const page = helpers.instantiate(helpers.loadPage('../pages/checkin/checkin.js'))
 
   page.onLoad({ goalId: '100', title: '背单词', dueDate: '2026-11-14' })
-  page.onNextTitleInput({ detail: { value: '跑步' } })
   page.onSubmit()
   page.onSubmit()
 

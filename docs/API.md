@@ -122,6 +122,8 @@ POST   /relations/{supervisedId}/{supervisorId}/goals
 
 POST   /goals/{goalId}/complete
   body: { note, nextTitle }           // nextTitle 必填（链不可断）；note 可空
+  // 客户端打卡页**不再显示**这个输入框：默认传当前目标的标题，
+  // 打完卡直接进下一条目标（nextGoal.id），标题和清单在那里改。
   → data: { completionId, nextGoal: { id, title, dueDate, status } }
   // 完成当前目标 + 同时接上下一个目标 + 产生「完成」事件，一个事务
   // 下一个目标的到期日 = max(当前到期日+1, 今天)，由服务端算，客户端没资格决定

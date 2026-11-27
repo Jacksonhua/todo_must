@@ -6,6 +6,18 @@
   position: relative;
 }
 
+/* 需要监督者处理：加边框 + 淡品牌底色，一眼能看出来 */
+.event-item.pending {
+  border: 2rpx solid rgba(91, 108, 255, 0.45);
+  background: linear-gradient(180deg, #f6f7ff 0%, #ffffff 60%);
+}
+
+.pill-pending {
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-weight: 600;
+}
+
 .event-item.unread::before {
   content: '';
   position: absolute;

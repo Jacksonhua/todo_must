@@ -86,11 +86,17 @@ Page({
 
 function mapEvent(item) {
   var face = avatar.avatarOf(item.supervisedNickname, item.supervisedNickname)
+  // 21:00 的未完成、后来被补上了：不用再处理，但评论保留
+  var superseded = item.type === 'NOT_COMPLETED' && !!item.goalCompletedAt
+  // 需要监督者处理：没确认、没被补打卡结案、也不是中性的改期记录
+  var pending = !item.confirmedAt && !superseded && item.type !== 'POSTPONED'
   return Object.assign({}, item, {
     label: format.eventLabel(item.type, item.lateCompletion),
     timeText: format.timeLabel(item.createdAt),
     // 「未完成」事件后来被补上了：把补上的时刻带出来
     lateText: item.goalCompletedAt ? format.timeLabel(item.goalCompletedAt) : '',
+    superseded: superseded,
+    pending: pending,
     avatarInitial: face.initial,
     avatarBg: face.background
   })

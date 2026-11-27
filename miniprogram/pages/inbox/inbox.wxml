@@ -22,7 +22,7 @@
       <view
         wx:for="{{list}}"
         wx:key="id"
-        class="card event-item {{item.readAt ? '' : 'unread'}}"
+        class="card event-item {{item.pending ? 'pending' : ''}} {{item.readAt ? '' : 'unread'}}"
         data-id="{{item.id}}"
         bindtap="onOpen"
       >
@@ -47,8 +47,10 @@
         <view wx:if="{{item.note}}" class="note">“{{item.note}}”</view>
 
         <view class="row-between footer-row">
-          <text wx:if="{{item.confirmedAt}}" class="pill pill-ok">已确认</text>
-          <text wx:else class="meta">还没确认</text>
+          <text wx:if="{{item.superseded}}" class="pill">不用处理</text>
+          <text wx:elif="{{item.confirmedAt}}" class="pill pill-ok">已确认</text>
+          <text wx:elif="{{item.pending}}" class="pill pill-pending">待处理</text>
+          <text wx:else class="pill">不用处理</text>
           <text wx:if="{{!item.readAt}}" class="pill pill-accent">未读</text>
         </view>
       </view>

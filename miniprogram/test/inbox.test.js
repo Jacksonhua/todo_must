@@ -415,6 +415,11 @@ test('收件箱：21 点后补打卡 —— 完成标「补打卡了」，未完
     assertEqual(page.data.list[0].label, '还没完成')
     assertEqual(page.data.list[0].lateText, '11-14 22:10')
     assertEqual(page.data.list[1].label, '补打卡了')
+    // 补上的那条不用处理；完成那条才是待办
+    assertEqual(page.data.list[0].superseded, true)
+    assertEqual(page.data.list[0].pending, false)
+    assertEqual(page.data.list[1].superseded, false)
+    assertEqual(page.data.list[1].pending, true)
   })
 })
 

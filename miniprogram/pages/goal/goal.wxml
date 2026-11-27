@@ -152,8 +152,9 @@
 
     <!--
       留言输入固定在底部：键盘弹起时整条栏顶到键盘上方，发送按钮永远可见。
-      adjust-position=false 是我们自己跟随键盘（onKeyboardHeight），
-      hold-keyboard 让点「发送」时不会先收起键盘。
+      adjust-position=false 是我们自己跟随键盘（onKeyboardHeight）；
+      show-confirm-bar=false 去掉键盘上方那栏「完成」；
+      textarea 在 position:fixed 区域里必须显式 fixed，否则部分机型位置会错。
     -->
     <view class="note-bar" style="bottom: {{keyboardHeight}}px">
       <textarea
@@ -161,8 +162,9 @@
         placeholder="写一句（最多 255 字）"
         maxlength="255"
         auto-height
+        fixed
         adjust-position="{{false}}"
-        hold-keyboard
+        show-confirm-bar="{{false}}"
         confirm-type="send"
         cursor-spacing="24"
         value="{{draftNote}}"

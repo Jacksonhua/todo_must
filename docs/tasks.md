@@ -1457,14 +1457,17 @@ H2 只证明"SQL 写对了、列名对了、结果映射对了"。它**不证明
 - 留言输入从页面流里抽出来，做成 `position: fixed` 的 `.note-bar`
 - `adjust-position="{{false}}"` + `bindkeyboardheightchange`：自己拿键盘高度，
   把整条栏的 `bottom` 顶到键盘上方（发送按钮永远可见）
-- 输入框和「发送」同一行，`auto-height`，最高 240rpx
-- `hold-keyboard`：点发送时**不先收键盘**（避免"第一次点击只关键盘"）
+- 输入框和「发送」同一行，`auto-height`，最高 240rpx；发送按钮收窄到 112rpx
+- `show-confirm-bar="{{false}}"`：去掉键盘上方那栏「完成」（用户反馈多余）
+- `fixed`：textarea 在 `position: fixed` 区域里必须显式声明，否则部分机型位置会错
 - `confirm-type="send"` + `bindconfirm`：键盘右下角的「发送」也能直接发，
   并以 `e.detail.value` 为准（防止最后一次 input 事件没到）
+- 没有用 `hold-keyboard`：文档明确 `textarea` 的 blur 晚于 tap，点发送不会被吞；
+  去掉「完成」栏后再 `hold-keyboard` 会让 iOS 上很难收起键盘
 - `bindblur` 兜底把 `keyboardHeight` 归零；`onShow` 也重置，从打卡页回来不会停在半空
 
 **测试** 前端新增 3 个：键盘高度抬高/落回、键盘「发送」用实际输入值、
-WXML 守固定栏和跟随键盘的几个属性。前端 104/104 通过。
+WXML 守固定栏/键盘跟随/`fixed`/无「完成」栏。前端 104/104 通过。
 
 ---
 

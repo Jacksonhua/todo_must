@@ -202,7 +202,8 @@
 
 .note-send {
   flex-shrink: 0;
-  width: 148rpx;
+  width: 112rpx;
+  padding: 0 12rpx;
   margin-left: 16rpx;
   font-size: 28rpx;
 }

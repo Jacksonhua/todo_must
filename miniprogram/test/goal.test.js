@@ -269,8 +269,14 @@ test('目标详情：留言输入栏固定在底部，并自己跟随键盘', fu
     wxml.indexOf('bindkeyboardheightchange="onKeyboardHeight"') > 0,
     '必须监听键盘高度，否则发送按钮还是会被盖住'
   )
-  assert.ok(wxml.indexOf('hold-keyboard') > 0, '点发送时不能先收起键盘')
   assert.ok(wxml.indexOf('confirm-type="send"') > 0, '键盘右下角应该是「发送」')
+  // textarea 在 position:fixed 区域里必须显式 fixed，否则部分机型位置会错
+  assert.ok(/\sfixed[\s/>]/.test(wxml), 'fixed 区域里的 textarea 要加 fixed 属性')
+  // 键盘上方那栏「完成」不要：去掉后靠键盘自身的收起键/点页面收起
+  assert.ok(
+    wxml.indexOf('show-confirm-bar="{{false}}"') > 0,
+    '不要显示键盘上方的「完成」栏'
+  )
 })
 
 module.exports = cases

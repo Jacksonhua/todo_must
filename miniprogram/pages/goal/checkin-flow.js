@@ -4,8 +4,8 @@
 // 但先确认一下，避免把没做完的项当成做完了。
 const request = require('../../utils/request.js')
 
-// 先让用户看到“都勾完了”，再跳打卡页。
-const CHECKIN_DELAY_MS = 600
+// 先让用户看到“都勾完了”，再跳打卡页。1 秒足够看清提示，又不至于等太久。
+const CHECKIN_DELAY_MS = 1000
 
 const mixin = {
   /**

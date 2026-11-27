@@ -6,6 +6,15 @@
   box-shadow: 0 16rpx 40rpx rgba(91, 108, 255, 0.22);
 }
 
+/* 底部固定操作栏会盖住内容，留出高度 */
+.checkin-page {
+  padding-bottom: calc(280rpx + env(safe-area-inset-bottom));
+}
+
+.fixed-actions .submit {
+  margin-top: 0;
+}
+
 .checkin-hero .display {
   margin: 8rpx 0;
 }

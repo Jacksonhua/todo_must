@@ -69,6 +69,17 @@ test('打卡页：提交中不重复发', function () {
   assertEqual(requests.length, 1)
 })
 
+test('打卡页：键盘弹起时底部按钮抬高，失焦落回', function () {
+  helpers.stubWx(function () {})
+  const page = helpers.instantiate(helpers.loadPage('../pages/checkin/checkin.js'))
+
+  page.onKeyboardHeight({ detail: { height: 320 } })
+  assertEqual(page.data.keyboardHeight, 320)
+
+  page.onInputBlur()
+  assertEqual(page.data.keyboardHeight, 0)
+})
+
 test('打卡页：跳去改期页', function () {
   const state = helpers.stubWx(function () {})
   const page = helpers.instantiate(helpers.loadPage('../pages/checkin/checkin.js'))
@@ -80,6 +91,17 @@ test('打卡页：跳去改期页', function () {
 })
 
 // ---------- 改期 ----------
+
+test('改期页：键盘弹起时底部按钮抬高，失焦落回', function () {
+  helpers.stubWx(function () {})
+  const page = helpers.instantiate(helpers.loadPage('../pages/postpone/postpone.js'))
+
+  page.onKeyboardHeight({ detail: { height: 300 } })
+  assertEqual(page.data.keyboardHeight, 300)
+
+  page.onInputBlur()
+  assertEqual(page.data.keyboardHeight, 0)
+})
 
 test('改期页：默认新的到期日是明天', function () {
   helpers.stubWx(function () {})

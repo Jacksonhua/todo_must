@@ -1656,6 +1656,31 @@ H2 新增 `push_log` 落库/枚举映射；清理顺序补了 `push_log`）。
 
 ---
 
+### ☑ T-053 打卡页 / 改期页 / 事件评论栏的键盘跟随
+
+**背景** T-045 只修了目标详情页的留言栏；打卡页、改期页、事件详情的输入还在页面流里，
+键盘弹起时底部按钮可能被盖住。
+
+**做法** 统一一套「固定底栏 + 自己跟键盘」：
+
+- `app.wxss` 加公共 `.fixed-actions`（fixed + 阴影 + 安全区 padding）
+- 打卡页：留言 textarea 保留在卡片里，`adjust-position=false`；
+  「完成打卡 / 改期」移到底部固定栏，`bottom: {{keyboardHeight}}px`
+- 改期页：标题 input 同样处理，按钮移到底部固定栏
+- 事件详情：评论栏加 `bottom: {{keyboardHeight}}px`、`adjust-position=false`、
+  `bindkeyboardheightchange`，和留言栏一致
+- 三个页面都用 `bindblur` 兜底把高度归零；页面底部留 padding，内容不会被栏挡住
+
+**顺手更新的文档**
+
+- `docs/todo.md`：MySQL/Redis、Docker、JWT 密钥的勾选状态（早已满足但没勾）；
+  前端测试缺口清单标注「部分已覆盖」，删掉已经自动化的两条
+- `docs/tasks.md`：MVP 判定里的测试数从 201/55 更新到 290/115
+
+**测试** 前端 115 个（新增 3 个：打卡页/改期页/事件详情的键盘高度抬高与落回）。
+
+---
+
 ## 依赖关系与建议顺序
 
 ```
@@ -1690,8 +1715,8 @@ T-001 ──► T-002 ──► T-003 ──► T-004 ──► T-005
 - [ ] 21:00 未完成能推送对方
 - [ ] 额度耗尽时降级站内且**不丢事件**
 - [x] 小程序页面全部可用（10 个页面）
-- [x] `mvn -q verify` 通过，覆盖率达标（201 个后端测试）
-- [x] `node miniprogram/test/index.js` 通过（55 个前端测试）
+- [x] `mvn -q verify` 通过，覆盖率达标（290 个后端测试）
+- [x] `node miniprogram/test/index.js` 通过（115 个前端测试）
 - [ ] `AGENTS.md` 全部红线通过自检
 
 > **当前差距**：前三条都是"两台手机 + 真 AppSecret + 真模板 id"才能验的，

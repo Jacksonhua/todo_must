@@ -50,14 +50,18 @@
     </view>
   </view>
 
-  <view wx:if="{{canInteract}}" class="footer-bar">
+  <view wx:if="{{canInteract}}" class="footer-bar" style="bottom: {{keyboardHeight}}px">
     <input
       class="input grow comment-input"
       placeholder="说点什么…"
       maxlength="255"
       value="{{content}}"
+      adjust-position="{{false}}"
+      cursor-spacing="24"
       bindinput="onContentInput"
       bindconfirm="onSubmit"
+      bindkeyboardheightchange="onKeyboardHeight"
+      bindblur="onCommentBlur"
     />
     <button
       class="btn {{confirmedAt ? 'btn-ghost' : 'btn-accent'}} comment-btn"

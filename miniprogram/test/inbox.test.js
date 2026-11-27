@@ -521,6 +521,17 @@ test('收件箱：看过了但没确认，仍然算待处理、仍然进角标',
   })
 })
 
+test('事件详情：键盘弹起时评论栏抬高，失焦落回', function () {
+  helpers.stubWx(function () {})
+  const page = helpers.instantiate(helpers.loadPage('../pages/event/event.js'))
+
+  page.onKeyboardHeight({ detail: { height: 300 } })
+  assertEqual(page.data.keyboardHeight, 300)
+
+  page.onCommentBlur()
+  assertEqual(page.data.keyboardHeight, 0)
+})
+
 // ---------- 工具 ----------
 
 function assertEqual(actual, expected) {

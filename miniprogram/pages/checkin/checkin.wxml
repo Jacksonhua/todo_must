@@ -1,4 +1,4 @@
-<view class="page">
+<view class="page checkin-page">
   <view class="hero checkin-hero fade-in">
     <view class="meta">{{dueLabel}}到期</view>
     <view class="display">{{title}}</view>
@@ -12,11 +12,18 @@
       placeholder="想说点什么吗？（可不填）"
       maxlength="255"
       value="{{note}}"
+      adjust-position="{{false}}"
+      cursor-spacing="24"
       bindinput="onNoteInput"
+      bindkeyboardheightchange="onKeyboardHeight"
+      bindblur="onInputBlur"
     />
 
     <view class="meta hint">打完卡会直接进明天那条目标，标题和清单在那里改。</view>
+  </view>
 
+  <!-- 固定底部：键盘弹起时整条栏顶到键盘上方 -->
+  <view class="fixed-actions" style="bottom: {{keyboardHeight}}px">
     <view class="btn-stack">
       <button
         class="btn btn-primary btn-block submit"

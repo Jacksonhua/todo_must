@@ -265,6 +265,25 @@ view, text, button, input, textarea {
   margin-top: 20rpx;
 }
 
+/*
+ * 固定底部操作区。页面自己监听键盘高度，把 bottom 顶到键盘上方（见各页 onKeyboardHeight）。
+ * 比让页面自动上推可靠：固定元素在部分机型上不会被 adjust-position 带上去。
+ */
+.fixed-actions {
+  position: fixed;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  padding: 16rpx 24rpx calc(16rpx + env(safe-area-inset-bottom));
+  background: rgba(255, 255, 255, 0.98);
+  box-shadow: 0 -8rpx 24rpx rgba(24, 30, 60, 0.06);
+  transition: bottom 0.15s ease;
+}
+
+.fixed-actions .btn-stack {
+  margin-top: 0;
+}
+
 /* 没包 .btn-stack、直接并排在卡片里的，也兜一下 */
 .card > .btn + .btn {
   margin-top: 24rpx;

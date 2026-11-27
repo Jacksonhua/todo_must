@@ -8,7 +8,9 @@ Page({
     dueDate: '',
     dueLabel: '',
     note: '',
-    submitting: false
+    submitting: false,
+    // 固定底栏离底部 = 键盘高度
+    keyboardHeight: 0
   },
 
   onLoad: function (query) {
@@ -25,6 +27,21 @@ Page({
 
   onNoteInput: function (e) {
     this.setData({ note: e.detail.value })
+  },
+
+  /** 键盘弹起时把底部按钮顶上去，别让键盘盖住。 */
+  onKeyboardHeight: function (e) {
+    var height = (e && e.detail && e.detail.height) || 0
+    if (height !== this.data.keyboardHeight) {
+      this.setData({ keyboardHeight: height })
+    }
+  },
+
+  /** 失焦兜底：个别机型不收 height=0 的事件。 */
+  onInputBlur: function () {
+    if (this.data.keyboardHeight !== 0) {
+      this.setData({ keyboardHeight: 0 })
+    }
   },
 
   onPostpone: function () {

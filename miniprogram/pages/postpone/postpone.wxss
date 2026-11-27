@@ -10,6 +10,15 @@
   margin: 8rpx 0;
 }
 
+/* 底部固定操作栏会盖住内容，留出高度 */
+.postpone-page {
+  padding-bottom: calc(260rpx + env(safe-area-inset-bottom));
+}
+
+.fixed-actions .submit {
+  margin-top: 0;
+}
+
 .picker {
   display: flex;
   align-items: center;

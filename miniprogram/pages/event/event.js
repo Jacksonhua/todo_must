@@ -20,6 +20,8 @@ Page({
     isMissed: false,
     // 补上后的未完成事件：还能评论，但不再确认（确认 = 授权一次订阅）
     superseded: false,
+    // 固定评论栏离底部 = 键盘高度
+    keyboardHeight: 0,
     supervisedNickname: '',
     avatarInitial: '',
     avatarBg: '',
@@ -86,6 +88,21 @@ Page({
 
   onContentInput: function (e) {
     this.setData({ content: e.detail.value })
+  },
+
+  /** 键盘弹起时把评论栏顶上去，别让键盘盖住。 */
+  onKeyboardHeight: function (e) {
+    var height = (e && e.detail && e.detail.height) || 0
+    if (height !== this.data.keyboardHeight) {
+      this.setData({ keyboardHeight: height })
+    }
+  },
+
+  /** 失焦兜底：个别机型不收 height=0 的事件。 */
+  onCommentBlur: function () {
+    if (this.data.keyboardHeight !== 0) {
+      this.setData({ keyboardHeight: 0 })
+    }
   },
 
   /**

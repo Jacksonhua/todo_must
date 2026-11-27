@@ -46,6 +46,8 @@
   padding: 20rpx 24rpx calc(20rpx + env(safe-area-inset-bottom));
   background: rgba(255, 255, 255, 0.96);
   box-shadow: 0 -8rpx 24rpx rgba(24, 30, 60, 0.06);
+  /* 键盘高度变化时平滑上移 */
+  transition: bottom 0.15s ease;
 }
 
 .comment-input {

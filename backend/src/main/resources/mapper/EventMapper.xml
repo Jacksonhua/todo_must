@@ -46,4 +46,17 @@
     UPDATE `event` SET `supervised_read_at` = NULL WHERE `id` = #{id}
   </update>
 
+  <!--
+    补打卡后，未确认的「未完成」事件不再需要处理 -> 标已读。
+    已确认的不动（监督者已经处理过），已读的也不重复写。
+  -->
+  <update id="markMissedReadIfUnconfirmed">
+    UPDATE `event`
+    SET `read_at` = #{readAt}
+    WHERE `goal_id` = #{goalId}
+      AND `type` = #{type}
+      AND `read_at` IS NULL
+      AND `confirmed_at` IS NULL
+  </update>
+
 </mapper>

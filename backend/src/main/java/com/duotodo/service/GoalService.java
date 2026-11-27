@@ -114,6 +114,10 @@ public class GoalService {
         event.setPushed(false);
         eventMapper.insert(event);
 
+        // 21:00 已经推过一次「未完成」：现在补上了，那条不再需要监督者处理。
+        // 只标已读，**不自动确认** —— 确认等于授权一次订阅，必须用户自己点。
+        eventMapper.markMissedReadIfUnconfirmed(goalId, EventType.NOT_COMPLETED.getCode(), now);
+
         // 打卡时写的那句心得也进留言流（事件详情仍读 completion.note，兼容历史数据）
         goalNoteService.appendCheckinNote(goalId, goal.getSupervisedId(), note);
 

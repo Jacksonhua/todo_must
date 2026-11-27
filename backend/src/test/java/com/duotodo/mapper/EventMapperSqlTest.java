@@ -110,6 +110,31 @@ class EventMapperSqlTest extends AbstractMapperSqlTest {
     }
 
     @Test
+    @DisplayName("补打卡：只把未确认的未完成事件标已读，已确认的不动")
+    void markMissedReadOnlyWhenUnconfirmed() {
+        long supervisedId = user("小A");
+        long supervisorId = user("小B");
+        relation(supervisedId, supervisorId, 0);
+        long first = goal(supervisedId, supervisorId, "背单词", "2026-11-14");
+        long firstEvent = event(supervisedId, supervisorId, EventType.NOT_COMPLETED.getCode(),
+                first, null, "2026-11-14 21:00:00", null);
+        long second = goal(supervisedId, supervisorId, "跑步", "2026-11-14");
+        long secondEvent = event(supervisedId, supervisorId, EventType.NOT_COMPLETED.getCode(),
+                second, null, "2026-11-14 21:00:00", "2026-11-14 21:30:00");
+
+        LocalDateTime readAt = LocalDateTime.of(2026, 11, 14, 22, 10);
+
+        assertThat(eventMapper.markMissedReadIfUnconfirmed(
+                first, EventType.NOT_COMPLETED.getCode(), readAt)).isEqualTo(1);
+        assertThat(eventMapper.selectById(firstEvent).getReadAt()).isEqualTo(readAt);
+
+        // 已确认过的那条不动
+        assertThat(eventMapper.markMissedReadIfUnconfirmed(
+                second, EventType.NOT_COMPLETED.getCode(), readAt)).isZero();
+        assertThat(eventMapper.selectById(secondEvent).getReadAt()).isNull();
+    }
+
+    @Test
     @DisplayName("标记已推送：pushed 从 0 变 1")
     void markPushed() {
         long supervisedId = user("小A");

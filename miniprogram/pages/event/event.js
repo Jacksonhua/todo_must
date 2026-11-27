@@ -17,6 +17,8 @@ Page({
     // 「未完成」事件后来补上了的时刻（只在这种情况下才有值）
     lateText: '',
     isMissed: false,
+    // 补上后的未完成事件：还能评论，但不再确认（确认 = 授权一次订阅）
+    superseded: false,
     supervisedNickname: '',
     avatarInitial: '',
     avatarBg: '',
@@ -40,16 +42,20 @@ Page({
       .get('/api/v1/events/' + this.data.eventId)
       .then(function (data) {
         var face = avatar.avatarOf(data.supervisedNickname, data.supervisedNickname)
+        var isMissed = data.type === 'NOT_COMPLETED'
+        var superseded = isMissed && !!data.goalCompletedAt
         self.setData({
           label: format.eventLabel(data.type, data.lateCompletion),
           /**
            * 按钮文案要跟事件类型对得上：
            *   完成   → 评论并确认（我认可你做到了，同意继续提醒）
            *   未完成 → 评论，并继续接收提醒（不是"认可你没做"）
+           *   补上后的未完成 → 只评论（那条提醒已经过期，不再补额度）
            * 两种都只弹一次微信授权、都只 +1 一次（后端条件更新保证）。
            */
-          confirmLabel: data.type === 'NOT_COMPLETED' ? '评论，并继续接收提醒' : '评论并确认',
-          isMissed: data.type === 'NOT_COMPLETED',
+          confirmLabel: superseded ? '评论' : (isMissed ? '评论，并继续接收提醒' : '评论并确认'),
+          isMissed: isMissed,
+          superseded: superseded,
           goalTitle: data.goalTitle,
           note: data.note,
           completedAt: data.completedAt ? format.timeLabel(data.completedAt) : '',
@@ -86,6 +92,9 @@ Page({
    *
    * <p>确认 = 再授权一次提醒，所以要弹微信订阅弹窗。但**已经确认过的事件不再弹** ——
    * 每条消息都弹一次会把用户逼疯。已经确认过的就只评论。
+   *
+   * <p>21:00 的「未完成」如果后来被补上了（superseded），只允许评论：
+   * 那条提醒已经过期，再确认就等于给一条无效提醒补额度。
    */
   onSubmit: function () {
     var self = this
@@ -97,12 +106,17 @@ Page({
     if (this.data.submitting) {
       return
     }
-    if (!this.data.content.trim() && !this.data.confirmedAt) {
+    var content = this.data.content.trim()
+    if (!content && this.data.superseded) {
+      wx.showToast({ title: '说点什么再发', icon: 'none' })
+      return
+    }
+    if (!content && !this.data.confirmedAt) {
       wx.showToast({ title: '说点什么，或者确认一下', icon: 'none' })
       return
     }
 
-    if (this.data.confirmedAt || !config.SUBSCRIBE_TEMPLATE_ID) {
+    if (this.data.confirmedAt || this.data.superseded || !config.SUBSCRIBE_TEMPLATE_ID) {
       this.doInteract(false)
       return
     }

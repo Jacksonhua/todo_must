@@ -241,6 +241,18 @@ class GoalServiceTest {
     }
 
     @Test
+    @DisplayName("补打卡：把未确认的未完成事件标成已读，不自动确认")
+    void completeResolvesUnconfirmedMissedEvent() {
+        when(goalMapper.selectById(100L)).thenReturn(activeGoal());
+
+        goalService.complete(SUPERVISED_ID, 100L, null, "跑步");
+
+        verify(eventMapper).markMissedReadIfUnconfirmed(100L, EventType.NOT_COMPLETED.getCode(), NOW);
+        // 确认 = 授权一次订阅，必须用户自己点，服务端不能代劳
+        verify(eventMapper, never()).confirmIfNotConfirmed(any(), any());
+    }
+
+    @Test
     @DisplayName("打卡：心得留空时存空字符串，不存 null")
     void completeWithoutNote() {
         when(goalMapper.selectById(100L)).thenReturn(activeGoal());

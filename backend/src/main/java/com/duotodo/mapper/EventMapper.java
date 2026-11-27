@@ -44,4 +44,14 @@ public interface EventMapper extends BaseMapper<Event> {
      * 监督者有了新评论/新确认 → 把被监督者那条"已读"清掉，重新变成未读。
      */
     int resetSupervisedRead(@Param("id") Long id);
+
+    /**
+     * 补打卡后，把同一目标下**还没确认**的「未完成」事件标成已读。
+     *
+     * <p>它已经不需要监督者处理了，但**不自动确认** —— 确认等于授权一次订阅，
+     * 必须用户自己点，服务端不能代劳。评论记录照常保留。
+     */
+    int markMissedReadIfUnconfirmed(@Param("goalId") Long goalId,
+                                    @Param("type") int type,
+                                    @Param("readAt") java.time.LocalDateTime readAt);
 }

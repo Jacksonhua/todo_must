@@ -158,8 +158,13 @@ public class EventService {
             commented = true;
         }
 
+        // 21:00 那条「未完成」已经被同一目标后来的补打卡结案：
+        // 监督者还可以评论，但**不再确认**（确认 = 授权一次订阅，不该给过期的提醒补额度）
+        boolean resolvedMissed = event.getType() == EventType.NOT_COMPLETED
+                && isGoalCompleted(event.getGoalId());
+
         boolean confirmed = false;
-        if (granted && eventMapper.confirmIfNotConfirmed(eventId, now) > 0) {
+        if (!resolvedMissed && granted && eventMapper.confirmIfNotConfirmed(eventId, now) > 0) {
             // 抢到了确认权 → 授予订阅方一次额度
             relationMapper.incrementQuota(event.getSupervisedId(), event.getSupervisorId());
             confirmed = true;
@@ -179,6 +184,11 @@ public class EventService {
     private Integer currentQuota(Event event) {
         Relation relation = relationMapper.selectByPair(event.getSupervisedId(), event.getSupervisorId());
         return relation == null ? null : relation.getRemainingCount();
+    }
+
+    private boolean isGoalCompleted(Long goalId) {
+        Goal goal = goalMapper.selectById(goalId);
+        return goal != null && goal.getCompletedAt() != null;
     }
 
     /**

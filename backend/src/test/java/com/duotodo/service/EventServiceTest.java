@@ -364,6 +364,27 @@ class EventServiceTest {
     }
 
     @Test
+    @DisplayName("评论/确认：补上后的未完成事件可以评论，但不再确认")
+    void interactDoesNotConfirmResolvedMissedEvent() {
+        Event missed = event();
+        missed.setType(EventType.NOT_COMPLETED);
+        when(eventMapper.selectById(EVENT_ID)).thenReturn(missed);
+        Goal completed = goal();
+        completed.setCompletedAt(NOW);
+        when(goalMapper.selectById(GOAL_ID)).thenReturn(completed);
+        when(relationMapper.selectByPair(SUPERVISED_ID, USER_ID)).thenReturn(relation(1));
+
+        InteractionResult result = eventService.interact(USER_ID, EVENT_ID, "下次早点", true);
+
+        // 评论照写
+        verify(commentMapper).insert(any(Comment.class));
+        // 但不再确认：确认 = 授权一次订阅，过期的提醒不给补额度
+        assertThat(result.confirmed()).isFalse();
+        verify(eventMapper, never()).confirmIfNotConfirmed(any(), any());
+        verify(relationMapper, never()).incrementQuota(any(), any());
+    }
+
+    @Test
     @DisplayName("评论/确认：没写内容也没确认成功 → 不重置已读")
     void interactDoesNotResetWhenNothingHappened() {
         when(eventMapper.selectById(EVENT_ID)).thenReturn(event());

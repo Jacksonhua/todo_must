@@ -18,16 +18,39 @@ function page(data) {
 }
 
 function tickablePage(items) {
+  // 这些用例只关心勾选本身，把 canCheckIn 关掉，避免触发自动跳打卡
   return page({
     goalId: '100',
-    goal: { id: 100, canTickItems: true, canEditItems: true, canCheckIn: true },
+    goal: { id: 100, canTickItems: true, canEditItems: true, canCheckIn: false },
     items: items
   })
 }
 
+function checkinPage(items, extra) {
+  var p = page(Object.assign({
+    goalId: '100',
+    goal: {
+      id: 100,
+      title: '背单词',
+      dueDate: '2026-11-27',
+      canTickItems: true,
+      canEditItems: true,
+      canCheckIn: true
+    },
+    items: items
+  }, extra || {}))
+  p._visible = true
+  p._checkinDelay = 0
+  p._ticking = 0
+  p._goingToCheckin = false
+  p._checkinScheduled = false
+  p._checkinTimer = null
+  return p
+}
+
 test('目标详情：勾一项只提交 done=true', function () {
   const requests = []
-  helpers.stubWx(function (options) {
+  const state = helpers.stubWx(function (options) {
     requests.push(options)
     options.success({ data: { code: 0, data: { id: 500, done: true } } })
   })
@@ -39,6 +62,9 @@ test('目标详情：勾一项只提交 done=true', function () {
     assert.equal(requests[0].method, 'PATCH')
     assert.ok(requests[0].url.indexOf('/goals/100/items/500') > 0)
     assert.deepEqual(requests[0].data, { done: true })
+    // canCheckIn=false，勾完也不能自动跳
+    assert.equal(state.toast, null)
+    assert.equal(state.navigateUrl, null)
   })
 })
 
@@ -104,6 +130,102 @@ test('目标详情：自己留言的气泡下面有未读/已读', function () {
     '已读/未读只在自己写的留言上显示，不能漏到对方的气泡'
   )
   assert.ok(wxml.indexOf('{{item.timeText}}') > 0, '留言必须显示格式化后的时间')
+})
+
+test('目标详情：勾完最后一项先提示再跳打卡页', function () {
+  const state = helpers.stubWx(function (options) {
+    options.success({ data: { code: 0, data: { id: 501, done: true } } })
+  })
+  const p = checkinPage([
+    { id: 500, title: 'A', done: true },
+    { id: 501, title: 'B', done: false }
+  ])
+
+  return p.onTick({ currentTarget: { dataset: { id: 501 } } }).then(function () {
+    assert.equal(state.toast.title, '都勾完了，去打卡')
+    assert.ok(p._checkinTimer, '应该已经安排跳转')
+    return new Promise(function (resolve) {
+      setTimeout(resolve, 10)
+    })
+  }).then(function () {
+    assert.ok(
+      state.navigateUrl.indexOf('/pages/checkin/checkin') === 0,
+      '最后一项勾完应该进打卡页'
+    )
+    assert.ok(state.navigateUrl.indexOf('goalId=100') > 0)
+  })
+})
+
+test('目标详情：只勾一部分不跳打卡页', function () {
+  const state = helpers.stubWx(function (options) {
+    options.success({ data: { code: 0, data: { id: 500, done: true } } })
+  })
+  const p = checkinPage([
+    { id: 500, title: 'A', done: false },
+    { id: 501, title: 'B', done: false }
+  ])
+
+  return p.onTick({ currentTarget: { dataset: { id: 500 } } }).then(function () {
+    assert.equal(state.toast, null)
+    assert.equal(state.navigateUrl, null)
+    assert.equal(p._checkinScheduled, false)
+  })
+})
+
+test('目标详情：勾选失败不跳打卡页', function () {
+  const state = helpers.stubWx(function (options) {
+    options.fail(new Error('network'))
+  })
+  const p = checkinPage([{ id: 500, title: 'A', done: false }])
+
+  return p.onTick({ currentTarget: { dataset: { id: 500 } } }).then(function () {
+    assert.equal(p.data.items[0].done, false)
+    assert.equal(state.navigateUrl, null)
+    assert.equal(p._checkinScheduled, false)
+  })
+})
+
+test('目标详情：有未勾项时去打卡先确认', function () {
+  const state = helpers.stubWx(function () {})
+  const p = checkinPage([
+    { id: 500, title: 'A', done: true },
+    { id: 501, title: 'B', done: false }
+  ])
+
+  p.onCheckIn()
+
+  assert.equal(state.navigateUrl, null)
+  assert.equal(state.modal.title, '确定现在打卡？')
+  assert.equal(state.modal.content, '还有 1 项没完成，打卡后它们不会自动完成。')
+  assert.equal(state.modal.cancelText, '回去勾')
+  assert.equal(state.modal.confirmText, '确定打卡')
+
+  state.modal.success({ confirm: false })
+  assert.equal(state.navigateUrl, null)
+
+  p.onCheckIn()
+  state.modal.success({ confirm: true })
+  assert.ok(state.navigateUrl.indexOf('/pages/checkin/checkin') === 0)
+})
+
+test('目标详情：全部勾完点去打卡直接跳', function () {
+  const state = helpers.stubWx(function () {})
+  const p = checkinPage([{ id: 500, title: 'A', done: true }])
+
+  p.onCheckIn()
+
+  assert.equal(state.modal, null)
+  assert.ok(state.navigateUrl.indexOf('/pages/checkin/checkin') === 0)
+})
+
+test('目标详情：没有子项点去打卡直接跳', function () {
+  const state = helpers.stubWx(function () {})
+  const p = checkinPage([])
+
+  p.onCheckIn()
+
+  assert.equal(state.modal, null)
+  assert.ok(state.navigateUrl.indexOf('/pages/checkin/checkin') === 0)
 })
 
 module.exports = cases

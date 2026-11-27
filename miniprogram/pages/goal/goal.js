@@ -1,8 +1,9 @@
 const request = require('../../utils/request.js')
 const format = require('../../utils/format.js')
 const noteSync = require('./note-sync.js')
+const checkinFlow = require('./checkin-flow.js')
 
-Page(Object.assign({}, noteSync.mixin, {
+Page(Object.assign({}, noteSync.mixin, checkinFlow.mixin, {
   data: {
     goalId: '',
     loading: true,
@@ -30,6 +31,10 @@ Page(Object.assign({}, noteSync.mixin, {
     var goalId = (query && query.goalId) || ''
     var self = this
     this._visible = false
+    this._ticking = 0
+    this._goingToCheckin = false
+    this._checkinScheduled = false
+    this._checkinTimer = null
     this.setData({ goalId: goalId })
     this.initNoteSync(goalId, function (notes) {
       // 页面已经隐藏/卸载时不要再 setData（小程序会告警，数据也没人看）
@@ -40,6 +45,12 @@ Page(Object.assign({}, noteSync.mixin, {
   },
 
   onShow: function () {
+    this._goingToCheckin = false
+    this._checkinScheduled = false
+    if (this._checkinTimer) {
+      clearTimeout(this._checkinTimer)
+      this._checkinTimer = null
+    }
     this._visible = true
     this.load()
   },
@@ -83,44 +94,6 @@ Page(Object.assign({}, noteSync.mixin, {
   onRetry: function () {
     this.setData({ loading: true, failed: false })
     this.load()
-  },
-
-  // ---------- 勾选 ----------
-
-  /**
-   * 勾一项。**单向**：勾上之后不能取消。
-   *
-   * <p>「做完了」是既成事实，不是开关。模板里已完成项压根不绑这个事件，
-   * 这里再兜一层：已完成的直接忽略，请求也只发 {@code done: true}。
-   */
-  onTick: function (e) {
-    var self = this
-    var itemId = e.currentTarget.dataset.id
-    if (!this.data.goal || !this.data.goal.canTickItems) {
-      return Promise.resolve()
-    }
-
-    var item = this.data.items.filter(function (it) {
-      return it.id === itemId
-    })[0]
-    if (!item || item.done) {
-      return Promise.resolve()
-    }
-
-    // 先改本地，失败再回滚 —— 勾选要立刻有反馈
-    var items = this.data.items.map(function (it) {
-      return it.id === itemId ? Object.assign({}, it, { done: true }) : it
-    })
-    this.setData({ items: items })
-
-    return request
-      .patch('/api/v1/goals/' + this.data.goalId + '/items/' + itemId, { done: true })
-      .catch(function () {
-        var restored = self.data.items.map(function (it) {
-          return it.id === itemId ? Object.assign({}, it, { done: false }) : it
-        })
-        self.setData({ items: restored })
-      })
   },
 
   // ---------- 编辑清单 ----------
@@ -277,23 +250,5 @@ Page(Object.assign({}, noteSync.mixin, {
       .catch(function () {
         self.setData({ sendingNote: false })
       })
-  },
-
-  // ---------- 打卡 ----------
-
-  onCheckIn: function () {
-    var goal = this.data.goal
-    if (!goal || !goal.canCheckIn) {
-      return
-    }
-    wx.navigateTo({
-      url:
-        '/pages/checkin/checkin?goalId=' +
-        goal.id +
-        '&title=' +
-        encodeURIComponent(goal.title) +
-        '&dueDate=' +
-        goal.dueDate
-    })
   }
 }))

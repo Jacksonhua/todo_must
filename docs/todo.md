@@ -212,6 +212,10 @@
 - **双向通知 + 按用户额度 + 推迟只能 +1 天** —— 设计见
   [`superpowers/specs/2026-11-28-bidirectional-notification-design.md`](./superpowers/specs/2026-11-28-bidirectional-notification-design.md)
   （先不实现；拆分任务后再执行）
+- **连胜 / 豁免 / 缺卡断关系 / 关系代次** —— 设计见
+  [`superpowers/specs/2026-11-28-streak-break-design.md`](./superpowers/specs/2026-11-28-streak-break-design.md)
+  （先不实现；与上面的双向通知一起拆任务。`relation` 要从复合主键改成自增 `id`，
+  关系表全部挂 `relation_id`，是一次大迁移）
 
 ---
 

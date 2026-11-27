@@ -71,6 +71,16 @@ public class EventService {
     }
 
     /**
+     * 收件箱角标：我作为监督者还没确认的待处理事件数。
+     *
+     * <p>按「待处理」算，不是按「未读」—— 看过了但没确认，仍然是有事没做完。
+     */
+    public int pendingCount(Long userId) {
+        return eventMapper.countPending(userId,
+                EventType.COMPLETED.getCode(), EventType.NOT_COMPLETED.getCode());
+    }
+
+    /**
      * 事件详情。**段内双方都能看**：监督者看完要评论/确认，被监督者看完只是读。
      *
      * <p>{@code canInteract} 只有监督者为 true —— 被监督者不能给自己确认、也不能

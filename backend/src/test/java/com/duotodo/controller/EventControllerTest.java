@@ -85,6 +85,18 @@ class EventControllerTest extends AbstractControllerTest {
     }
 
     @Test
+    @DisplayName("角标：待处理 + 对方回应未读")
+    void badgeReturnsCounts() throws Exception {
+        when(eventService.pendingCount(9L)).thenReturn(2);
+        when(feedbackService.unreadCount(9L)).thenReturn(1);
+
+        mockMvc.perform(get("/api/v1/events/badge").header("Authorization", "Bearer good-token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.pendingCount").value(2))
+                .andExpect(jsonPath("$.data.feedbackUnreadCount").value(1));
+    }
+
+    @Test
     @DisplayName("事件详情：返回目标、心得与评论")
     void detailReturnsEvent() throws Exception {
         when(eventService.detail(9L, 300L)).thenReturn(new EventDetailView(300L, EventType.COMPLETED,

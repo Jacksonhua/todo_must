@@ -6,6 +6,7 @@ const auth = require('../../utils/auth.js')
 const session = require('../../utils/session.js')
 const uploader = require('../../utils/upload.js')
 const view = require('./view.js')
+const badge = require('../../utils/badge.js')
 
 const DEFAULT_NICKNAME = '微信用户'
 const PROFILE_SKIP_PREFIX = 'profile_skipped_'
@@ -41,6 +42,8 @@ Page({
       todayLabel: format.dateLabel(now),
       greeting: view.greetingOf(now.getHours())
     })
+    // 切回首页也刷一次角标，别等进收件箱才知道有事
+    badge.refresh()
 
     if (!auth.isLoggedIn()) {
       this.setData({ loading: false, failed: false, needLogin: true })

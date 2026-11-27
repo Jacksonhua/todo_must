@@ -2,6 +2,7 @@ const request = require('../../utils/request.js')
 const config = require('../../config.js')
 const format = require('../../utils/format.js')
 const avatar = require('../../utils/avatar.js')
+const badge = require('../../utils/badge.js')
 
 Page({
   data: {
@@ -144,6 +145,8 @@ Page({
         } else {
           wx.showToast({ title: '已评论', icon: 'success' })
         }
+        // 确认后待处理少一条，角标马上更新
+        badge.refresh()
         self.load()
       })
       .catch(function () {

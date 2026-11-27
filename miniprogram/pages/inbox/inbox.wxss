@@ -6,15 +6,16 @@
   position: relative;
 }
 
-/* 需要监督者处理：加边框 + 淡品牌底色，一眼能看出来 */
+/* 需要监督者处理：粗边框 + 品牌底色 + 投影，和普通卡片明显区分 */
 .event-item.pending {
-  border: 2rpx solid rgba(91, 108, 255, 0.45);
-  background: linear-gradient(180deg, #f6f7ff 0%, #ffffff 60%);
+  border: 3rpx solid var(--brand);
+  background: linear-gradient(180deg, #f5f7ff 0%, #ffffff 55%);
+  box-shadow: 0 10rpx 28rpx rgba(91, 108, 255, 0.16);
 }
 
 .pill-pending {
-  background: var(--brand-soft);
-  color: var(--brand);
+  background: var(--brand);
+  color: #ffffff;
   font-weight: 600;
 }
 

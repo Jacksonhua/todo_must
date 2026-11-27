@@ -1,6 +1,7 @@
 const request = require('../../utils/request.js')
 const format = require('../../utils/format.js')
 const avatar = require('../../utils/avatar.js')
+const badge = require('../../utils/badge.js')
 
 Page({
   data: {
@@ -59,20 +60,15 @@ Page({
       })
   },
 
-  /** 未读数放到 tabBar 上，两个视角合起来算。 */
+  /** 角标 = 待处理 + 对方回应未读（**不是按未读算**：看过但没确认还是要处理） */
   updateBadge: function (list, feedback) {
-    var inboxUnread = list.filter(function (item) {
-      return !item.readAt
+    var pending = list.filter(function (item) {
+      return item.pending
     }).length
     var feedbackUnread = feedback.filter(function (item) {
       return item.unread
     }).length
-    var unread = inboxUnread + feedbackUnread
-    if (unread > 0) {
-      wx.setTabBarBadge({ index: 1, text: unread > 99 ? '99+' : String(unread) })
-    } else {
-      wx.removeTabBarBadge({ index: 1 })
-    }
+    badge.set(pending + feedbackUnread)
   },
 
   onOpen: function (e) {

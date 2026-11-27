@@ -187,6 +187,9 @@ require('./checkin.test.js').forEach(function (item) {
 require('./goal.test.js').forEach(function (item) {
   cases.push(item)
 })
+require('./badge.test.js').forEach(function (item) {
+  cases.push(item)
+})
 require('./note-sync.test.js').forEach(function (item) {
   cases.push(item)
 })

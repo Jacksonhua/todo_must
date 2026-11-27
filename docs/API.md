@@ -181,6 +181,12 @@ GET  /events/feedback?size=50
   // 按最近一次回应倒序；supervisedReadAt = null 表示未读
   // 监督者评论/确认后，这一列会被重置为 null
 
+GET  /events/badge
+  → data: { pendingCount, feedbackUnreadCount }
+  // 收件箱 tab 角标：待处理（我是监督者、还没确认的）+ 对方回应未读
+  // **不是未读数**：看过了但没确认，仍然算待处理。
+  // 21:00 判未完成、后来被补打卡结案的那条不算。
+
 GET  /events/{eventId}
   → data: { id, type, goalTitle, note, completedAt, createdAt, confirmedAt,
             supervisedNickname, supervisedAvatarUrl, canInteract,

@@ -41,6 +41,21 @@ public interface EventMapper extends BaseMapper<Event> {
                                          @Param("limit") int limit);
 
     /**
+     * 我作为监督者**还没确认**的待处理事件数（收件箱角标）。
+     *
+     * <p>不含：已确认的；21:00 判未完成、后来被补打卡结案的那条（`goal.completed_at`
+     * 非空）；中性的改期记录。
+     */
+    int countPending(@Param("supervisorId") Long supervisorId,
+                     @Param("completedType") int completedType,
+                     @Param("notCompletedType") int notCompletedType);
+
+    /**
+     * 我作为被监督者**还没读**的「对方回应」数。
+     */
+    int countFeedbackUnread(@Param("supervisedId") Long supervisedId);
+
+    /**
      * 监督者有了新评论/新确认 → 把被监督者那条"已读"清掉，重新变成未读。
      */
     int resetSupervisedRead(@Param("id") Long id);

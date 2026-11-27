@@ -154,6 +154,15 @@ class EventServiceTest {
         assertThat(eventService.inbox(USER_ID, true, 1, 20).getList().get(0).lateCompletion()).isFalse();
     }
 
+    @Test
+    @DisplayName("角标：待处理数按「未确认」算，类型码交给 SQL")
+    void pendingCountPassesTypeCodes() {
+        when(eventMapper.countPending(USER_ID, EventType.COMPLETED.getCode(),
+                EventType.NOT_COMPLETED.getCode())).thenReturn(3);
+
+        assertThat(eventService.pendingCount(USER_ID)).isEqualTo(3);
+    }
+
     // ---------- 详情 ----------
 
     @Test

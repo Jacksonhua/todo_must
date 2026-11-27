@@ -135,6 +135,61 @@ class EventMapperSqlTest extends AbstractMapperSqlTest {
     }
 
     @Test
+    @DisplayName("角标待处理：只算未确认的完成/未完成，结案和改期不算")
+    void countPendingOnlyActionable() {
+        long supervisedId = user("小A");
+        long supervisorId = user("小B");
+        relation(supervisedId, supervisorId, 0);
+
+        long first = goal(supervisedId, supervisorId, "完成", "2026-11-14");
+        event(supervisedId, supervisorId, EventType.COMPLETED.getCode(), first, null,
+                "2026-11-14 10:00:00", null);
+        long second = goal(supervisedId, supervisorId, "未完成", "2026-11-14");
+        event(supervisedId, supervisorId, EventType.NOT_COMPLETED.getCode(), second, null,
+                "2026-11-14 21:00:00", null);
+        long confirmed = goal(supervisedId, supervisorId, "已确认", "2026-11-14");
+        event(supervisedId, supervisorId, EventType.COMPLETED.getCode(), confirmed, null,
+                "2026-11-13 10:00:00", "2026-11-13 11:00:00");
+        long madeUp = goal(supervisedId, supervisorId, "补上了", "2026-11-14");
+        jdbc.update("UPDATE `goal` SET `completed_at` = ? WHERE `id` = ?",
+                java.sql.Timestamp.valueOf("2026-11-14 22:10:00"), madeUp);
+        event(supervisedId, supervisorId, EventType.NOT_COMPLETED.getCode(), madeUp, null,
+                "2026-11-14 21:00:00", null);
+        long postponed = goal(supervisedId, supervisorId, "改期", "2026-11-14");
+        event(supervisedId, supervisorId, EventType.POSTPONED.getCode(), postponed, null,
+                "2026-11-14 12:00:00", null);
+
+        assertThat(eventMapper.countPending(supervisorId,
+                EventType.COMPLETED.getCode(), EventType.NOT_COMPLETED.getCode())).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("角标对方回应：确认过或有评论、且被监督者还没读的才计数")
+    void countFeedbackUnreadOnlyUnreadResponses() {
+        long supervisedId = user("小A");
+        long supervisorId = user("小B");
+        relation(supervisedId, supervisorId, 0);
+
+        long first = goal(supervisedId, supervisorId, "A", "2026-11-14");
+        event(supervisedId, supervisorId, EventType.COMPLETED.getCode(), first, null,
+                "2026-11-14 10:00:00", "2026-11-14 11:00:00");
+        long second = goal(supervisedId, supervisorId, "B", "2026-11-14");
+        long commented = event(supervisedId, supervisorId, EventType.NOT_COMPLETED.getCode(), second, null,
+                "2026-11-14 21:00:00", null);
+        comment(commented, supervisorId, "加油", "2026-11-14 21:10:00");
+        long third = goal(supervisedId, supervisorId, "C", "2026-11-14");
+        long read = event(supervisedId, supervisorId, EventType.COMPLETED.getCode(), third, null,
+                "2026-11-13 10:00:00", "2026-11-13 11:00:00");
+        jdbc.update("UPDATE `event` SET `supervised_read_at` = ? WHERE `id` = ?",
+                java.sql.Timestamp.valueOf("2026-11-13 11:05:00"), read);
+        long fourth = goal(supervisedId, supervisorId, "D", "2026-11-14");
+        event(supervisedId, supervisorId, EventType.COMPLETED.getCode(), fourth, null,
+                "2026-11-12 10:00:00", null);
+
+        assertThat(eventMapper.countFeedbackUnread(supervisedId)).isEqualTo(2);
+    }
+
+    @Test
     @DisplayName("标记已推送：pushed 从 0 变 1")
     void markPushed() {
         long supervisedId = user("小A");

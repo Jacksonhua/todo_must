@@ -84,7 +84,7 @@ test('收件箱：监督者的回应出现在「对方回应」里，并计入�
       })
       return
     }
-    // 待处理那条已经读过了，角标不应该算它
+    // 待办那条已经确认过了，角标不该算它
     options.success({
       data: {
         code: 0,
@@ -98,7 +98,7 @@ test('收件箱：监督者的回应出现在「对方回应」里，并计入�
               note: '',
               createdAt: '2026-11-14T09:00:00',
               readAt: '2026-11-14T09:05:00',
-              confirmedAt: null,
+              confirmedAt: '2026-11-14T09:06:00',
               supervisedNickname: '小红'
             }
           ]
@@ -369,7 +369,7 @@ test('事件详情：未完成事件的按钮是「评论，并继续接收提�
 })
 
 test('收件箱：21 点后补打卡 —— 完成标「补打卡了」，未完成带「后来补上了」', function () {
-  helpers.stubWx(function (options) {
+  const state = helpers.stubWx(function (options) {
     if (options.url.indexOf('/api/v1/events/feedback') > 0) {
       options.success({ data: { code: 0, data: [] } })
       return
@@ -420,6 +420,8 @@ test('收件箱：21 点后补打卡 —— 完成标「补打卡了」，未完
     assertEqual(page.data.list[0].pending, false)
     assertEqual(page.data.list[1].superseded, false)
     assertEqual(page.data.list[1].pending, true)
+    // 角标按「待处理」算，不是按未读：结案那条不占角标
+    assertEqual(state.tabBadge.text, '1')
   })
 })
 
@@ -479,6 +481,44 @@ test('事件详情：补上后的未完成事件只评论 —— 不弹订阅、
       assertEqual(post.data.content, '下次早点')
       config.SUBSCRIBE_TEMPLATE_ID = original
     })
+})
+
+test('收件箱：看过了但没确认，仍然算待处理、仍然进角标', function () {
+  const state = helpers.stubWx(function (options) {
+    if (options.url.indexOf('/api/v1/events/feedback') > 0) {
+      options.success({ data: { code: 0, data: [] } })
+      return
+    }
+    options.success({
+      data: {
+        code: 0,
+        data: {
+          total: 1,
+          list: [
+            {
+              id: 300,
+              type: 'COMPLETED',
+              goalTitle: '背单词',
+              note: '',
+              createdAt: '2026-11-14T10:00:00',
+              readAt: '2026-11-14T10:05:00',
+              confirmedAt: null,
+              goalCompletedAt: '2026-11-14T10:00:00',
+              lateCompletion: false,
+              supervisedNickname: '小红'
+            }
+          ]
+        }
+      }
+    })
+  })
+  const page = helpers.instantiate(helpers.loadPage('../pages/inbox/inbox.js'))
+
+  return page.load().then(function () {
+    assertEqual(page.data.list[0].pending, true)
+    // 已读 ≠ 处理完：没确认就还得进角标
+    assertEqual(state.tabBadge.text, '1')
+  })
 })
 
 // ---------- 工具 ----------

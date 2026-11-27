@@ -30,6 +30,13 @@ public class FeedbackService {
     private final EventLookups lookups;
 
     /**
+     * 收件箱角标：我作为被监督者还没读的「对方回应」数。
+     */
+    public int unreadCount(Long userId) {
+        return eventMapper.countFeedbackUnread(userId);
+    }
+
+    /**
      * 不做分页：一个关系里被回应过的事件本来就不多，一次取 50 条足够。
      * 真要做分页，得先按回应时间排序再切页，否则页码会乱。
      */

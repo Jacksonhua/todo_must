@@ -2,6 +2,7 @@ package com.duotodo.controller;
 
 import com.duotodo.common.PageResult;
 import com.duotodo.common.R;
+import com.duotodo.dto.BadgeView;
 import com.duotodo.dto.EventDetailView;
 import com.duotodo.dto.EventSummaryView;
 import com.duotodo.dto.FeedbackView;
@@ -62,6 +63,15 @@ public class EventController {
             @RequestParam(defaultValue = "50") @Min(1) @Max(MAX_SIZE) int size,
             @AuthenticationPrincipal LoginUser user) {
         return R.ok(feedbackService.feedback(user.userId(), size));
+    }
+
+    /**
+     * 收件箱角标：待处理（未确认）+ 对方回应未读。
+     */
+    @GetMapping("/badge")
+    public R<BadgeView> badge(@AuthenticationPrincipal LoginUser user) {
+        return R.ok(new BadgeView(eventService.pendingCount(user.userId()),
+                feedbackService.unreadCount(user.userId())));
     }
 
     /**

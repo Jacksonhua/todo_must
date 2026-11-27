@@ -95,6 +95,14 @@ class FeedbackServiceTest {
         verify(sysUserMapper, never()).selectList(any());
     }
 
+    @Test
+    @DisplayName("角标：对方回应未读数")
+    void unreadCount() {
+        when(eventMapper.countFeedbackUnread(SUPERVISED_ID)).thenReturn(2);
+
+        assertThat(service.unreadCount(SUPERVISED_ID)).isEqualTo(2);
+    }
+
     private Event event() {
         Event event = new Event();
         event.setId(EVENT_ID);

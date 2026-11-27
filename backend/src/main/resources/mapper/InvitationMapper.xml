@@ -8,4 +8,11 @@
     WHERE `code` = #{code} AND `used_by` IS NULL
   </update>
 
+  <!-- 只删「过期 + 没人接受」的；用过的邀请码是历史，不删 -->
+  <delete id="deleteExpiredUnused">
+    DELETE FROM `invitation`
+    WHERE `used_by` IS NULL
+      AND `expires_at` &lt; #{now}
+  </delete>
+
 </mapper>

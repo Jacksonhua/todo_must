@@ -3,6 +3,7 @@ package com.duotodo.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.duotodo.common.AppProperties;
@@ -139,6 +140,16 @@ class InvitationServiceTest {
         assertThat(view.nickname()).isEqualTo("小明");
         assertThat(view.avatarUrl()).isEqualTo("http://avatar");
         assertThat(view.goalTitle()).isEqualTo("背单词");
+    }
+
+    @Test
+    @DisplayName("清理过期邀请码：调 mapper，返回删除数")
+    void cleanupExpired() {
+        when(invitationMapper.deleteExpiredUnused(NOW)).thenReturn(3);
+
+        assertThat(invitationService.cleanupExpired()).isEqualTo(3);
+
+        verify(invitationMapper).deleteExpiredUnused(NOW);
     }
 
     @Test

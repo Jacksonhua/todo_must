@@ -121,10 +121,12 @@
 
 ### CI
 
-- [ ] **GitHub Actions** —— 后端 `mvn -q verify` + 前端 `node miniprogram/test/index.js`，两个都必须过
+- [x] **GitHub Actions** —— 后端 `mvn -q verify` + 前端 `node miniprogram/test/index.js`，两个都必须过
       *怎么验*：推一个故意写坏的提交，CI 红
+      已加 `.github/workflows/ci.yml`；默认用 H2，不挂 MySQL/Redis
 
-- [ ] **JaCoCo 覆盖率门禁接进 CI**（pom 里已经配了，别只在本地生效）
+- [x] **JaCoCo 覆盖率门禁接进 CI**（pom 里已经配了，别只在本地生效）
+      —— `mvn verify` 里的 `jacoco:check` 就是门禁，CI 直接跑它
 
 ### 文档
 

@@ -18,7 +18,9 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 邀请码的生成与查询。
@@ -110,6 +112,22 @@ public class InvitationService {
                 inviter == null ? "" : avatarUrlResolver.toAbsolute(inviter.getAvatarUrl()),
                 invitation.getGoalTitle(),
                 invitation.getExpiresAt());
+    }
+
+    /**
+     * 清理「过期 + 没人接受」的邀请码。
+     *
+     * <p>用过的邀请码是历史（谁在什么时候接受了谁的邀请），**不删**。
+     * 每天 03:00 跑一次（{@code app.schedule.invitation-cleanup-cron}）。
+     */
+    @Scheduled(cron = "${app.schedule.invitation-cleanup-cron}")
+    @Transactional(rollbackFor = Exception.class)
+    public int cleanupExpired() {
+        int deleted = invitationMapper.deleteExpiredUnused(now());
+        if (deleted > 0) {
+            log.info("清理过期邀请码 {} 条", deleted);
+        }
+        return deleted;
     }
 
     /**

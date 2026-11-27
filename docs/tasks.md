@@ -1681,6 +1681,32 @@ H2 新增 `push_log` 落库/枚举映射；清理顺序补了 `push_log`）。
 
 ---
 
+### ☑ T-054 CI 接到 GitHub Actions + 过期邀请码清理
+
+**背景** `docs/todo.md` P1 里还挂着「CI」和「数据清理」。
+
+**CI**
+
+- 新增 `.github/workflows/ci.yml`：
+  - 后端 `mvn -B verify`（JDK 17 + Maven 缓存）
+  - 前端 `node miniprogram/test/index.js`（Node 20）
+- 默认测试用 H2，**CI 不需要 MySQL / Redis**
+- `mvn verify` 里的 `jacoco:check` 就是覆盖率门禁，CI 顺带跑了
+- 仓库还没 remote，推上去之后才生效
+
+**过期邀请码清理**
+
+- `invitation` 只删「`used_by IS NULL` 且 `expires_at < now`」的；
+  **用过的邀请码是历史，不删**
+- `InvitationService.cleanupExpired()`：`@Scheduled(cron = ${app.schedule.invitation-cleanup-cron})`
+  + `@Transactional`
+- 默认每天 03:00（`application.yml`）
+- H2 测试覆盖 SQL：过期未用 / 过期已用 / 未过期 三种，只删第一种
+
+**测试** 后端 292 个（新增 2 个：service 调用 + H2 清理 SQL），前端 115 个。
+
+---
+
 ## 依赖关系与建议顺序
 
 ```
@@ -1715,7 +1741,7 @@ T-001 ──► T-002 ──► T-003 ──► T-004 ──► T-005
 - [ ] 21:00 未完成能推送对方
 - [ ] 额度耗尽时降级站内且**不丢事件**
 - [x] 小程序页面全部可用（10 个页面）
-- [x] `mvn -q verify` 通过，覆盖率达标（290 个后端测试）
+- [x] `mvn -q verify` 通过，覆盖率达标（292 个后端测试）
 - [x] `node miniprogram/test/index.js` 通过（115 个前端测试）
 - [ ] `AGENTS.md` 全部红线通过自检
 

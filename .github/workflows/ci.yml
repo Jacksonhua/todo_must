@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  backend:
+    name: 后端（单元 + SQL 测试 + JaCoCo）
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      # 默认 verify 用内存 H2，不需要 MySQL / Redis。
+      # 要真 MySQL 的并发集成测试（-Pintegration）不在这里跑，见 docs/workflow.md。
+      - run: mvn -B verify
+
+  frontend:
+    name: 小程序（零依赖测试）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - run: node miniprogram/test/index.js

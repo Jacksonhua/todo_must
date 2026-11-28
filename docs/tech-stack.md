@@ -96,7 +96,7 @@ GET /api/v1/events?page=1&size=20
 
 - 「确认授权」等"加分"操作，用**带条件的原子更新**（`WHERE confirmed_at IS NULL`）保证只生效一次。
 - 「打卡」用 `completion.uk_goal`（一条目标只能打卡一次）保证。
-- 「21:00 扫描」用 `event.uk_goal_type` 保证。
+- 「21:00 扫描」用 `event.uk_goal_type_receiver` 保证（每个收件人一条）。
 
 ### 微信侧协议
 

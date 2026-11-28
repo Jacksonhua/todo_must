@@ -2331,7 +2331,7 @@ H2 新增 `push_log` 落库/枚举映射；清理顺序补了 `push_log`）。
 
 ---
 
-### ☐ T-073 文档收口与全量回归
+### ☑ T-073 文档收口与全量回归
 
 **背景** 这次改动和 `SPEC.md` / `GLOSSARY.md` / `API.md` 大面积冲突（通知设计 §15 列了 6 处）。
 逐任务改完还要对一遍。
@@ -2345,6 +2345,17 @@ H2 新增 `push_log` 落库/枚举映射；清理顺序补了 `push_log`）。
 
 **影响范围** 纯文档 + 回归。
 **测试要求** 无新增，跑全量。
+
+> **已交付**（2026-11-28）：
+> - `docs/SPEC.md`：通知矩阵（含断卡 / 豁免）、额度按用户 + 模板、结算判定表、豁免规则、断卡规则
+> - `GLOSSARY.md`：新增「推送模板」「关系代次」「豁免」「断卡」，改写「事件」「改期」「订阅额度」
+> - `docs/API.md`：`granted*` 字段、`receiver_id` 过滤、`actionable`、`reason`、`consecutivePostpones`、
+>   改期不再收日期、解散不清零
+> - `docs/tech-stack.md` / `docs/todo.md`：唯一键和额度表的旧说法改掉
+> - `docs/todo.md`：阶段 G 状态 + 两条未完成的真机验证（迁移、模板 id）
+>
+> 全量回归：`mvn verify` 335 个测试、`node miniprogram/test/index.js` 123 个，
+> JaCoCo 门禁通过。
 
 ---
 

@@ -107,11 +107,11 @@
       *怎么验*：集成测试里 10 个线程同时接受同一个 code，断言只建出 1 条 relation
       *状态*：测试已写好，**等测试库就绪后跑**
 
-- [ ] **T-023 并发扣减额度不为负** —— 靠 `WHERE remaining_count > 0` 兜底
+- [ ] **T-023 并发扣减额度不为负** —— 靠 `user_push_quota` 上的 `WHERE remaining_count > 0` 兜底
       *怎么验*：10 个线程同时对只有 1 次额度的关系发推送，断言 `remaining_count` 是 0 不是 -1
       *状态*：测试已写好，**等测试库就绪后跑**
 
-- [ ] **T-024 定时任务跑两次不产生重复事件** —— 靠 `event.uk_goal_type` 兜底
+- [ ] **T-024 定时任务跑两次不产生重复事件** —— 靠 `event.uk_goal_type_receiver` 兜底
       *怎么验*：连续跑两次 `markMissedGoals()`，断言 `event` 表只有 1 行
       *状态*：测试已写好，**等测试库就绪后跑**
 
@@ -207,9 +207,17 @@
 
 ---
 
-## 📌 已记录、已拆分（阶段 G）
+## 📌 阶段 G 的执行状态
 
-两份 2026-11-28 的设计已经拆成任务单，见 [`tasks.md`](./tasks.md) 的「阶段 G」，`T-055`~`T-073`。
+两份 2026-11-28 的设计拆成了 `T-055`~`T-074`（见 [`tasks.md`](./tasks.md)「阶段 G」）。
+**已交付 `T-055`~`T-072`**；剩下 `T-073`（文档收口）和 `T-074`（断卡后的首页卡片）。
+
+两个**还没做、也不该被忘记**的验证：
+
+- [ ] **V8~V13 在真 MySQL 上跑一遍** —— H2 跑的是 `schema-h2.sql`，`V10` 改主键、`V11` 加外键
+      这些只有真库认。跑之前先 `mysqldump` 备份
+- [ ] **申请两个订阅消息模板**（`daily`、`break`）—— 现在 `config.js` 和
+      `app.wechat.templates.*` 都是空串，授权弹窗在真机上不会出现
 
 - **双向通知 + 按用户额度 + 推迟只能 +1 天** —— 设计见
   [`superpowers/specs/2026-11-28-bidirectional-notification-design.md`](./superpowers/specs/2026-11-28-bidirectional-notification-design.md)。

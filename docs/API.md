@@ -88,7 +88,8 @@ GET    /me/relations
 
 DELETE /relations/{supervisedId}/{supervisorId}
   // 任一方都可调用：被监督者 = 结束这条链；监督者 = 停止监督
-  // → status=已解散, remaining_count=0, 该链上未完成的目标 status=已终止；历史事件与打卡记录保留
+  // → status=已解散, 该链上未完成的目标 status=已终止；历史事件与打卡记录保留
+  // 额度**不清零**：按用户 + 模板记，是用户自己的微信授权，不属于某条关系
   // 用【有序对】定位：一个人可以同时被多个人监督，只给一个 id 会有歧义
 
 GET    /relations/{supervisedId}/{supervisorId}/current

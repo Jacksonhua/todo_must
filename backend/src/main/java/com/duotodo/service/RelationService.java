@@ -104,8 +104,6 @@ public class RelationService {
         // 第几段：断卡/解散后重新接受就是 MAX(generation) + 1，第一次是 1
         relation.setGeneration(relationMapper.nextGeneration(invitation.getSupervisedId(), supervisorId));
         relation.setStatus(RelationStatus.ACTIVE);
-        // 旧列已退役（额度改成按用户 + 模板），T-066 会删掉它；这里只负责满足 NOT NULL
-        relation.setRemainingCount(0);
         relation.setStreakCount(0);
         relation.setConsecutivePostpones(0);
         // 每段新关系送一张豁免：覆盖最脆弱的前 6 天，一次失误不至于立刻归零

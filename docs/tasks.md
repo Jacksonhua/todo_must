@@ -2088,7 +2088,7 @@ H2 新增 `push_log` 落库/枚举映射；清理顺序补了 `push_log`）。
 
 ---
 
-### ☐ T-066 `relation.remaining_count` 退役（V12）
+### ☑ T-066 `relation.remaining_count` 退役（V12）
 
 **背景** 额度已经搬到 `user_push_quota`，旧列还留着就是两份真相。
 
@@ -2106,6 +2106,10 @@ H2 新增 `push_log` 落库/枚举映射；清理顺序补了 `push_log`）。
 
 **要点** 纯清理任务，**不改行为**（workflow §2）。必须在 T-058 合并之后单独一版做，便于回滚；
 又因为要动 `relation` 表，排在 T-064 之后，避免两次重建主键。
+
+> **已交付**（2026-11-28）：V12 删列；实体、resultMap、insert、H2 schema 同步清掉。
+> 接口返回的 `remainingCount` 仍在（读的是 `user_push_quota`），只是不再来自关系表。
+> 后端 313 个测试、前端 118 个全绿。
 
 ---
 

@@ -136,7 +136,6 @@ class RelationServiceTest {
         assertThat(relationCaptor.getValue().getSupervisorId()).isEqualTo(SUPERVISOR_ID);
         assertThat(relationCaptor.getValue().getStatus()).isEqualTo(RelationStatus.ACTIVE);
         // 旧列已退役，只负责满足 NOT NULL
-        assertThat(relationCaptor.getValue().getRemainingCount()).isZero();
 
         ArgumentCaptor<Goal> goalCaptor = ArgumentCaptor.forClass(Goal.class);
         verify(goalMapper).insert(goalCaptor.capture());
@@ -355,7 +354,7 @@ class RelationServiceTest {
     void listMyRelationsAsSupervisor() {
         when(relationMapper.selectBySupervisedId(SUPERVISED_ID, RelationStatus.ACTIVE)).thenReturn(List.of());
         when(relationMapper.selectBySupervisorId(SUPERVISED_ID, RelationStatus.ACTIVE))
-                .thenReturn(List.of(relation(SUPERVISED_ID, SUPERVISED_ID, RelationStatus.ACTIVE, 3)));
+                .thenReturn(List.of(relation(SUPERVISED_ID, SUPERVISED_ID, RelationStatus.ACTIVE)));
         when(sysUserMapper.selectList(any())).thenReturn(List.of(user(SUPERVISED_ID, "小红", "")));
         when(goalService.currentGoalView(SUPERVISED_ID, SUPERVISED_ID)).thenReturn(goalView("跑步"));
         when(eventMapper.countUnread(SUPERVISED_ID, SUPERVISED_ID)).thenReturn(2L);
@@ -419,15 +418,11 @@ class RelationServiceTest {
     }
 
     private Relation relation(Long supervisedId, Long supervisorId, RelationStatus status) {
-        return relation(supervisedId, supervisorId, status, 1);
-    }
-
-    private Relation relation(Long supervisedId, Long supervisorId, RelationStatus status, int remainingCount) {
         Relation relation = new Relation();
         relation.setSupervisedId(supervisedId);
         relation.setSupervisorId(supervisorId);
+        relation.setGeneration(1);
         relation.setStatus(status);
-        relation.setRemainingCount(remainingCount);
         return relation;
     }
 

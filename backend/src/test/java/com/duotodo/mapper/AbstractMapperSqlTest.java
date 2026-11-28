@@ -80,10 +80,10 @@ abstract class AbstractMapperSqlTest {
                 "openid-" + nickname);
     }
 
-    protected long relation(long supervisedId, long supervisorId, int remainingCount) {
-        jdbc.update("INSERT INTO `relation` (`supervised_id`, `supervisor_id`, `generation`, `status`, "
-                        + "`remaining_count`) VALUES (?, ?, 1, 1, ?)",
-                supervisedId, supervisorId, remainingCount);
+    protected long relation(long supervisedId, long supervisorId, int ignoredRemainingCount) {
+        jdbc.update("INSERT INTO `relation` (`supervised_id`, `supervisor_id`, `generation`, `status`) "
+                        + "VALUES (?, ?, 1, 1)",
+                supervisedId, supervisorId);
         return relationIdOf(supervisedId, supervisorId);
     }
 

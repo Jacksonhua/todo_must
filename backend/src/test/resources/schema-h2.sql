@@ -52,7 +52,6 @@ CREATE TABLE `relation` (
   `supervisor_id`        BIGINT  NOT NULL,
   `generation`           INT     NOT NULL DEFAULT 1,
   `status`               TINYINT NOT NULL DEFAULT 1,
-  `remaining_count`      INT     NOT NULL DEFAULT 0,
   `streak_count`         INT     NOT NULL DEFAULT 0,
   `consecutive_postpones` INT    NOT NULL DEFAULT 0,
   `immunity_expires_at`  DATETIME NULL,

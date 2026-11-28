@@ -560,7 +560,6 @@ class GoalServiceTest {
         Relation relation = new Relation();
         relation.setSupervisedId(SUPERVISED_ID);
         relation.setSupervisorId(SUPERVISOR_ID);
-        relation.setRemainingCount(1);
         return relation;
     }
 }

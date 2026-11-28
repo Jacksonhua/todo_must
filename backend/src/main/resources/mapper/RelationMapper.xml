@@ -8,7 +8,6 @@
     <result property="supervisorId"       column="supervisor_id"/>
     <result property="generation"         column="generation"/>
     <result property="status"             column="status"/>
-    <result property="remainingCount"     column="remaining_count"/>
     <result property="streakCount"        column="streak_count"/>
     <result property="consecutivePostpones" column="consecutive_postpones"/>
     <result property="immunityExpiresAt"  column="immunity_expires_at"/>
@@ -18,7 +17,7 @@
   </resultMap>
 
   <sql id="columns">
-    `id`, `supervised_id`, `supervisor_id`, `generation`, `status`, `remaining_count`,
+    `id`, `supervised_id`, `supervisor_id`, `generation`, `status`,
     `streak_count`, `consecutive_postpones`, `immunity_expires_at`, `last_settled_on`,
     `created_at`, `updated_at`
   </sql>
@@ -26,14 +25,13 @@
   <insert id="insert" parameterType="com.duotodo.entity.Relation"
           useGeneratedKeys="true" keyProperty="id">
     INSERT INTO `relation` (`supervised_id`, `supervisor_id`, `generation`, `status`,
-                            `remaining_count`, `streak_count`, `consecutive_postpones`,
+                            `streak_count`, `consecutive_postpones`,
                             `created_at`, `updated_at`)
     VALUES (
       #{supervisedId},
       #{supervisorId},
       #{generation},
       #{status},
-      #{remainingCount},
       #{streakCount},
       #{consecutivePostpones},
       NOW(),

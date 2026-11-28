@@ -90,8 +90,6 @@ class RelationMapperSqlTest extends AbstractMapperSqlTest {
         assertThat(relationMapper.selectByPair(supervisedId, supervisorId, RelationStatus.ACTIVE)).isNull();
         Relation loaded = relationMapper.selectLatestByPair(supervisedId, supervisorId);
         assertThat(loaded.getStatus()).isEqualTo(RelationStatus.DISSOLVED);
-        // 旧列不该被这次的 SQL 碰 —— 它已经不参与任何业务
-        assertThat(loaded.getRemainingCount()).isEqualTo(5);
     }
 
     private Relation newRelation(long supervisedId, long supervisorId) {
@@ -100,8 +98,6 @@ class RelationMapperSqlTest extends AbstractMapperSqlTest {
         relation.setSupervisorId(supervisorId);
         relation.setGeneration(1);
         relation.setStatus(RelationStatus.ACTIVE);
-        // 旧列已退役，仍然是 NOT NULL，跟着写 0
-        relation.setRemainingCount(0);
         relation.setStreakCount(0);
         relation.setConsecutivePostpones(0);
         return relation;

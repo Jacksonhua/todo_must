@@ -33,9 +33,6 @@ public class Relation {
 
     private RelationStatus status;
 
-    /** 已退役：额度改成按用户 + 模板记，这一列只为兼容旧代码保留，T-066 会删。 */
-    private Integer remainingCount;
-
     /** 连胜天数：履约成功 +1，缺卡（无豁免）归零。 */
     private Integer streakCount;
 

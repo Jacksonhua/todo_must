@@ -80,16 +80,26 @@ abstract class AbstractMapperSqlTest {
                 "openid-" + nickname);
     }
 
-    protected void relation(long supervisedId, long supervisorId, int remainingCount) {
-        jdbc.update("INSERT INTO `relation` (`supervised_id`, `supervisor_id`, `status`, `remaining_count`) "
-                        + "VALUES (?, ?, 1, ?)",
+    protected long relation(long supervisedId, long supervisorId, int remainingCount) {
+        jdbc.update("INSERT INTO `relation` (`supervised_id`, `supervisor_id`, `generation`, `status`, "
+                        + "`remaining_count`) VALUES (?, ?, 1, 1, ?)",
                 supervisedId, supervisorId, remainingCount);
+        return relationIdOf(supervisedId, supervisorId);
+    }
+
+    /** 当前代次的 id —— goal / event 现在都必须挂到具体代次上。 */
+    protected long relationIdOf(long supervisedId, long supervisorId) {
+        return jdbc.queryForObject(
+                "SELECT `id` FROM `relation` WHERE `supervised_id` = ? AND `supervisor_id` = ? "
+                        + "ORDER BY `generation` DESC LIMIT 1",
+                Long.class, supervisedId, supervisorId);
     }
 
     protected long goal(long supervisedId, long supervisorId, String title, String dueDate) {
-        jdbc.update("INSERT INTO `goal` (`supervised_id`, `supervisor_id`, `title`, `due_date`, `status`) "
-                        + "VALUES (?, ?, ?, ?, 0)",
-                supervisedId, supervisorId, title, Date.valueOf(dueDate));
+        jdbc.update("INSERT INTO `goal` (`relation_id`, `supervised_id`, `supervisor_id`, `title`, "
+                        + "`due_date`, `status`) VALUES (?, ?, ?, ?, ?, 0)",
+                relationIdOf(supervisedId, supervisorId), supervisedId, supervisorId,
+                title, Date.valueOf(dueDate));
         return lastId("goal");
     }
 
@@ -107,9 +117,11 @@ abstract class AbstractMapperSqlTest {
 
     protected long event(long supervisedId, long supervisorId, long receiverId, int type, long goalId,
                          Long completionId, String createdAt, String confirmedAt) {
-        jdbc.update("INSERT INTO `event` (`supervised_id`, `supervisor_id`, `receiver_id`, `type`, `goal_id`, "
-                        + "`completion_id`, `created_at`, `confirmed_at`) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                supervisedId, supervisorId, receiverId, type, goalId, completionId,
+        jdbc.update("INSERT INTO `event` (`relation_id`, `supervised_id`, `supervisor_id`, `receiver_id`, "
+                        + "`type`, `goal_id`, `completion_id`, `created_at`, `confirmed_at`) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                relationIdOf(supervisedId, supervisorId), supervisedId, supervisorId, receiverId,
+                type, goalId, completionId,
                 Timestamp.valueOf(createdAt),
                 confirmedAt == null ? null : Timestamp.valueOf(confirmedAt));
         return lastId("event");

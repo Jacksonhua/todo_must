@@ -22,6 +22,9 @@ public class Event {
     @TableId(type = IdType.AUTO)
     private Long id;
 
+    /** 所属关系代次。 */
+    private Long relationId;
+
     /** 事件主体：被监督者。 */
     private Long supervisedId;
 

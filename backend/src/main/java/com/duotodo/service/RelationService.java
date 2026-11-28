@@ -92,9 +92,13 @@ public class RelationService {
         Relation relation = new Relation();
         relation.setSupervisedId(invitation.getSupervisedId());
         relation.setSupervisorId(supervisorId);
+        // 代次从 1 开始；断卡后重新接受才是 generation + 1（T-065）
+        relation.setGeneration(1);
         relation.setStatus(RelationStatus.ACTIVE);
         // 旧列已退役（额度改成按用户 + 模板），T-066 会删掉它；这里只负责满足 NOT NULL
         relation.setRemainingCount(0);
+        relation.setStreakCount(0);
+        relation.setConsecutivePostpones(0);
         try {
             relationMapper.insert(relation);
         } catch (DuplicateKeyException ex) {
@@ -104,7 +108,7 @@ public class RelationService {
 
         grantQuota(supervisorId, grantedDaily, grantedBreak);
 
-        Goal initialGoal = createInitialGoal(invitation, supervisorId);
+        Goal initialGoal = createInitialGoal(invitation, supervisorId, relation.getId());
         announceAccepted(invitation.getSupervisedId(), supervisorId, initialGoal);
 
         return new RelationView(
@@ -128,6 +132,7 @@ public class RelationService {
         event.setReceiverId(supervisedId);
         event.setType(EventType.INVITATION_ACCEPTED);
         event.setGoalId(initialGoal.getId());
+        event.setRelationId(initialGoal.getRelationId());
         event.setPushed(false);
         eventMapper.insert(event);
 
@@ -236,7 +241,7 @@ public class RelationService {
      */
     @Transactional(rollbackFor = Exception.class)
     public void dissolve(Long userId, Long supervisedId, Long supervisorId) {
-        Relation relation = relationMapper.selectByPair(supervisedId, supervisorId);
+        Relation relation = relationMapper.selectLatestByPair(supervisedId, supervisorId);
         if (relation == null) {
             throw new BusinessException(ErrorCode.RELATION_NOT_FOUND);
         }
@@ -247,7 +252,8 @@ public class RelationService {
             throw new BusinessException(ErrorCode.RELATION_DISSOLVED);
         }
 
-        relationMapper.dissolve(supervisedId, supervisorId, RelationStatus.DISSOLVED);
+        relationMapper.dissolve(supervisedId, supervisorId, RelationStatus.DISSOLVED,
+                RelationStatus.ACTIVE);
 
         // 终止这条链上还在进行中的目标。
         // 用「实体带值 + wrapper 只带条件」而不是 wrapper.set(...)：
@@ -266,8 +272,9 @@ public class RelationService {
      *
      * <p>邀请时填的清单也一起展开 —— 那正是"我要做的事"最原始的表述。
      */
-    private Goal createInitialGoal(Invitation invitation, Long supervisorId) {
+    private Goal createInitialGoal(Invitation invitation, Long supervisorId, Long relationId) {
         Goal goal = new Goal();
+        goal.setRelationId(relationId);
         goal.setSupervisedId(invitation.getSupervisedId());
         goal.setSupervisorId(supervisorId);
         goal.setTitle(invitation.getGoalTitle());

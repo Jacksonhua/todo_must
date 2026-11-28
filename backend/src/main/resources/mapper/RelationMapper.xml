@@ -3,51 +3,61 @@
 <mapper namespace="com.duotodo.mapper.RelationMapper">
 
   <resultMap id="relationResult" type="com.duotodo.entity.Relation">
-    <id     property="supervisedId"  column="supervised_id"/>
-    <id     property="supervisorId"  column="supervisor_id"/>
-    <result property="status"        column="status"/>
-    <result property="remainingCount" column="remaining_count"/>
-    <result property="createdAt"     column="created_at"/>
-    <result property="updatedAt"     column="updated_at"/>
+    <id     property="id"                 column="id"/>
+    <result property="supervisedId"       column="supervised_id"/>
+    <result property="supervisorId"       column="supervisor_id"/>
+    <result property="generation"         column="generation"/>
+    <result property="status"             column="status"/>
+    <result property="remainingCount"     column="remaining_count"/>
+    <result property="streakCount"        column="streak_count"/>
+    <result property="consecutivePostpones" column="consecutive_postpones"/>
+    <result property="immunityExpiresAt"  column="immunity_expires_at"/>
+    <result property="lastSettledOn"      column="last_settled_on"/>
+    <result property="createdAt"          column="created_at"/>
+    <result property="updatedAt"          column="updated_at"/>
   </resultMap>
 
   <sql id="columns">
-    `supervised_id`, `supervisor_id`, `status`, `remaining_count`, `created_at`, `updated_at`
+    `id`, `supervised_id`, `supervisor_id`, `generation`, `status`, `remaining_count`,
+    `streak_count`, `consecutive_postpones`, `immunity_expires_at`, `last_settled_on`,
+    `created_at`, `updated_at`
   </sql>
 
   <insert id="insert" parameterType="com.duotodo.entity.Relation"
-          useGeneratedKeys="false">
-    INSERT INTO `relation` (`supervised_id`, `supervisor_id`, `status`, `remaining_count`, `created_at`, `updated_at`)
+          useGeneratedKeys="true" keyProperty="id">
+    INSERT INTO `relation` (`supervised_id`, `supervisor_id`, `generation`, `status`,
+                            `remaining_count`, `streak_count`, `consecutive_postpones`,
+                            `created_at`, `updated_at`)
     VALUES (
       #{supervisedId},
       #{supervisorId},
+      #{generation},
       #{status},
       #{remainingCount},
+      #{streakCount},
+      #{consecutivePostpones},
       NOW(),
       NOW()
     )
   </insert>
 
+  <!-- 当前代次（ACTIVE）。同一对可能有多段历史，只取进行中的那条 -->
   <select id="selectByPair" resultMap="relationResult">
     SELECT <include refid="columns"/>
     FROM `relation`
-    WHERE `supervised_id` = #{supervisedId} AND `supervisor_id` = #{supervisorId}
-  </select>
-
-  <update id="incrementQuota">
-    UPDATE `relation`
-    SET `remaining_count` = `remaining_count` + 1
-    WHERE `supervised_id` = #{supervisedId} AND `supervisor_id` = #{supervisorId}
-  </update>
-
-  <!-- 额度扣减：带条件，扣到才推。并发下不会扣成负数。 -->
-  <update id="decrementQuota">
-    UPDATE `relation`
-    SET `remaining_count` = `remaining_count` - 1
     WHERE `supervised_id` = #{supervisedId}
       AND `supervisor_id` = #{supervisorId}
-      AND `remaining_count` > 0
-  </update>
+      AND `status` = #{activeStatus}
+  </select>
+
+  <!-- 最新一代，不管状态：解散时要知道「已经是 BROKEN/DISSOLVED 了」而不是「不存在」 -->
+  <select id="selectLatestByPair" resultMap="relationResult">
+    SELECT <include refid="columns"/>
+    FROM `relation`
+    WHERE `supervised_id` = #{supervisedId} AND `supervisor_id` = #{supervisorId}
+    ORDER BY `generation` DESC
+    LIMIT 1
+  </select>
 
   <select id="selectBySupervisedId" resultMap="relationResult">
     SELECT <include refid="columns"/>
@@ -61,10 +71,14 @@
     WHERE `supervisor_id` = #{supervisorId} AND `status` = #{activeStatus}
   </select>
 
+  <!-- 解散：只改状态。额度是用户自己的，按用户 + 模板记，不动（ADR-0006） -->
   <update id="dissolve">
     UPDATE `relation`
-    SET `status` = #{dissolvedStatus}
-    WHERE `supervised_id` = #{supervisedId} AND `supervisor_id` = #{supervisorId}
+    SET `status` = #{dissolvedStatus},
+        `updated_at` = NOW()
+    WHERE `supervised_id` = #{supervisedId}
+      AND `supervisor_id` = #{supervisorId}
+      AND `status` = #{activeStatus}
   </update>
 
 </mapper>

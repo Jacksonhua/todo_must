@@ -47,19 +47,27 @@ CREATE TABLE `invitation` (
 );
 
 CREATE TABLE `relation` (
-  `supervised_id`   BIGINT  NOT NULL,
-  `supervisor_id`   BIGINT  NOT NULL,
-  `status`          TINYINT NOT NULL DEFAULT 1,
-  `remaining_count` INT     NOT NULL DEFAULT 0,
-  `created_at`      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `updated_at`      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`supervised_id`, `supervisor_id`),
+  `id`                   BIGINT AUTO_INCREMENT PRIMARY KEY,
+  `supervised_id`        BIGINT  NOT NULL,
+  `supervisor_id`        BIGINT  NOT NULL,
+  `generation`           INT     NOT NULL DEFAULT 1,
+  `status`               TINYINT NOT NULL DEFAULT 1,
+  `remaining_count`      INT     NOT NULL DEFAULT 0,
+  `streak_count`         INT     NOT NULL DEFAULT 0,
+  `consecutive_postpones` INT    NOT NULL DEFAULT 0,
+  `immunity_expires_at`  DATETIME NULL,
+  `last_settled_on`      DATE     NULL,
+  `created_at`           DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at`           DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY `uk_relation_generation` (`supervised_id`, `supervisor_id`, `generation`),
+  KEY `idx_relation_active` (`supervised_id`, `supervisor_id`, `status`),
   CONSTRAINT `fk_rel_supervised` FOREIGN KEY (`supervised_id`) REFERENCES `sys_user` (`id`),
   CONSTRAINT `fk_rel_supervisor` FOREIGN KEY (`supervisor_id`) REFERENCES `sys_user` (`id`)
 );
 
 CREATE TABLE `goal` (
   `id`            BIGINT AUTO_INCREMENT PRIMARY KEY,
+  `relation_id`   BIGINT      NOT NULL,
   `supervised_id` BIGINT      NOT NULL,
   `supervisor_id` BIGINT      NOT NULL,
   `title`         VARCHAR(20) NOT NULL,
@@ -67,8 +75,7 @@ CREATE TABLE `goal` (
   `status`        TINYINT     NOT NULL DEFAULT 0,
   `created_at`    DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `completed_at`  DATETIME    NULL,
-  CONSTRAINT `fk_goal_rel` FOREIGN KEY (`supervised_id`, `supervisor_id`)
-    REFERENCES `relation` (`supervised_id`, `supervisor_id`)
+  CONSTRAINT `fk_goal_relation` FOREIGN KEY (`relation_id`) REFERENCES `relation` (`id`)
 );
 
 CREATE TABLE `completion` (
@@ -82,6 +89,7 @@ CREATE TABLE `completion` (
 
 CREATE TABLE `event` (
   `id`                BIGINT  AUTO_INCREMENT PRIMARY KEY,
+  `relation_id`       BIGINT  NOT NULL,
   `supervised_id`     BIGINT  NOT NULL,
   `supervisor_id`     BIGINT  NOT NULL,
   `receiver_id`       BIGINT  NOT NULL,
@@ -97,6 +105,7 @@ CREATE TABLE `event` (
   CONSTRAINT `fk_event_supervised` FOREIGN KEY (`supervised_id`) REFERENCES `sys_user` (`id`),
   CONSTRAINT `fk_event_supervisor` FOREIGN KEY (`supervisor_id`) REFERENCES `sys_user` (`id`),
   CONSTRAINT `fk_event_receiver` FOREIGN KEY (`receiver_id`) REFERENCES `sys_user` (`id`),
+  CONSTRAINT `fk_event_relation` FOREIGN KEY (`relation_id`) REFERENCES `relation` (`id`),
   CONSTRAINT `fk_event_goal` FOREIGN KEY (`goal_id`) REFERENCES `goal` (`id`),
   CONSTRAINT `fk_event_completion` FOREIGN KEY (`completion_id`) REFERENCES `completion` (`id`)
 );

@@ -223,12 +223,13 @@ class RelationServiceTest {
     @Test
     @DisplayName("被监督者解散关系：状态置为已解散、进行中的目标终止、额度不动")
     void dissolveBySupervised() {
-        when(relationMapper.selectByPair(SUPERVISED_ID, SUPERVISOR_ID))
+        when(relationMapper.selectLatestByPair(SUPERVISED_ID, SUPERVISOR_ID))
                 .thenReturn(relation(SUPERVISED_ID, SUPERVISOR_ID, RelationStatus.ACTIVE));
 
         relationService.dissolve(SUPERVISED_ID, SUPERVISED_ID, SUPERVISOR_ID);
 
-        verify(relationMapper).dissolve(SUPERVISED_ID, SUPERVISOR_ID, RelationStatus.DISSOLVED);
+        verify(relationMapper).dissolve(SUPERVISED_ID, SUPERVISOR_ID, RelationStatus.DISSOLVED,
+                RelationStatus.ACTIVE);
         ArgumentCaptor<Goal> goalCaptor = ArgumentCaptor.forClass(Goal.class);
         verify(goalMapper).update(goalCaptor.capture(), any(LambdaUpdateWrapper.class));
         assertThat(goalCaptor.getValue().getStatus()).isEqualTo(GoalStatus.TERMINATED);
@@ -237,18 +238,19 @@ class RelationServiceTest {
     @Test
     @DisplayName("监督者停止监督：同样解散，额度不动")
     void dissolveBySupervisor() {
-        when(relationMapper.selectByPair(SUPERVISED_ID, SUPERVISOR_ID))
+        when(relationMapper.selectLatestByPair(SUPERVISED_ID, SUPERVISOR_ID))
                 .thenReturn(relation(SUPERVISED_ID, SUPERVISOR_ID, RelationStatus.ACTIVE));
 
         relationService.dissolve(SUPERVISOR_ID, SUPERVISED_ID, SUPERVISOR_ID);
 
-        verify(relationMapper).dissolve(SUPERVISED_ID, SUPERVISOR_ID, RelationStatus.DISSOLVED);
+        verify(relationMapper).dissolve(SUPERVISED_ID, SUPERVISOR_ID, RelationStatus.DISSOLVED,
+                RelationStatus.ACTIVE);
     }
 
     @Test
     @DisplayName("非关系成员解散 → 40301")
     void dissolveByStranger() {
-        when(relationMapper.selectByPair(SUPERVISED_ID, SUPERVISOR_ID))
+        when(relationMapper.selectLatestByPair(SUPERVISED_ID, SUPERVISOR_ID))
                 .thenReturn(relation(SUPERVISED_ID, SUPERVISOR_ID, RelationStatus.ACTIVE));
 
         assertThatThrownBy(() -> relationService.dissolve(99L, SUPERVISED_ID, SUPERVISOR_ID))
@@ -260,7 +262,7 @@ class RelationServiceTest {
     @Test
     @DisplayName("解散不存在的关系 → 40401")
     void dissolveMissingRelation() {
-        when(relationMapper.selectByPair(SUPERVISED_ID, SUPERVISOR_ID)).thenReturn(null);
+        when(relationMapper.selectLatestByPair(SUPERVISED_ID, SUPERVISOR_ID)).thenReturn(null);
 
         assertThatThrownBy(() -> relationService.dissolve(SUPERVISED_ID, SUPERVISED_ID, SUPERVISOR_ID))
                 .isInstanceOf(BusinessException.class)
@@ -271,7 +273,7 @@ class RelationServiceTest {
     @Test
     @DisplayName("重复解散 → 40903")
     void dissolveTwice() {
-        when(relationMapper.selectByPair(SUPERVISED_ID, SUPERVISOR_ID))
+        when(relationMapper.selectLatestByPair(SUPERVISED_ID, SUPERVISOR_ID))
                 .thenReturn(relation(SUPERVISED_ID, SUPERVISOR_ID, RelationStatus.DISSOLVED));
 
         assertThatThrownBy(() -> relationService.dissolve(SUPERVISED_ID, SUPERVISED_ID, SUPERVISOR_ID))

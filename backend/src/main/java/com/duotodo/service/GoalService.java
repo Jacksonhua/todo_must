@@ -95,6 +95,8 @@ public class GoalService {
 
         // 3. 接上下一个目标
         Goal next = new Goal();
+        // 同一条链、同一代次 —— 断卡之后才换代次
+        next.setRelationId(goal.getRelationId());
         next.setSupervisedId(goal.getSupervisedId());
         next.setSupervisorId(goal.getSupervisorId());
         next.setTitle(nextTitle);
@@ -107,6 +109,7 @@ public class GoalService {
 
         // 4. 产生「完成」事件；pushed 先留 false，推送在事务提交后由监听器做
         Event event = new Event();
+        event.setRelationId(goal.getRelationId());
         event.setSupervisedId(goal.getSupervisedId());
         event.setSupervisorId(goal.getSupervisorId());
         // 完成打卡推给监督者：收件人就是他
@@ -195,6 +198,8 @@ public class GoalService {
 
         // 接上新目标：标题不填就沿用旧的
         Goal next = new Goal();
+        // 同一条链、同一代次 —— 断卡之后才换代次
+        next.setRelationId(goal.getRelationId());
         next.setSupervisedId(goal.getSupervisedId());
         next.setSupervisorId(goal.getSupervisorId());
         next.setTitle(title == null || title.isBlank() ? goal.getTitle() : title);
@@ -213,6 +218,7 @@ public class GoalService {
 
         // 改期事件：收件人是监督者。推迟是契约变更，必须让他知道
         Event event = new Event();
+        event.setRelationId(goal.getRelationId());
         event.setSupervisedId(goal.getSupervisedId());
         event.setSupervisorId(goal.getSupervisorId());
         event.setReceiverId(goal.getSupervisorId());
@@ -268,7 +274,7 @@ public class GoalService {
      */
     @Transactional(rollbackFor = Exception.class)
     public GoalView createGoal(Long userId, Long supervisedId, Long supervisorId, String title) {
-        Relation relation = relationMapper.selectByPair(supervisedId, supervisorId);
+        Relation relation = relationMapper.selectLatestByPair(supervisedId, supervisorId);
         if (relation == null) {
             throw new BusinessException(ErrorCode.RELATION_NOT_FOUND);
         }
@@ -283,6 +289,7 @@ public class GoalService {
         }
 
         Goal goal = new Goal();
+        goal.setRelationId(relation.getId());
         goal.setSupervisedId(supervisedId);
         goal.setSupervisorId(supervisorId);
         goal.setTitle(title);

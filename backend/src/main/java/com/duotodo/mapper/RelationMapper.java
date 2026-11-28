@@ -9,18 +9,31 @@ import org.apache.ibatis.annotations.Param;
 /**
  * 关系表。
  *
- * <p>联合主键，MyBatis-Plus 的 {@code BaseMapper} 不支持，因此用 XML Mapper。
+ * <p>同一对 (被监督者, 监督者) 可以有几段关系（代次），所以按对查询分两种：
+ * <ul>
+ *   <li>{@link #selectByPair} —— 只取**进行中**的那一段，没有就 null</li>
+ *   <li>{@link #selectLatestByPair} —— 取最新一段，不管状态（解散时要能区分「已解散」和「不存在」）</li>
+ * </ul>
  */
 @Mapper
 public interface RelationMapper {
 
     /**
-     * 插入一条关系。撞上联合主键时抛 {@code DuplicateKeyException} ——
-     * 由调用方翻译成"关系已存在"。
+     * 插入一条关系。撞上「同一对同一代次」时抛 {@code DuplicateKeyException}。
+     *
+     * <p>{@code useGeneratedKeys}：插入后 {@code relation.id} 会被回填 ——
+     * 目标和事件要靠它挂到代次上。
      */
     int insert(Relation relation);
 
-    Relation selectByPair(@Param("supervisedId") Long supervisedId, @Param("supervisorId") Long supervisorId);
+    /** 当前代次（ACTIVE）；没有就返回 null。 */
+    Relation selectByPair(@Param("supervisedId") Long supervisedId,
+                          @Param("supervisorId") Long supervisorId,
+                          @Param("activeStatus") RelationStatus activeStatus);
+
+    /** 最新一代，不管状态。 */
+    Relation selectLatestByPair(@Param("supervisedId") Long supervisedId,
+                                @Param("supervisorId") Long supervisorId);
 
     /**
      * 我作为被监督者的关系列表。
@@ -37,11 +50,10 @@ public interface RelationMapper {
                                         @Param("activeStatus") RelationStatus activeStatus);
 
     /**
-     * 解散关系：状态置为已解散。
-     *
-     * <p>**不动额度**：额度是用户自己的微信授权，按用户 + 模板记在 {@code user_push_quota}，
-     * 不属于某条关系（ADR-0006）。
+     * 解散关系：只改状态，**不动额度**（额度是用户自己的微信授权，见 ADR-0006）。
      */
-    int dissolve(@Param("supervisedId") Long supervisedId, @Param("supervisorId") Long supervisorId,
-                 @Param("dissolvedStatus") RelationStatus dissolvedStatus);
+    int dissolve(@Param("supervisedId") Long supervisedId,
+                 @Param("supervisorId") Long supervisorId,
+                 @Param("dissolvedStatus") RelationStatus dissolvedStatus,
+                 @Param("activeStatus") RelationStatus activeStatus);
 }

@@ -11,24 +11,48 @@ import org.junit.jupiter.api.Test;
 class RelationMapperSqlTest extends AbstractMapperSqlTest {
 
     @Test
-    @DisplayName("插入 + 按有序对取回（含状态枚举映射）")
+    @DisplayName("插入 + 按有序对取回（含状态与代次映射）")
     void insertAndSelectByPair() {
         long supervisedId = user("小A");
         long supervisorId = user("小B");
 
-        Relation relation = new Relation();
-        relation.setSupervisedId(supervisedId);
-        relation.setSupervisorId(supervisorId);
-        relation.setStatus(RelationStatus.ACTIVE);
-        // 旧列已退役，仍然是 NOT NULL，跟着写 0
-        relation.setRemainingCount(0);
-
+        Relation relation = newRelation(supervisedId, supervisorId);
         assertThat(relationMapper.insert(relation)).isEqualTo(1);
+        // useGeneratedKeys 要回填 id —— 目标和事件靠它挂代次
+        assertThat(relation.getId()).isNotNull();
 
-        Relation loaded = relationMapper.selectByPair(supervisedId, supervisorId);
+        Relation loaded = relationMapper.selectByPair(supervisedId, supervisorId, RelationStatus.ACTIVE);
         assertThat(loaded).isNotNull();
+        assertThat(loaded.getId()).isEqualTo(relation.getId());
         assertThat(loaded.getStatus()).isEqualTo(RelationStatus.ACTIVE);
+        assertThat(loaded.getGeneration()).isEqualTo(1);
         assertThat(loaded.getCreatedAt()).isNotNull();
+    }
+
+    @Test
+    @DisplayName("同一对两代共存：selectByPair 只返回 ACTIVE，selectLatest 取最新的")
+    void twoGenerationsCoexist() {
+        long supervisedId = user("小A");
+        long supervisorId = user("小B");
+
+        Relation first = newRelation(supervisedId, supervisorId);
+        relationMapper.insert(first);
+        // 第一代断掉
+        relationMapper.dissolve(supervisedId, supervisorId, RelationStatus.DISSOLVED,
+                RelationStatus.ACTIVE);
+
+        Relation second = newRelation(supervisedId, supervisorId);
+        second.setGeneration(2);
+        relationMapper.insert(second);
+
+        assertThat(relationMapper.selectByPair(supervisedId, supervisorId, RelationStatus.ACTIVE).getId())
+                .isEqualTo(second.getId());
+        assertThat(relationMapper.selectLatestByPair(supervisedId, supervisorId).getId())
+                .isEqualTo(second.getId());
+        // 两行都在，历史没被覆盖
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM `relation` WHERE `supervised_id` = ? AND `supervisor_id` = ?",
+                Integer.class, supervisedId, supervisorId)).isEqualTo(2);
     }
 
     @Test
@@ -59,11 +83,27 @@ class RelationMapperSqlTest extends AbstractMapperSqlTest {
         long supervisorId = user("小B");
         relation(supervisedId, supervisorId, 5);
 
-        assertThat(relationMapper.dissolve(supervisedId, supervisorId, RelationStatus.DISSOLVED)).isEqualTo(1);
+        assertThat(relationMapper.dissolve(supervisedId, supervisorId, RelationStatus.DISSOLVED,
+                RelationStatus.ACTIVE)).isEqualTo(1);
 
-        Relation loaded = relationMapper.selectByPair(supervisedId, supervisorId);
+        // 解散后 selectByPair（只查 ACTIVE）返回空，最新一代仍是那一行
+        assertThat(relationMapper.selectByPair(supervisedId, supervisorId, RelationStatus.ACTIVE)).isNull();
+        Relation loaded = relationMapper.selectLatestByPair(supervisedId, supervisorId);
         assertThat(loaded.getStatus()).isEqualTo(RelationStatus.DISSOLVED);
         // 旧列不该被这次的 SQL 碰 —— 它已经不参与任何业务
         assertThat(loaded.getRemainingCount()).isEqualTo(5);
+    }
+
+    private Relation newRelation(long supervisedId, long supervisorId) {
+        Relation relation = new Relation();
+        relation.setSupervisedId(supervisedId);
+        relation.setSupervisorId(supervisorId);
+        relation.setGeneration(1);
+        relation.setStatus(RelationStatus.ACTIVE);
+        // 旧列已退役，仍然是 NOT NULL，跟着写 0
+        relation.setRemainingCount(0);
+        relation.setStreakCount(0);
+        relation.setConsecutivePostpones(0);
+        return relation;
     }
 }

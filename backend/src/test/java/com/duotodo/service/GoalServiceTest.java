@@ -129,7 +129,7 @@ class GoalServiceTest {
     @Test
     @DisplayName("补建目标：创建一条到期日=今天的进行中目标")
     void createGoalBuildsActiveGoal() {
-        when(relationMapper.selectByPair(SUPERVISED_ID, SUPERVISOR_ID)).thenReturn(activeRelation());
+        when(relationMapper.selectLatestByPair(SUPERVISED_ID, SUPERVISOR_ID)).thenReturn(activeRelation());
         when(goalMapper.selectList(any())).thenReturn(List.of());
 
         GoalView view = goalService.createGoal(SUPERVISED_ID, SUPERVISED_ID, SUPERVISOR_ID, "跑步");
@@ -147,7 +147,7 @@ class GoalServiceTest {
     @Test
     @DisplayName("补建目标：链上已有进行中的目标 → 40904")
     void createGoalRejectedWhenActiveGoalExists() {
-        when(relationMapper.selectByPair(SUPERVISED_ID, SUPERVISOR_ID)).thenReturn(activeRelation());
+        when(relationMapper.selectLatestByPair(SUPERVISED_ID, SUPERVISOR_ID)).thenReturn(activeRelation());
         when(goalMapper.selectList(any())).thenReturn(List.of(activeGoal()));
 
         assertThatThrownBy(() -> goalService.createGoal(SUPERVISED_ID, SUPERVISED_ID, SUPERVISOR_ID, "跑步"))
@@ -159,7 +159,7 @@ class GoalServiceTest {
     @Test
     @DisplayName("补建目标：只有目标归属人（被监督者）能定 → 40302")
     void createGoalRejectedForSupervisor() {
-        when(relationMapper.selectByPair(SUPERVISED_ID, SUPERVISOR_ID)).thenReturn(activeRelation());
+        when(relationMapper.selectLatestByPair(SUPERVISED_ID, SUPERVISOR_ID)).thenReturn(activeRelation());
 
         assertThatThrownBy(() -> goalService.createGoal(SUPERVISOR_ID, SUPERVISED_ID, SUPERVISOR_ID, "跑步"))
                 .isInstanceOf(BusinessException.class)
@@ -170,7 +170,7 @@ class GoalServiceTest {
     @Test
     @DisplayName("补建目标：关系不存在 → 40401")
     void createGoalRejectedWhenRelationMissing() {
-        when(relationMapper.selectByPair(SUPERVISED_ID, SUPERVISOR_ID)).thenReturn(null);
+        when(relationMapper.selectLatestByPair(SUPERVISED_ID, SUPERVISOR_ID)).thenReturn(null);
 
         assertThatThrownBy(() -> goalService.createGoal(SUPERVISED_ID, SUPERVISED_ID, SUPERVISOR_ID, "跑步"))
                 .isInstanceOf(BusinessException.class)
@@ -183,7 +183,7 @@ class GoalServiceTest {
     void createGoalRejectedWhenRelationDissolved() {
         Relation dissolved = relation();
         dissolved.setStatus(RelationStatus.DISSOLVED);
-        when(relationMapper.selectByPair(SUPERVISED_ID, SUPERVISOR_ID)).thenReturn(dissolved);
+        when(relationMapper.selectLatestByPair(SUPERVISED_ID, SUPERVISOR_ID)).thenReturn(dissolved);
 
         assertThatThrownBy(() -> goalService.createGoal(SUPERVISED_ID, SUPERVISED_ID, SUPERVISOR_ID, "跑步"))
                 .isInstanceOf(BusinessException.class)

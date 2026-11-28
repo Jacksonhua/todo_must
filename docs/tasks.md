@@ -2020,7 +2020,7 @@ H2 新增 `push_log` 落库/枚举映射；清理顺序补了 `push_log`）。
 
 ---
 
-### ☐ T-064 关系代次：`relation.id` 主键 + `relation_id` 外键（V10/V11）
+### ☑ T-064 关系代次：`relation.id` 主键 + `relation_id` 外键（V10/V11）
 
 **背景** 断卡后同一对关系要能重新开始，历史还得留着。复合主键
 `(supervised_id, supervisor_id)` 装不下第二段。
@@ -2045,6 +2045,18 @@ H2 新增 `push_log` 落库/枚举映射；清理顺序补了 `push_log`）。
 
 **要点** 顺序不能反：V10 先拆 `goal` 的复合外键再改主键，V11 把 `relation_id` 外键加回去。
 所有按 pair 查的地方（`EventRaised`、`RelationMapper`、`EventService`、`GoalAccess`）都要过一遍。
+
+> **已交付**（2026-11-28）：V10 拆 `fk_goal_rel` → 换自增 `id` 主键 → 加 `generation` 与连胜四列
+> + 唯一键 `(supervised_id, supervisor_id, generation)`；V11 给 `goal`/`event` 加 `relation_id`、
+> 按 pair 回填、换成新外键。`RelationMapper.insert` 用 `useGeneratedKeys` 回填 id。
+> 按 pair 查询拆成两个方法：`selectByPair`（只取 ACTIVE）和 `selectLatestByPair`
+> （解散时要能区分「已解散」和「不存在」）。`goal`/`event` 的 `relation_id` 在
+> accept / complete / postpone / 21:00 四处写入，全部从已有的 `goal.relationId` 或 `relation.id` 取，
+> 不多查一次库。
+> 后端 311 个测试、前端 118 个测试全绿。
+
+> **没验到的**：MySQL 上的 `DROP PRIMARY KEY + ADD AUTO_INCREMENT PRIMARY KEY` 只能真库验，
+> H2 跑的是 `schema-h2.sql`。上线前需要在 `duotodo` 库上跑一遍 Flyway 并确认回滚路径。
 
 ---
 

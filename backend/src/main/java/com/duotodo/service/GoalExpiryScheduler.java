@@ -82,6 +82,7 @@ public class GoalExpiryScheduler {
 
     private void raiseMissedEvent(Goal goal, Long receiverId) {
         Event event = new Event();
+        event.setRelationId(goal.getRelationId());
         event.setSupervisedId(goal.getSupervisedId());
         event.setSupervisorId(goal.getSupervisorId());
         event.setReceiverId(receiverId);

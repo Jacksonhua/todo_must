@@ -8,8 +8,14 @@ never lapse, and the supervisor's explicit confirmation is what allows them to b
 
 **关系 (Relation)**:
 A directed pairing of two people — one supervisor, one supervised. It is simultaneously one goal
-chain and one quota balance. Forming a relation is what puts a chain into someone's hands.
+chain and one contract. Forming a relation is what puts a chain into someone's hands.
 _Avoid_: 队伍、对、搭档
+
+**关系代次 (Generation)**:
+The Nth stretch of the same `(supervised, supervisor)` pair. Breaking the contract and re-accepting
+an invitation starts generation N+1; old generations stay readable but never come back.
+At most one generation is `ACTIVE` at a time.
+_Avoid_: 版本、轮次、重启
 
 **监督者 (Supervisor)**:
 The one who watches the other person's goal chain, comments on their completions, grants them

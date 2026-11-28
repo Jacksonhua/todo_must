@@ -23,6 +23,9 @@ public class Goal {
     @TableId(type = IdType.AUTO)
     private Long id;
 
+    /** 所属关系代次 —— 断卡后旧代次的目标仍然挂旧的 relation_id，只读保留。 */
+    private Long relationId;
+
     /** 被监督者（目标的归属人）。 */
     private Long supervisedId;
 

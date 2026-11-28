@@ -62,7 +62,7 @@ class GoalControllerTest extends AbstractControllerTest {
     @Test
     @DisplayName("打卡：返回打卡记录 id 与接上的下一个目标")
     void completeReturnsNextGoal() throws Exception {
-        when(goalService.complete(7L, 100L, "好", "跑步"))
+        when(goalService.complete(7L, 100L, "好", "跑步", false))
                 .thenReturn(new CompleteGoalView(500L,
                         new GoalView(101L, "跑步", LocalDate.of(2026, 11, 15), GoalStatus.ACTIVE)));
 
@@ -102,7 +102,7 @@ class GoalControllerTest extends AbstractControllerTest {
     @DisplayName("打卡：没填下一个目标 → 42201")
     void completeRequiresNextGoal() throws Exception {
         doThrow(new BusinessException(ErrorCode.NEXT_GOAL_REQUIRED))
-                .when(goalService).complete(7L, 100L, "好", "  ");
+                .when(goalService).complete(7L, 100L, "好", "  ", false);
 
         mockMvc.perform(post("/api/v1/goals/100/complete")
                         .header("Authorization", "Bearer good-token")
@@ -215,7 +215,7 @@ class GoalControllerTest extends AbstractControllerTest {
     @DisplayName("打卡：还没到期 → 42211")
     void completeRejectsFutureGoal() throws Exception {
         doThrow(new BusinessException(ErrorCode.GOAL_NOT_DUE_YET))
-                .when(goalService).complete(7L, 100L, null, "跑步");
+                .when(goalService).complete(7L, 100L, null, "跑步", false);
 
         mockMvc.perform(post("/api/v1/goals/100/complete")
                         .header("Authorization", "Bearer good-token")

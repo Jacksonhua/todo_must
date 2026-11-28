@@ -126,7 +126,9 @@ POST   /relations/{supervisedId}/{supervisorId}/goals
   // 只有【目标归属人】（被监督者）能定自己的目标 —— 监督者调用返回 40302
 
 POST   /goals/{goalId}/complete
-  body: { note, nextTitle }           // nextTitle 必填（链不可断）；note 可空
+  body: { note, nextTitle, grantedDaily }   // nextTitle 必填（链不可断）；note 可空
+  // grantedDaily：这一次点击里拿到的「日常」订阅授权，加在**被监督者自己**名下
+  // （明天 21:00 的提醒推给他）；不传或 false 只是不加额度，打卡照常成功
   // 客户端打卡页**不再显示**这个输入框：默认传当前目标的标题，
   // 打完卡直接进下一条目标（nextGoal.id），标题和清单在那里改。
   → data: { completionId, nextGoal: { id, title, dueDate, status } }

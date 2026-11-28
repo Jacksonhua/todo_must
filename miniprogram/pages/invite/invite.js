@@ -1,4 +1,5 @@
 const request = require('../../utils/request.js')
+const subscribe = require('../../utils/subscribe.js')
 
 Page({
   data: {
@@ -74,14 +75,22 @@ Page({
     }
     this.setData({ submitting: true })
 
-    request
-      .post('/api/v1/relations/invitations', { title: title, items: items })
-      .then(function (data) {
-        self.setData({ submitting: false, code: data.code, expiresAt: data.expiresAt })
-      })
-      .catch(function () {
-        self.setData({ submitting: false })
-      })
+    // 这一次点击同时申请两个模板：被监督者既要收日常提醒，也要收断卡通知
+    subscribe.request(['daily', 'break']).then(function (granted) {
+      return request
+        .post('/api/v1/relations/invitations', {
+          title: title,
+          items: items,
+          grantedDaily: granted.daily,
+          grantedBreak: granted.break
+        })
+        .then(function (data) {
+          self.setData({ submitting: false, code: data.code, expiresAt: data.expiresAt })
+        })
+        .catch(function () {
+          self.setData({ submitting: false })
+        })
+    })
   },
 
   onCopy: function () {

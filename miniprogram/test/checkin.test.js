@@ -55,6 +55,38 @@ test('打卡页：模板里没有「明天的目标」输入框', function () {
   assertEqual(wxml.indexOf('nextTitle') < 0, true)
 })
 
+test('打卡页：点完成时顺带申请日常授权，并把结果提交', function () {
+  const requests = []
+  const state = helpers.stubWx(function (options) {
+    requests.push(options)
+    options.success({ data: { code: 0, data: { completionId: 1, nextGoal: { id: 101 } } } })
+  })
+  state.subscribeResponder = function (options) {
+    options.complete({ 'tmpl-daily': 'accept' })
+  }
+
+  const config = require('../config.js')
+  const originalDaily = config.SUBSCRIBE_TEMPLATE_DAILY_ID
+  config.SUBSCRIBE_TEMPLATE_DAILY_ID = 'tmpl-daily'
+
+  const page = helpers.instantiate(helpers.loadPage('../pages/checkin/checkin.js'))
+  page.onLoad({ goalId: '100', title: '背单词', dueDate: '2026-11-14' })
+  page.onSubmit()
+
+  return Promise.resolve()
+    .then(function () {
+      return Promise.resolve()
+    })
+    .then(function () {
+      const complete = requests.filter(function (r) {
+        return r.url.indexOf('/complete') > 0
+      })[0]
+      assertEqual(state.subscribeOptions.tmplIds.length, 1)
+      assertEqual(complete.data.grantedDaily, true)
+      config.SUBSCRIBE_TEMPLATE_DAILY_ID = originalDaily
+    })
+})
+
 test('打卡页：提交中不重复发', function () {
   const requests = []
   const state = helpers.stubWx(function (options) {
@@ -66,7 +98,14 @@ test('打卡页：提交中不重复发', function () {
   page.onSubmit()
   page.onSubmit()
 
-  assertEqual(requests.length, 1)
+  // 打卡先过一层订阅授权（Promise），请求晚一个 tick 才发
+  return Promise.resolve()
+    .then(function () {
+      return Promise.resolve()
+    })
+    .then(function () {
+      assertEqual(requests.length, 1)
+    })
 })
 
 test('打卡页：键盘弹起时底部按钮抬高，失焦落回', function () {

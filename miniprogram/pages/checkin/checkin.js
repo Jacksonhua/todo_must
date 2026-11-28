@@ -1,4 +1,5 @@
 const request = require('../../utils/request.js')
+const subscribe = require('../../utils/subscribe.js')
 const format = require('../../utils/format.js')
 
 Page({
@@ -72,11 +73,14 @@ Page({
     var nextTitle = (this.data.title || '').trim()
     this.setData({ submitting: true })
 
-    return request
-      .post('/api/v1/goals/' + this.data.goalId + '/complete', {
-        note: (this.data.note || '').trim(),
-        nextTitle: nextTitle
+    // 打卡这一次点击顺便申请「日常」授权：21:00 的提醒是推给自己的
+    return subscribe.request(['daily']).then(function (granted) {
+      return request.post('/api/v1/goals/' + self.data.goalId + '/complete', {
+        note: (self.data.note || '').trim(),
+        nextTitle: nextTitle,
+        grantedDaily: granted.daily
       })
+    })
       .then(function (data) {
         var nextGoalId = data && data.nextGoal && data.nextGoal.id
         wx.showToast({ title: '打卡成功，明天也要加油', icon: 'success' })

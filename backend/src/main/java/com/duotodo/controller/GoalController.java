@@ -46,7 +46,8 @@ public class GoalController {
     public R<CompleteGoalView> complete(@PathVariable Long goalId,
                                         @Valid @RequestBody CompleteGoalRequest request,
                                         @AuthenticationPrincipal LoginUser user) {
-        return R.ok(goalService.complete(user.userId(), goalId, request.note(), request.nextTitle()));
+        return R.ok(goalService.complete(user.userId(), goalId, request.note(), request.nextTitle(),
+                Boolean.TRUE.equals(request.grantedDaily())));
     }
 
     /**

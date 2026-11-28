@@ -20,12 +20,50 @@ test('邀请页：生成邀请码带上目标标题', function () {
   page.setData({ title: '背单词' })
   page.onCreate()
 
-  return Promise.resolve().then(function () {
-    assertEqual(state.requestOptions.url.indexOf('/api/v1/relations/invitations') > 0, true)
+  // 订阅授权是一层 Promise（没配模板时立刻 resolve），所以要多等一个 tick 才发出请求
+  return Promise.resolve()
+    .then(function () {
+      return Promise.resolve()
+    })
+    .then(function () {
+      assertEqual(state.requestOptions.url.indexOf('/api/v1/relations/invitations') > 0, true)
     assertEqual(state.requestOptions.method, 'POST')
     assertEqual(state.requestOptions.data.title, '背单词')
     assertEqual(page.data.code, 'abc123')
   })
+})
+
+test('邀请页：一次点击申请两个模板，两个授权一起提交', function () {
+  const state = helpers.stubWx(function (options) {
+    options.success({ data: { code: 0, data: { code: 'abc123', expiresAt: '2026-11-21T10:00:00' } } })
+  })
+  // 用户只勾了日常，没勾断卡
+  state.subscribeResponder = function (options) {
+    options.complete({ 'tmpl-daily': 'accept', 'tmpl-break': 'reject' })
+  }
+
+  const config = require('../config.js')
+  const originalDaily = config.SUBSCRIBE_TEMPLATE_DAILY_ID
+  const originalBreak = config.SUBSCRIBE_TEMPLATE_BREAK_ID
+  config.SUBSCRIBE_TEMPLATE_DAILY_ID = 'tmpl-daily'
+  config.SUBSCRIBE_TEMPLATE_BREAK_ID = 'tmpl-break'
+
+  const page = helpers.instantiate(helpers.loadPage('../pages/invite/invite.js'))
+  page.setData({ title: '背单词' })
+  page.onCreate()
+
+  return Promise.resolve()
+    .then(function () {
+      return Promise.resolve()
+    })
+    .then(function () {
+      assertEqual(state.subscribeOptions.tmplIds.length, 2)
+      assertEqual(state.subscribeOptions.tmplIds[1], 'tmpl-break')
+      assertEqual(state.requestOptions.data.grantedDaily, true)
+      assertEqual(state.requestOptions.data.grantedBreak, false)
+      config.SUBSCRIBE_TEMPLATE_DAILY_ID = originalDaily
+      config.SUBSCRIBE_TEMPLATE_BREAK_ID = originalBreak
+    })
 })
 
 test('邀请页：目标为空就不发请求', function () {

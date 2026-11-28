@@ -21,6 +21,7 @@ import com.duotodo.mapper.CompletionMapper;
 import com.duotodo.mapper.EventMapper;
 import com.duotodo.mapper.GoalMapper;
 import com.duotodo.mapper.RelationMapper;
+import com.duotodo.mapper.UserPushQuotaMapper;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -40,6 +41,7 @@ public class GoalService {
 
     private final GoalMapper goalMapper;
     private final RelationMapper relationMapper;
+    private final UserPushQuotaMapper userPushQuotaMapper;
     private final CompletionMapper completionMapper;
     private final EventMapper eventMapper;
     private final ApplicationEventPublisher eventPublisher;
@@ -57,7 +59,8 @@ public class GoalService {
      * <p>本方法只负责写数据；推送由 T-009 在**事务提交后**做。
      */
     @Transactional(rollbackFor = Exception.class)
-    public CompleteGoalView complete(Long userId, Long goalId, String note, String nextTitle) {
+    public CompleteGoalView complete(Long userId, Long goalId, String note, String nextTitle,
+                                     boolean grantedDaily) {
         if (nextTitle == null || nextTitle.isBlank()) {
             // 链不可断：没有下一个目标就不算一次完整的打卡
             throw new BusinessException(ErrorCode.NEXT_GOAL_REQUIRED);
@@ -123,6 +126,11 @@ public class GoalService {
         // 21:00 已经推过一次「未完成」：现在补上了，那条不再需要监督者处理。
         // 只标已读，**不自动确认** —— 确认等于授权一次订阅，必须用户自己点。
         eventMapper.markMissedReadIfUnconfirmed(goalId, EventType.NOT_COMPLETED.getCode(), now);
+
+        // 这一次点击里拿到了订阅授权：明天 21:00 的提醒推给被监督者自己
+        if (grantedDaily) {
+            userPushQuotaMapper.increment(goal.getSupervisedId(), PushTemplate.DAILY.getKey());
+        }
 
         // 打卡时写的那句心得也进留言流（事件详情仍读 completion.note，兼容历史数据）
         goalNoteService.appendCheckinNote(goalId, goal.getSupervisedId(), note);

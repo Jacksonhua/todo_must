@@ -1891,11 +1891,17 @@ H2 新增 `push_log` 落库/枚举映射；清理顺序补了 `push_log`）。
 **不要顺手删** —— 「对方回应」还在用。
 
 > **已交付**（2026-11-28）：V8 加 `receiver_id`（回填 `supervisor_id`）、唯一键换
-> `(goal_id, type, receiver_id)`、索引换 `(receiver_id, read_at, created_at)`；
+> `(goal_id, type, receiver_id)`、**新增** `idx_inbox_receiver(receiver_id, read_at, created_at)`；
 > `supervised_read_at` → `counterpart_read_at`；收件箱/未读按收件人过滤，角标加
 > `supervisor_id = 我` 排除自提醒；`confirmIfNotConfirmed` 和 `requireSupervisorEvent`
 > 都要求「收件人 = 我且我是监督者」，监督者确认不了发给被监督者的那条。
-> 后端 305 个测试、前端 117 个测试全绿。
+ > 后端 305 个测试、前端 117 个测试全绿。
+>
+> **真库踩到的坑**（2026-11-29）：原来写的是「把 `idx_inbox` 换成收件人索引」，
+> 在 MySQL 上报 1553：`idx_inbox` 是 `fk_event_supervisor` 唯一可用的索引，删掉它外键就悬空。
+> 改成保留 `idx_inbox`、另加 `idx_inbox_receiver`。V10 有同类问题（删主键时
+> `fk_rel_supervised` 失去索引），已改成主键与新唯一键在同一句 ALTER 里加。
+> 回归手段：`backend/scripts/migration-dryrun.ps1` 在临时空库上跑一遍全部迁移。
 
 ---
 

@@ -18,8 +18,11 @@ ALTER TABLE `event`
     DROP INDEX `uk_goal_type`,
     ADD UNIQUE KEY `uk_goal_type_receiver` (`goal_id`, `type`, `receiver_id`)
         COMMENT '同一个目标的同一类型，每个收件人最多一行',
-    DROP INDEX `idx_inbox`,
-    ADD KEY `idx_inbox` (`receiver_id`, `read_at`, `created_at`) COMMENT '收件箱/角标';
+    -- 注意：**不能**把 idx_inbox 换成 receiver 索引。
+    -- 它是 fk_event_supervisor 唯一可用的索引（最左列必须是 supervisor_id），
+    -- 删掉它 MySQL 会直接报 1553「Cannot drop index: needed in a foreign key constraint」。
+    -- 所以另起一个名字，两个索引各管一边。
+    ADD KEY `idx_inbox_receiver` (`receiver_id`, `read_at`, `created_at`) COMMENT '收件箱/角标（按收件人）';
 
 ALTER TABLE `event`
     ADD CONSTRAINT `fk_event_receiver` FOREIGN KEY (`receiver_id`) REFERENCES `sys_user` (`id`);

@@ -203,19 +203,24 @@
 - [ ] **推送失败要全量留痕** —— `NotifyService.send` 目前只 catch `WxErrorException`；
       网络超时 / SDK 运行时异常不会写 `push_log`，会冒到 `EventPushListener` 只打日志。
       要求：所有失败（含运行时异常）都写一行 `FAILED`（`error_code` 可为空或约定本地码），
-      额度不回补。站内事件照常保留，用户无感。
+      额度不回补。站内事件照常保留，用户无感。（已拆为 `T-055`）
 
 ---
 
-## 📌 已记录、待拆分任务
+## 📌 已记录、已拆分（阶段 G）
+
+两份 2026-11-28 的设计已经拆成任务单，见 [`tasks.md`](./tasks.md) 的「阶段 G」，`T-055`~`T-073`。
 
 - **双向通知 + 按用户额度 + 推迟只能 +1 天** —— 设计见
-  [`superpowers/specs/2026-11-28-bidirectional-notification-design.md`](./superpowers/specs/2026-11-28-bidirectional-notification-design.md)
-  （先不实现；拆分任务后再执行）
+  [`superpowers/specs/2026-11-28-bidirectional-notification-design.md`](./superpowers/specs/2026-11-28-bidirectional-notification-design.md)。
+  任务：`T-055`（push_log 留痕）、`T-057`~`T-063`、`T-066`、`T-071`
 - **连胜 / 豁免 / 缺卡断关系 / 关系代次** —— 设计见
-  [`superpowers/specs/2026-11-28-streak-break-design.md`](./superpowers/specs/2026-11-28-streak-break-design.md)
-  （先不实现；与上面的双向通知一起拆任务。`relation` 要从复合主键改成自增 `id`，
-  关系表全部挂 `relation_id`，是一次大迁移）
+  [`superpowers/specs/2026-11-28-streak-break-design.md`](./superpowers/specs/2026-11-28-streak-break-design.md)。
+  任务：`T-064`（`relation` 复合主键改自增 `id` + `relation_id` 迁移，全套里风险最高的一步）、
+  `T-065`、`T-067`~`T-070`、`T-072`
+- 两份共用：`T-056`（四个 ADR）、`T-073`（文档收口与全量回归）
+
+> 迁移编号已统一排成 `V8`~`V12`，两份设计各自写的 `V8/V9/V10` 会撞车，以 `tasks.md` 那张表为准。
 
 ---
 

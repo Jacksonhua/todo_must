@@ -1707,6 +1707,553 @@ H2 新增 `push_log` 落库/枚举映射；清理顺序补了 `push_log`）。
 
 ---
 
+## 阶段 G · 双向通知与连胜契约（2026-11-28 设计）
+
+> 依据：`docs/superpowers/specs/2026-11-28-bidirectional-notification-design.md`（下称**通知设计**）、
+> `docs/superpowers/specs/2026-11-28-streak-break-design.md`（下称**连胜设计**）。
+>
+> 全部 `☐` 未开始。**批次 0** 先做完；批次 1 → 3 按依赖顺序；批次 4 前端可与批次 3 并行；批次 5 收口。
+> 一个任务 = 一个分支 = 一个提交，分支名 `task/T-0xx-<简述>`。
+
+#### 迁移编号统一排
+
+两份设计各自写了 V8/V9/V10，会撞车。按下面这张表走（当前最大是 `V7__push_log`）：
+
+| 版本 | 内容 | 来源 |
+|---|---|---|
+| V8 | `event.receiver_id`、唯一键改 `(goal_id, type, receiver_id)`、收件箱索引 | 通知 §10 |
+| V9 | `user_push_quota` 建表 + 按监督者汇总 `remaining_count` 回填 `daily` | 通知 §5.2 |
+| V10 | `relation` 加自增 `id` 主键、`generation`、`BROKEN`、连胜四列 | 连胜 §9.1 |
+| V11 | `goal` / `event` 加 `relation_id` + 回填 + 换外键 | 连胜 §9.2 |
+| V12 | 删 `relation.remaining_count` | 通知 §5.3 |
+
+> V10 必须**先拆掉** `goal` 对 `relation(supervised_id, supervisor_id)` 的复合外键，否则改主键会失败；
+> V11 再把 `relation_id` 的外键加回去。这两版是一次原子变更，落在同一个任务里。
+
+#### 拆分时发现 5 个设计没写死的口子
+
+每条都给了建议值，已写进对应任务。**开工前确认**，改起来比改完再返工便宜。
+
+| # | 口子 | 建议 |
+|---|---|---|
+| G-1 | 断卡、豁免消耗的站内消息用什么载体 | 复用 `event`：新增 `BROKEN(5)`、`IMMUNITY_USED(6)`，`goal_id` 挂当天到期那个目标，唯一键天然幂等 |
+| G-2 | `event.supervised_read_at`（被监督者看「对方回应」）和「事件只有一个收件人」冲突 | 保留该列、改名 `counterpart_read_at`，语义收窄为「非收件人的已读标记」，只在监督者确认/评论时使用 |
+| G-3 | 监督者没确认算「监督者缺卡」，那断的是谁 | 断整条关系（双方），站内消息写明是谁没履约，不区分惩罚对象 |
+| G-4 | 23:59 截止的精确边界 | 结算取 `confirmed_at < 次日 00:00:00`，含 23:59:59 |
+| G-5 | 豁免过期要不要发站内消息 | 设计写「可选」，先不做；只做「获得」「消耗」两条 |
+
+---
+
+### ☐ T-055 `push_log` 全量留痕：运行时异常也写一行
+
+**背景** `NotifyService.send` 现在只 catch `WxErrorException`；网络超时、SDK 运行时异常不写
+`push_log`，冒到 `EventPushListener` 只打日志。额度已经扣了、审计却是空的。
+这是通知设计的 Phase 0 前置，也是 `docs/todo.md` 挂着的技术债。
+
+**验收标准**
+- Given 微信返回业务错误，Then `push_log` 一行 `FAILED` + `error_code`
+- Given 微信调用抛运行时异常（超时/序列化），Then 一行 `FAILED`、`error_code` 为空，额度不回补
+- Given 推送成功，Then 只有一行 `SUCCESS`
+- Given 日志表写失败，Then 推送结果不受影响（只 warn）
+
+**影响范围**
+- 表：无
+- 接口：无
+- 文档：`docs/todo.md` 勾掉这条
+
+**测试要求**
+- 单元：`NotifyServiceTest` 加「运行时异常 → 一行 FAILED」「异常类型不影响额度扣减」
+- 不加集成测试（不涉及 SQL 变更）
+
+**要点** catch 顺序是 `WxErrorException` 在前、`RuntimeException` 在后；本地约定码写在
+`PushResult` 旁边的注释里，不要新造枚举值。
+
+---
+
+### ☐ T-056 四个 ADR：把这次的取舍钉下来
+
+**背景** 通知设计 §15 要求新增 ADR。决策不落 ADR，半年后只能从代码里猜。
+
+**验收标准**
+- Given 打开 `docs/adr/`，Then 有 0006~0009 四篇，格式与 0001~0005 一致
+- 每篇都有「背景 / 决定 / 代价 / 被否掉的选项」
+
+四篇：
+
+| 文件 | 决定 |
+|---|---|
+| `0006-quota-is-per-user-and-template.md` | 额度按用户 + 模板，`relation.remaining_count` 退役，解散不清零 |
+| `0007-events-have-a-receiver.md` | 事件有唯一收件人，同一事实可以两行 |
+| `0008-postpone-is-one-day.md` | 推迟只能 +1 天，服务端算，推送监督者 |
+| `0009-broken-relation-is-a-contract-end.md` | 缺卡断关系（不是断链），旧代次只读 |
+
+**影响范围** 只加文档。
+**测试要求** 无。
+
+**要点** 0005（`missed-day-breaks-the-chain`）被 0009 部分取代 —— 在 0005 顶部加一行
+「链停住仍然成立，但关系现在会断，见 0009」，**不要删 0005**。
+
+---
+
+### ☐ T-057 两个模板进配置：`daily` 与 `break`
+
+**背景** 现在只有一个 `app.wechat.subscribe.template-id`，前端只有一个 `SUBSCRIBE_TEMPLATE_ID`。
+断卡要用独立模板，两个额度互不相通。
+
+**验收标准**
+- Given 只填了 `daily`，Then 启动正常，断卡降级站内、不报错
+- Given 两个都空，Then 所有推送降级站内，业务动作照常成功
+- Given 前端两个 id 都为空，Then 不弹订阅、不报错（与现状一致）
+
+**影响范围**
+- 表：无
+- 接口：无
+- 文档：`docs/SPEC.md` §5 模板数量、`GLOSSARY.md` 订阅额度
+
+**测试要求**
+- 单元：两个 id 各自独立绑定、空值降级
+- 前端：`config.js` 导出两个常量；读到空值不调用 `requestSubscribeMessage`
+
+**要点** `AppProperties.Wechat.Subscribe` 拆成 `daily` / `break` 两组（字段名、页面、时间格式各自独立）。
+`app.wechat.subscribe.*` 旧键保留一版做兼容，注释写「下一版删」。
+真实模板 id 仍未申请（`docs/todo.md` P0），本任务只落配置骨架。
+
+---
+
+### ☐ T-058 额度改成按用户 + 模板（V9）
+
+**背景** 一次性订阅的授权按「用户 + 模板」算，不是按关系。一个人监督 3 个人不该有 3 份额度；
+被监督者自己的提醒也需要独立额度。
+
+**验收标准**
+- Given 监督者接受邀请且 `grantedDaily=true`，Then 他自己的 `daily` +1
+- Given 同一用户监督两条关系，Then 两条推送扣的是同一行 `daily`
+- Given `daily = 0` 而 `break = 5`，When 日常推送，Then 不推（`SKIPPED_NO_QUOTA`），`break` 不动
+- Given 解散关系，Then 额度不变
+- Given 迁移前该监督者 3 条关系共 7 次额度，Then 迁移后 `daily = 7`
+
+**影响范围**
+- 表：V9 `user_push_quota(user_id, template_id, remaining_count, updated_at)`，主键 `(user_id, template_id)`
+- 接口：`POST /invitations`、`POST /invitations/{code}/accept`、`POST /events/{id}/interactions`
+  增加 `grantedDaily` / `grantedBreak`
+- 文档：`docs/SPEC.md` §5、`GLOSSARY.md` 订阅额度、`docs/API.md`
+
+**测试要求**
+- 单元：+1 / 条件 -1 / 0 不扣 / 两模板互不影响 / 解散不清零
+- H2：联合主键、条件扣减 SQL、回填汇总
+- 接口：`granted*` 不传或 false 时动作照常、额度不加
+
+**要点** 扣减仍是「尝试即扣、失败不回补」（ADR-0003）。`EventRaised` 加 `receiverId` + `templateId`；
+`RelationMapper.decrementQuota` 退役，换 `UserPushQuotaMapper.decrement(userId, templateId)`。
+
+---
+
+### ☐ T-059 事件有唯一收件人（V8）
+
+**背景** 收件箱按 `supervisor_id` 过滤，被监督者永远收不到任何东西。要让 21:00 的提醒、
+邀请被接受也进收件箱，事件必须带 `receiver_id`。
+
+**验收标准**
+- Given 两人各有事件，When 各自拉收件箱，Then 只看到 `receiver_id = 自己` 的
+- Given 同一目标同一类型分别给两人写一条，Then 两条能共存
+- Given 被监督者那条提醒，When 调 `POST /events/{id}/interactions`，Then 403（不可确认）
+- Given 待处理角标，Then 只数 `receiver_id = 我 AND supervisor_id = 我`
+
+**影响范围**
+- 表：V8 `receiver_id` + 回填 `supervisor_id` + 换唯一键 + `(receiver_id, read_at, created_at)` 索引
+- 接口：`GET /events`、`GET /events/{id}`、`POST /events/{id}/interactions`、未读角标
+- 文档：`GLOSSARY.md` 事件、`docs/API.md`
+
+**测试要求**
+- 单元：收件箱过滤、角标口径、非收件人不可确认
+- H2：唯一键含 `receiver_id`、两条同类型共存
+- 接口：越权（别人的事件 → 403/404）
+
+**要点** `Event.supervisedReadAt` 按 **G-2** 处理（改名 `counterpart_read_at`），
+**不要顺手删** —— 「对方回应」还在用。
+
+---
+
+### ☐ T-060 邀请被接受：给被监督者一条通知
+
+**背景** 被监督者发出邀请后什么也收不到，只能自己去刷。这是通知矩阵里唯一一条纯告知的推送。
+
+**验收标准**
+- Given 被监督者生成邀请时授权了 `daily`，When 监督者接受，Then 被监督者收到推送 + 收件箱一行
+- Given 没授权，Then 只有收件箱一行，业务照常
+- Given 同一邀请被接受两次，Then 只写一条事件
+
+**影响范围**
+- 表：无（`receiver_id` 已在 T-059 落）
+- 接口：`POST /invitations/{code}/accept`
+- 文档：`docs/SPEC.md` 通知矩阵、`GLOSSARY.md` 事件类型
+
+**测试要求**
+- 单元：事件类型、收件人、扣被监督者的 `daily`
+- 接口：接受邀请的响应体不变
+
+**要点** 新增 `EventType.INVITATION_ACCEPTED(4, "已接受")`；`goal_id` 用这次一起创建的初始目标 ——
+事件表 `goal_id` 非空，别改成可空。
+
+---
+
+### ☐ T-061 21:00 改成双向：提醒自己也提醒监督者
+
+**背景** 现在 21:00 只写一条给监督者。该动手的人是被监督者，却收不到任何提醒。
+
+**验收标准**
+- Given 今天的目标 21:00 仍未完成，Then 生成两行 `NOT_COMPLETED`：监督者一行、被监督者一行
+- Given 两行各自额度够，Then 两人各收一条；不够的那一方降级站内
+- Given 任务重复执行或多实例，Then 每个收件人最多一行
+- Given 被监督者那一行，When 打开事件页，Then 没有「评论并确认」按钮
+
+**影响范围**
+- 表：无
+- 接口：无（事件 DTO 已带收件人）
+- 文档：`docs/SPEC.md` 通知矩阵、`GLOSSARY.md`
+
+**测试要求**
+- 单元：两行、收件人、两条 `EventRaised`、各扣各的额度
+- H2：`(goal_id, type, receiver_id)` 挡住重复
+
+**要点** `GoalExpiryScheduler.raiseMissedEvent` 循环两次；`DuplicateKeyException` 要**按行**处理，
+不能让第一行冲突把第二行也跳过。
+
+---
+
+### ☐ T-062 推迟只能到明天（后端）
+
+**背景** 现在改期要选日期。规则收紧成「今天 → 明天」，服务端算。
+
+**验收标准**
+- Given 目标到期日 = 今天，When 推迟，Then 新到期日 = 今天 + 1
+- Given 目标已过期，When 推迟，Then 同样是今天 + 1，**不是**「原到期日 + 1」
+- Given 请求体带 `newDueDate`，Then 42212
+- Given 到期日 > 今天，Then 42212
+- Given 目标已完成，Then 40901；不是自己的，Then 40302
+
+**影响范围**
+- 表：无
+- 接口：`POST /goals/{id}/postpone` 去掉 `newDueDate`
+- 文档：`GLOSSARY.md` 改期、`docs/API.md`、`docs/SPEC.md`
+
+**测试要求**
+- 单元：上面五个分支
+- 接口：传了 `newDueDate` 也返回 42212（不能悄悄忽略）
+
+**要点** 新增 `ErrorCode.POSTPONE_ONLY_NEXT_DAY(42212)`；「今天 + 1」只在 `GoalService`
+一个方法里算（AGENTS §7），别在 Controller 里再算一遍。
+
+---
+
+### ☐ T-063 推迟要推送监督者，21 点后自动结案
+
+**背景** 推迟现在只写站内、不推送、不扣额度，收件箱还把它当「不用处理」。
+推迟是契约变更，监督者必须知道。
+
+**验收标准**
+- Given 21:00 前推迟，Then 监督者收到推送（`daily` 够时）+ 收件箱「待处理」
+- Given 21:00 后推迟且已有未确认的「未完成」，Then 那条自动标已读、结案，只留推迟一条待确认
+- Given 「未完成」已被确认，Then 不动它
+- Given 监督者确认推迟，Then `daily` +1
+
+**影响范围**
+- 表：无
+- 接口：`POST /goals/{id}/postpone` 的副作用、`GET /events` 的分组
+- 文档：`GLOSSARY.md` 改期（「从不推送」要改）、`docs/SPEC.md`
+
+**测试要求**
+- 单元：推送一次、额度扣一次、自动结案只动未确认那条
+- H2：推迟后两事件的状态
+
+**要点** 代价写进 ADR-0008：21:00 那次推送的 1 次额度不补回（保守模型）。
+`EventType.POSTPONED` 的 label 已是「已改期」，模板状态字段直接复用。
+
+---
+
+### ☐ T-064 关系代次：`relation.id` 主键 + `relation_id` 外键（V10/V11）
+
+**背景** 断卡后同一对关系要能重新开始，历史还得留着。复合主键
+`(supervised_id, supervisor_id)` 装不下第二段。
+
+**验收标准**
+- Given 迁移后，Then `relation` 有自增 `id` 和 `generation`，旧行 `generation = 1`
+- Given 同一对关系只有一条 ACTIVE，Then 唯一键 `(supervised_id, supervisor_id, generation)` 不冲突
+- Given `selectByPair`，Then 返回 ACTIVE 那条，没有就 null
+- Given 任意目标或事件，Then `relation_id` 指向它所属的代次
+- Given 旧代次，Then 它的 `goal/event` 仍按旧 `relation_id` 查得到
+
+**影响范围**
+- 表：V10（relation 主键 + `generation/status/streak_count/consecutive_postpones/immunity_expires_at/last_settled_on`）、
+  V11（`goal`/`event` 加 `relation_id` + 回填 + 外键）
+- 接口：无（`RelationView` 不加字段）
+- 文档：`GLOSSARY.md` 关系代次、`docs/SPEC.md`、ADR-0009
+
+**测试要求**
+- H2：新主键、唯一键、回填正确
+- 集成：并发接受邀请只产生一条 ACTIVE（`-Pintegration`）
+- 单元：`selectByPair` 只返回 ACTIVE
+
+**要点** 顺序不能反：V10 先拆 `goal` 的复合外键再改主键，V11 把 `relation_id` 外键加回去。
+所有按 pair 查的地方（`EventRaised`、`RelationMapper`、`EventService`、`GoalAccess`）都要过一遍。
+
+---
+
+### ☐ T-065 重新建立 = 新代次
+
+**背景** 断卡后重新接受邀请，应该是「新的一段」，不是复活旧的。
+
+**验收标准**
+- Given 一对关系 `generation = 1` 且 BROKEN，When 重新接受邀请，Then 新建 `generation = 2`、`ACTIVE`
+- Given 新代次，Then 连胜 0、`consecutive_postpones = 0`、赠送 1 张豁免（7 天有效）
+- Given 旧代次，Then 状态不变，`goal/event` 仍挂旧 `relation_id`
+- Given 已有 ACTIVE，When 再接受一个邀请，Then 409
+
+**影响范围**
+- 表：无（列在 T-064 已加）
+- 接口：`POST /invitations/{code}/accept`
+- 文档：`GLOSSARY.md` 关系代次
+
+**测试要求**
+- 单元：generation 计算、初始豁免、已有 ACTIVE 时拒绝
+- 集成：并发接受邀请只产生一条 ACTIVE（`-Pintegration`，真 MySQL）
+
+**要点** `generation = MAX(generation) + 1` 用一条 SQL 算，不要先查后写（AGENTS §6）。
+
+---
+
+### ☐ T-066 `relation.remaining_count` 退役（V12）
+
+**背景** 额度已经搬到 `user_push_quota`，旧列还留着就是两份真相。
+
+**验收标准**
+- Given 全量测试，Then 没有任何代码读写 `relation.remaining_count`
+- Given 迁移后，Then 列已删除，`Relation` 实体没有该字段
+- Given 解散关系，Then 不执行任何额度清零
+
+**影响范围**
+- 表：V12 删列
+- 接口：无（`RelationView` 若暴露过额度，一并删）
+- 文档：`docs/SPEC.md` §5
+
+**测试要求** 单元：`RelationService` 不再有清零分支；H2 `schema-h2.sql` 同步。
+
+**要点** 纯清理任务，**不改行为**（workflow §2）。必须在 T-058 合并之后单独一版做，便于回滚；
+又因为要动 `relation` 表，排在 T-064 之后，避免两次重建主键。
+
+---
+
+### ☐ T-067 00:05 结算任务
+
+**背景** 契约要有人结账。没有结算，连胜、豁免、断卡都是空话。
+
+**验收标准**
+- Given 昨天到期、已完成且监督者 23:59 前确认，Then `streak_count + 1`
+- Given 昨天没完成也没推迟，Then 被监督者缺卡
+- Given 昨天完成/推迟但监督者没确认，Then 监督者缺卡
+- Given 同一天跑两次，Then 只结算一次（`last_settled_on`）
+- Given 一条关系抛异常，Then 其他关系照常结算，日志留痕
+
+**影响范围**
+- 表：`last_settled_on`（T-064 已加）
+- 接口：无
+- 文档：`docs/SPEC.md` 定时任务表、`GLOSSARY.md` 履约/缺卡
+
+**测试要求**
+- 单元：连胜设计 §4 那张表的六种判定各一条
+- 集成：幂等（同一天两次）、并发（两实例同时跑）
+- H2：`last_settled_on` 条件更新
+
+**要点** `StreakSettlementScheduler`，cron 走 `app.schedule.streak-settlement-cron`
+（默认 `0 5 0 * * ?`）。边界按 **G-4**：`confirmed_at < 次日 00:00:00`。
+**本任务只判定、只加连胜** —— 豁免在 T-068，断卡在 T-069。
+
+---
+
+### ☐ T-068 豁免：7 天 1 张，自动消耗
+
+**背景** 一次失误就归零，没人敢开始。豁免是唯一的安全垫。
+
+**验收标准**
+- Given 连胜到 7/14/21 天，Then 获得 1 张豁免（7 天有效）
+- Given 已有一张，When 再到里程碑，Then 只把有效期刷新为 7 天，不叠加
+- Given 缺卡且有豁免，Then 自动消耗，连胜继续，写一条站内消息
+- Given 缺卡且无豁免，Then 交给断卡判定（T-069）
+- Given 豁免满 7 天未用，Then 失效（不发消息）
+
+**影响范围**
+- 表：`immunity_expires_at`（T-064 已加）
+- 接口：`GET /relations` 带豁免状态
+- 文档：`GLOSSARY.md` 豁免
+
+**测试要求**
+- 单元：获得 / 刷新 / 消耗 / 过期四个分支
+- H2：条件消耗（同一张只能消耗一次）
+
+**要点** 消耗用条件更新 `WHERE immunity_expires_at IS NOT NULL AND immunity_expires_at > now`，
+不要先查后写。站内消息按 **G-1** 用 `EventType.IMMUNITY_USED`，**不推微信、不扣额度**。
+
+---
+
+### ☐ T-069 断卡：关系结束，不是链停住
+
+**背景** 这是整个设计里最重的一条：缺卡即断关系。写错了就是「用户莫名其妙被踢」。
+
+**验收标准**
+- Given 缺卡且无豁免，Then `relation.status = BROKEN`，该代次 ACTIVE 目标 `TERMINATED`
+- Given 断卡，Then 双方各一条站内消息，写明谁没履约、是否动过豁免
+- Given 双方 `break` 额度够，Then 各收一条微信；不够或失败，Then 只留站内
+- Given 断卡后，Then 首页「关系已断」+ 重新邀请入口，不参与打卡/收件箱/待处理角标
+- Given 旧代次，Then 历史只读可查
+
+**影响范围**
+- 表：`RelationStatus.BROKEN(3)`、`EventType.BROKEN(5)`
+- 接口：`GET /relations`、`GET /relations/{id}`、首页聚合
+- 文档：`GLOSSARY.md` 断卡、`docs/SPEC.md`、ADR-0009
+
+**测试要求**
+- 单元：状态流转、目标终止、两条站内消息、`break` 扣减、额度不足降级
+- H2：`BROKEN` 枚举映射、只统计 ACTIVE 的查询
+
+**要点** 断卡是定时任务，**不能弹授权**（微信不允许静默请求），`break` 授权只能在 T-071 的点击里拿。
+`break` 模板字段需要「谁 / 哪条关系 / 为什么断」，模板未申请前用占位配置，空则降级站内。
+
+---
+
+### ☐ T-070 连续第 2 次推迟 = 缺卡
+
+**背景** 推迟当天算履约，但连着两天推迟就是拖着不动。第 2 天要算缺卡。
+
+**验收标准**
+- Given 昨天推迟、今天又推迟，Then 今天按缺卡结算（走豁免/断卡）
+- Given 今天正常完成或豁免覆盖，Then `consecutive_postpones = 0`
+- Given 今天第 2 次推迟，Then 前端先弹「今天会算缺卡」确认，确认后照常推迟
+- Given 用户取消确认，Then 不推迟，什么都不改
+
+**影响范围**
+- 表：`consecutive_postpones`（T-064 已加）
+- 接口：推迟响应加 `consecutivePostpones`
+- 文档：`GLOSSARY.md` 缺卡
+
+**测试要求**
+- 单元：+1 / 归零 / 第 2 次的判定
+- 前端：确认弹窗与取消分支
+
+**要点** 计数只在**推迟成功**时 +1，只在**结算判定正常完成**时归零 —— 两个动作各一处，别重复加。
+
+---
+
+### ☐ T-071 前端：五个授权点
+
+**背景** 授权只能在点击里拿。现在只有两处（接受邀请、评论确认），被监督者从未授权。
+
+**验收标准**
+- Given 点「生成邀请码」，Then 一次弹窗申请 `daily` + `break`，两个 `granted` 分别提交
+- Given 点「完成打卡」，Then 只申请 `daily`
+- Given 点「接受并开启提醒」，Then 申请两个
+- Given 点「评论并确认」，Then 只申请 `daily`
+- Given 点「我的」页「开启提醒」，Then 申请两个（兜底补授权）
+- Given 用户拒绝，Then 动作照常完成、不提示额度
+- Given 模板 id 为空，Then 不弹窗、不报错
+
+**影响范围**
+- 前端：`pages/invite`、`pages/checkin`、`pages/accept`、`pages/event`、`pages/mine`，
+  新增 `utils/subscribe.js`
+- 文档：无
+
+**测试要求**
+- 前端：五个点的 `tmplIds` 组合、granted 拆分提交、拒绝分支、空 id 分支
+
+**要点** 抽 `utils/subscribe.js` 收口，别在五个页面各写一遍。
+`break` 的引导文案要写「断关系时会通知你」，否则用户不知道为什么要开。
+
+---
+
+### ☐ T-072 前端：收件箱分组、首页卡片、第二次推迟确认
+
+**背景** 收件箱现在只有「待处理 / 不用处理」；被监督者没有入口看「对方回应」。
+
+**验收标准**
+- Given 监督者，Then 收件箱「等我处理」含完成 / 未完成 / 推迟
+- Given 被监督者，Then 有「消息」分组：邀请被接受、21:00 提醒（无确认按钮）
+- Given 首页，Then 卡片显示「连续 N 天」「豁免：有（M月D日到期）/ 无」
+- Given 断卡，Then 首页卡片变「关系已断」+ 重新邀请入口
+- Given 关系详情，Then 能看到当前代次的连胜、豁免、断卡记录
+
+**影响范围**
+- 前端：`pages/inbox`、`pages/index`、`pages/mine`（或关系详情页）
+- 文档：无
+
+**测试要求**
+- 前端：分组渲染、角标口径、断卡卡片、连胜/豁免文案
+
+**要点** 第二次推迟的确认弹窗放这个任务（依赖 T-070 返回的 `consecutivePostpones`），
+不要和 T-071 的授权弹窗叠在一起 —— 一次点击只弹一个窗。
+
+---
+
+### ☐ T-073 文档收口与全量回归
+
+**背景** 这次改动和 `SPEC.md` / `GLOSSARY.md` / `API.md` 大面积冲突（通知设计 §15 列了 6 处）。
+逐任务改完还要对一遍。
+
+**验收标准**
+- Given 搜 `remaining_count`，Then 只在迁移历史里出现
+- Given 搜「改期」/「推迟」，Then `GLOSSARY.md` 不再写「从不推送、不消耗额度」
+- Given 打开 `docs/SPEC.md` §5 / §8.5，Then 额度按用户 + 模板、解散不清零
+- Given 打开 `docs/API.md`，Then 每个改过的接口都对齐
+- Given `mvn -q verify` + `node miniprogram/test/index.js`，Then 全绿，覆盖率仍达标
+
+**影响范围** 纯文档 + 回归。
+**测试要求** 无新增，跑全量。
+
+---
+
+#### 依赖关系
+
+```
+批次 0  T-055 ──► T-056
+
+批次 1  T-057 ──► T-058 ──┬─► T-059 ──┬─► T-060
+                          │           └─► T-061
+                          └─► T-066（V12 还要求 T-064 已合）
+
+批次 2  T-062 ──► T-063（后端推迟，和关系重构互不依赖）
+
+批次 3  T-064 ──┬─► T-065（新代次）
+                ├─► T-066（V12 删列）
+                └─► T-067 ──► T-068 ──┬─► T-069（断卡）
+                                      └─► T-070
+
+批次 4  T-071 ──► T-072
+
+批次 5  T-073（全部之后）
+```
+
+**关键路径**：`T-055 → T-057 → T-058 → T-059 → T-064 → T-067 → T-068 → T-069 → T-073`
+
+**建议切法**（每批合完都能独立演示一件事）：
+
+| 批次 | 任务 | 能演示什么 |
+|---|---|---|
+| 1 | `T-055` `T-057` `T-058` | 额度换成「按用户 + 模板」，解散不清零 |
+| 2 | `T-059` `T-060` `T-061` | 被监督者第一次收到提醒和「已接受」通知 |
+| 3 | `T-062` `T-063` | 推迟只能到明天，且监督者会收到推送 |
+| 4 | `T-064` `T-065` `T-066` `T-067` `T-068` `T-069` `T-070` | 契约闭环：连胜、豁免、断卡、重新开始 |
+| 5 | `T-071` `T-072` `T-073` | 前端五个授权点 + 收件箱分组 + 文档对齐 |
+
+#### 阻塞与风险
+
+- **模板 id 未申请**：`T-057` 只能落骨架；`T-060` / `T-061` / `T-063` / `T-069` 的微信推送
+  只能用 mock 验，真机验证等模板下来（`docs/todo.md` P0）
+- **真 MySQL 未就位**：`T-065` / `T-064` / `T-067` 的并发用例需要 `duotodo_test` + `-Pintegration`
+- **`relation` 主键重构是全套里风险最高的一步**：迁移前先备份，`T-064` 单独一版，
+  不和业务改动混；`T-066` 又要动同一张表，排在它后面
+- **`T-063` 少补 1 次额度**：21:00 那次推送的额度不回补，是刻意的保守选择（ADR-0008），
+  不是 bug —— 别在实现时"顺手修好"
+
+---
+
 ## 依赖关系与建议顺序
 
 ```

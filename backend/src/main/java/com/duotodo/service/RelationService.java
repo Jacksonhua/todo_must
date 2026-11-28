@@ -8,6 +8,7 @@ import com.duotodo.common.PushTemplate;
 import com.duotodo.domain.EventRaised;
 import com.duotodo.dto.AsSupervisedView;
 import com.duotodo.dto.AsSupervisorView;
+import com.duotodo.dto.BrokenRelationView;
 import com.duotodo.dto.GoalView;
 import com.duotodo.dto.ItemProgress;
 import com.duotodo.dto.MyRelationsView;
@@ -228,7 +229,45 @@ public class RelationService {
                 })
                 .toList();
 
-        return new MyRelationsView(asSupervised, asSupervisor);
+        List<BrokenRelationView> broken = brokenRelations(userId, profiles);
+
+        return new MyRelationsView(asSupervised, asSupervisor, broken);
+    }
+
+    /**
+     * 断卡的关系：只读卡片，让用户知道「为什么会消失」。
+     *
+     * <p>只查 `BROKEN`，不含手动解散 —— 解散是主动行为，用户知道发生了什么；
+     * 断卡是系统判的，必须解释。
+     */
+    private List<BrokenRelationView> brokenRelations(Long userId, Map<Long, SysUser> profiles) {
+        List<Relation> broken = relationMapper.selectByStatusForUser(userId, RelationStatus.BROKEN);
+        if (broken.isEmpty()) {
+            return List.of();
+        }
+        // 对方的资料可能不在上面那批里（断卡的关系不参与 ACTIVE 查询）
+        Set<Long> counterpartIds = broken.stream()
+                .map(relation -> relation.getSupervisedId().equals(userId)
+                        ? relation.getSupervisorId() : relation.getSupervisedId())
+                .collect(Collectors.toSet());
+        Map<Long, SysUser> brokenProfiles = loadProfiles(counterpartIds);
+
+        return broken.stream()
+                .map(relation -> {
+                    boolean iAmSupervised = relation.getSupervisedId().equals(userId);
+                    Long counterpartId = iAmSupervised ? relation.getSupervisorId() : relation.getSupervisedId();
+                    SysUser counterpart = brokenProfiles.get(counterpartId);
+                    return new BrokenRelationView(
+                            relation.getSupervisedId(),
+                            relation.getSupervisorId(),
+                            nicknameOf(counterpart),
+                            avatarOf(counterpart),
+                            iAmSupervised,
+                            relation.getGeneration(),
+                            relation.getStreakCount(),
+                            relation.getImmunityExpiresAt());
+                })
+                .toList();
     }
 
     /** 链断了（没有当前目标）就没有进度可言，给 0/0。 */

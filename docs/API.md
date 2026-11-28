@@ -65,11 +65,16 @@ POST /invitations/{code}/accept
 GET    /me/relations
   → data: {
       asSupervised: [ { supervisorId, supervisorNickname, supervisorAvatarUrl,
-                        currentGoal: { id, title, dueDate, status } | null } ],
+                        currentGoal: { id, title, dueDate, status } | null,
+                        streakCount, immunityExpiresAt } ],
       asSupervisor: [ { supervisedId, supervisorId, supervisedNickname, supervisedAvatarUrl,
                         currentGoal: { id, title, dueDate, status } | null,
                         remainingCount, unreadCount,
-                        daysSinceLastCheckin } ]      // null = 对方从未打卡
+                        daysSinceLastCheckin,          // null = 对方从未打卡
+                        streakCount, immunityExpiresAt } ],
+      broken: [ { supervisedId, supervisorId, counterpartNickname, counterpartAvatarUrl,
+                  iAmSupervised, generation, streakCount, immunityExpiresAt } ]
+      // broken = 已经断卡的关系（只读）。断卡后它不出现在上面两组里，但首页要能说明白
     }
 ```
 

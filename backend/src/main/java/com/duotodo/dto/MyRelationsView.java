@@ -8,5 +8,6 @@ import java.util.List;
  * @param asSupervised 我作为被监督者的关系
  * @param asSupervisor 我作为监督者的关系
  */
-public record MyRelationsView(List<AsSupervisedView> asSupervised, List<AsSupervisorView> asSupervisor) {
+public record MyRelationsView(List<AsSupervisedView> asSupervised, List<AsSupervisorView> asSupervisor,
+                              List<BrokenRelationView> broken) {
 }

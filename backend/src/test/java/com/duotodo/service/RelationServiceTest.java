@@ -350,6 +350,28 @@ class RelationServiceTest {
     }
 
     @Test
+    @DisplayName("断卡的关系出现在 broken 里：只读，能看出是哪一代断了")
+    void listMyRelationsIncludesBroken() {
+        when(relationMapper.selectBySupervisedId(SUPERVISED_ID, RelationStatus.ACTIVE)).thenReturn(List.of());
+        when(relationMapper.selectBySupervisorId(SUPERVISED_ID, RelationStatus.ACTIVE)).thenReturn(List.of());
+        Relation broken = relation(SUPERVISED_ID, SUPERVISOR_ID, RelationStatus.BROKEN);
+        broken.setGeneration(2);
+        broken.setStreakCount(6);
+        when(relationMapper.selectByStatusForUser(SUPERVISED_ID, RelationStatus.BROKEN))
+                .thenReturn(List.of(broken));
+        when(sysUserMapper.selectList(any())).thenReturn(List.of(user(SUPERVISOR_ID, "小明", "")));
+
+        MyRelationsView view = relationService.listMyRelations(SUPERVISED_ID);
+
+        assertThat(view.broken()).hasSize(1);
+        assertThat(view.broken().get(0).generation()).isEqualTo(2);
+        assertThat(view.broken().get(0).streakCount()).isEqualTo(6);
+        // 我是被监督者：对方是监督者
+        assertThat(view.broken().get(0).iAmSupervised()).isTrue();
+        assertThat(view.broken().get(0).counterpartNickname()).isEqualTo("小明");
+    }
+
+    @Test
     @DisplayName("我作为监督者：返回对方目标、剩余额度、未读数与对方多久没打卡")
     void listMyRelationsAsSupervisor() {
         when(relationMapper.selectBySupervisedId(SUPERVISED_ID, RelationStatus.ACTIVE)).thenReturn(List.of());

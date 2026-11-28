@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.duotodo.config.SecurityConfig;
 import com.duotodo.dto.AsSupervisedView;
 import com.duotodo.dto.AsSupervisorView;
+import com.duotodo.dto.BrokenRelationView;
 import com.duotodo.dto.GoalView;
 import com.duotodo.dto.MyRelationsView;
 import com.duotodo.entity.GoalStatus;
@@ -56,7 +57,8 @@ class MeControllerTest extends AbstractControllerTest {
         when(relationService.listMyRelations(7L)).thenReturn(new MyRelationsView(
                 List.of(new AsSupervisedView(9L, "小明", "http://a",
                         new GoalView(100L, "背单词", LocalDate.of(2026, 11, 14), GoalStatus.ACTIVE), 3, 1, 2L, 5, null)),
-                List.of(new AsSupervisorView(8L, 7L, "小红", "", null, 2, 1L, 3, 5, 2, 4L, 5, null))));
+                List.of(new AsSupervisorView(8L, 7L, "小红", "", null, 2, 1L, 3, 5, 2, 4L, 5, null)),
+                List.of(new BrokenRelationView(7L, 9L, "小明", "", true, 1, 6, null))));
 
         mockMvc.perform(get("/api/v1/me/relations").header("Authorization", "Bearer good-token"))
                 .andExpect(status().isOk())

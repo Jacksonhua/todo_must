@@ -58,6 +58,12 @@ public interface RelationMapper {
     List<Relation> selectBySupervisorId(@Param("supervisorId") Long supervisorId,
                                         @Param("activeStatus") RelationStatus activeStatus);
 
+    /**
+     * 我参与的、指定状态的关系（任一侧）。断卡后首页要能把它们列出来。
+     */
+    List<Relation> selectByStatusForUser(@Param("userId") Long userId,
+                                         @Param("status") RelationStatus status);
+
     /** 所有进行中的关系 —— 结算任务的入口。 */
     List<Relation> selectAllActive();
 

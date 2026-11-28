@@ -48,6 +48,43 @@ test('首页：把关系数据映射成展示用的文案', function () {
   })
 })
 
+test('首页：断卡的关系显示成「关系已断」，能重新邀请', function () {
+  const state = helpers.stubWx(function (options) {
+    options.success({
+      data: {
+        code: 0,
+        data: {
+          asSupervised: [],
+          asSupervisor: [],
+          broken: [
+            {
+              supervisedId: 7,
+              supervisorId: 9,
+              counterpartNickname: '小明',
+              counterpartAvatarUrl: '',
+              iAmSupervised: true,
+              generation: 2,
+              streakCount: 6
+            }
+          ]
+        }
+      }
+    })
+  })
+  const page = helpers.instantiate(helpers.loadPage('../pages/index/index.js'))
+
+  return page.load().then(function () {
+    assertEqual(page.data.broken.length, 1)
+    assertEqual(page.data.broken[0].brokenText, '你的契约断了，第 2 代')
+    assertEqual(page.data.broken[0].streakText, '断之前连续 6 天')
+    // 全是断卡关系时不算「空」—— 空状态卡片不该盖住它
+    assertEqual(page.data.isEmpty, false)
+
+    page.onInvite()
+    assertEqual(state.navigateUrl, '/pages/invite/invite')
+  })
+})
+
 test('首页：点卡片进目标详情（打卡按钮已经收进详情页）', function () {
   const state = helpers.stubWx(function () {})
   const page = helpers.instantiate(helpers.loadPage('../pages/index/index.js'))

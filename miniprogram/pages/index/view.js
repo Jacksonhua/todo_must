@@ -42,6 +42,26 @@ function mapSupervisor(item) {
 }
 
 /**
+ * 断卡卡片。
+ *
+ * <p>断卡后关系不再出现在「我的目标 / 我要盯着」里，如果没有这张卡片，
+ * 用户看到的只是「我的关系不见了」—— 所以这里要明说断了、断在第几代。
+ */
+function mapBroken(item) {
+  var face = avatar.avatarOf(item.counterpartNickname, item.supervisorId)
+  return Object.assign({}, item, {
+    counterpartAvatarUrl: url.absolute(item.counterpartAvatarUrl),
+    avatarInitial: face.initial,
+    avatarBg: face.background,
+    // 谁是这一段的被监督者，决定这句话怎么写
+    brokenText: item.iAmSupervised
+      ? '你的契约断了，第 ' + item.generation + ' 代'
+      : '对方的契约断了，第 ' + item.generation + ' 代',
+    streakText: item.streakCount > 0 ? '断之前连续 ' + item.streakCount + ' 天' : '还没开始连胜'
+  })
+}
+
+/**
  * 契约状态的一行文案：连续几天 + 有没有豁免。
  *
  * <p>豁免用「到期日」而不是「有/无」—— 用户真正要知道的是"我这张到什么时候有效"。
@@ -81,6 +101,7 @@ function greetingOf(hour) {
 
 module.exports = {
   mapSupervised: mapSupervised,
+  mapBroken: mapBroken,
   mapSupervisor: mapSupervisor,
   greetingOf: greetingOf
 }

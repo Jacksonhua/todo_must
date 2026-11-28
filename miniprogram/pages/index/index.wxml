@@ -143,6 +143,35 @@
       </view>
     </view>
 
+    <!-- 已经断卡的关系：只读 + 重新邀请。不做成"消失"，否则用户不知道发生过什么 -->
+    <view wx:if="{{broken.length > 0}}" class="section fade-in">
+      <view class="section-title">
+        <text class="dot"></text>关系已断
+      </view>
+
+      <view wx:for="{{broken}}" wx:key="supervisorId" class="card broken-card">
+        <view class="row">
+          <image
+            wx:if="{{item.counterpartAvatarUrl}}"
+            class="avatar avatar-img"
+            src="{{item.counterpartAvatarUrl}}"
+            mode="aspectFill"
+          />
+          <view wx:else class="avatar" style="background: {{item.avatarBg}}">{{item.avatarInitial}}</view>
+          <view class="grow">
+            <view class="title ellipsis">{{item.counterpartNickname}}</view>
+            <view class="meta">{{item.brokenText}}</view>
+          </view>
+        </view>
+
+        <view class="meta">{{item.streakText}}</view>
+
+        <view class="actions">
+          <button class="btn btn-quiet btn-block" bindtap="onInvite">重新邀请</button>
+        </view>
+      </view>
+    </view>
+
     <view wx:if="{{!isEmpty}}" class="footer">
       <button class="btn btn-ghost btn-block" bindtap="onInvite">邀请一个人监督我</button>
     </view>

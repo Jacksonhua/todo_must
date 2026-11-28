@@ -50,3 +50,7 @@ desktop.ini
 # ---- 生成产物（docs/deck）----
 docs/deck/deck.html
 
+
+# ---- 本地数据库备份（含用户数据，绝不入库）----
+backend/backup/
+

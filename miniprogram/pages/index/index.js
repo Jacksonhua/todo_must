@@ -25,6 +25,8 @@ Page({
     heroText: '找个搭子，做个约定',
     asSupervised: [],
     asSupervisor: [],
+    // 已经断卡的关系：只读卡片 + 重新邀请入口
+    broken: [],
     // 登录后自动弹出的资料面板
     profileSetup: false,
     currentUserId: null,
@@ -88,12 +90,14 @@ Page({
       .then(function (data) {
         var supervised = (data.asSupervised || []).map(view.mapSupervised)
         var supervisor = (data.asSupervisor || []).map(view.mapSupervisor)
+        var broken = (data.broken || []).map(view.mapBroken)
         self.setData({
           loading: false,
           failed: false,
-          isEmpty: supervised.length === 0 && supervisor.length === 0,
+          isEmpty: supervised.length === 0 && supervisor.length === 0 && broken.length === 0,
           asSupervised: supervised,
-          asSupervisor: supervisor
+          asSupervisor: supervisor,
+          broken: broken
         })
       })
       .catch(function (err) {

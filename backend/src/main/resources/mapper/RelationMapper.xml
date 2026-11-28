@@ -76,6 +76,15 @@
     WHERE `supervisor_id` = #{supervisorId} AND `status` = #{activeStatus}
   </select>
 
+  <!-- 我参与的、某个状态的关系（任一侧）：断卡卡片用 -->
+  <select id="selectByStatusForUser" resultMap="relationResult">
+    SELECT <include refid="columns"/>
+    FROM `relation`
+    WHERE `status` = #{status}
+      AND (`supervised_id` = #{userId} OR `supervisor_id` = #{userId})
+    ORDER BY `generation` DESC
+  </select>
+
   <select id="selectAllActive" resultMap="relationResult">
     SELECT <include refid="columns"/>
     FROM `relation`

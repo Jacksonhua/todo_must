@@ -52,6 +52,13 @@ The supervised declaring that the current goal will not happen today, which move
 supervisor's daily quota. The goal chain carries on to the new date.
 _Avoid_: 跳过、请假、延期、顺延
 
+**豁免 (Immunity)**:
+One "miss doesn't count" card. A new relation starts with one; every 7 consecutive performed days
+grants or refreshes one (never stacked). When a day would be missed, the card is spent automatically
+and the streak continues — the day is covered, not erased. It expires 7 days after it is granted, and
+spending it only ever produces an in-app message.
+_Avoid_: 复活卡、保护卡、免死金牌
+
 **事件 (Event)**:
 One "completed", one "not completed", or one "postponed" in a relation. Every event has exactly
 **one receiver** (`receiver_id`): usually the supervisor, but the supervised also gets reminders

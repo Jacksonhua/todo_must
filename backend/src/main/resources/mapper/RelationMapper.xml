@@ -88,6 +88,7 @@
     SET `streak_count` = #{streakCount},
         `consecutive_postpones` = #{consecutivePostpones},
         `last_settled_on` = #{settledOn},
+        `immunity_expires_at` = #{immunityExpiresAt},
         `updated_at` = NOW()
     WHERE `id` = #{id}
       AND (`last_settled_on` IS NULL OR `last_settled_on` &lt; #{settledOn})

@@ -1,6 +1,8 @@
 package com.duotodo.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.duotodo.common.AppProperties;
+import com.duotodo.entity.Event;
 import com.duotodo.entity.EventType;
 import com.duotodo.entity.Goal;
 import com.duotodo.entity.GoalStatus;
@@ -29,12 +31,16 @@ import org.springframework.stereotype.Service;
  *   <li>没完成也没推迟 → 缺卡（被监督者那一侧）</li>
  * </ul>
  *
+ * <p>**豁免**：缺卡时如果手里有一张没过期的，自动消耗、连胜照常 +1，并发一条站内消息。
+ * 每连续 7 天履约（含被豁免覆盖的天）获得/刷新一张，有效期 7 天，不叠加。
+ *
  * <p>**幂等**靠一条带条件的 UPDATE（{@code last_settled_on < 今天要结的那天}），
- * 不是「先查再写」：多实例同时跑时只有一条能改到。
+ * 不是「先查再写」：多实例同时跑时只有一条能改到。豁免的消耗也走这一句 ——
+ * 条件不成立就改不到，所以不会消耗两次。
  *
  * <p>**一条关系失败不影响整批**：每条的异常就地吞掉并记 error，下一批继续。
  *
- * <p>本任务只判定、只记连胜；豁免的消耗在 {@code T-068}、断卡在 {@code T-069}。
+ * <p>断卡状态流转在 {@code T-069}；当前版本缺卡且无豁免只把连胜归零。
  */
 @Slf4j
 @Service
@@ -44,6 +50,7 @@ public class StreakSettlementScheduler {
     private final RelationMapper relationMapper;
     private final GoalMapper goalMapper;
     private final EventMapper eventMapper;
+    private final AppProperties appProperties;
     private final Clock clock;
 
     /**
@@ -85,19 +92,36 @@ public class StreakSettlementScheduler {
 
         Goal goal = goalOf(relation, day);
         Verdict verdict = judge(goal, relation);
+        LocalDateTime now = LocalDateTime.now(clock);
 
-        int streak = verdict == Verdict.PERFORMED ? relation.getStreakCount() + 1 : 0;
+        boolean immuneUsed = verdict == Verdict.MISSED && hasUsableImmunity(relation, now);
+        int streak = verdict == Verdict.PERFORMED || immuneUsed
+                ? relation.getStreakCount() + 1
+                : (verdict == Verdict.NOTHING ? relation.getStreakCount() : 0);
         int postpones = verdict == Verdict.PERFORMED && isPostponed(goal)
                 ? relation.getConsecutivePostpones() + 1
                 : 0;
 
-        int updated = relationMapper.recordSettlement(relation.getId(), streak, postpones, day);
+        // 连续第 7 天履约（含被豁免覆盖的天）→ 获得或刷新一张，不叠加
+        boolean counted = verdict == Verdict.PERFORMED || immuneUsed;
+        LocalDateTime immunity = immunityAfterSettlement(relation, immuneUsed, now);
+        if (counted && streak % 7 == 0) {
+            immunity = now.plusDays(appProperties.getContract().getImmunityDays());
+        }
+
+        int updated = relationMapper.recordSettlement(
+                relation.getId(), streak, postpones, day, immunity);
         if (updated == 0) {
             // 并发下别人先结了
             return false;
         }
-        log.info("结算 relationId={} settledOn={} verdict={} streak={} postpones={}",
-                relation.getId(), day, verdict, streak, postpones);
+        log.info("结算 relationId={} settledOn={} verdict={} immuneUsed={} streak={} postpones={}",
+                relation.getId(), day, verdict, immuneUsed, streak, postpones);
+
+        if (immuneUsed) {
+            // 站内消息，不推微信、不扣额度
+            writeImmunityUsed(relation, goal);
+        }
         return true;
     }
 
@@ -123,6 +147,31 @@ public class StreakSettlementScheduler {
     }
 
     /**
+     * 结算后这张豁免还在不在。
+     *
+     * <p>用掉了、或者已经过期了 → 置空（过期的不留着，免得下次误判）；
+     * 否则原样保留。
+     */
+    private LocalDateTime immunityAfterSettlement(Relation relation, boolean immuneUsed, LocalDateTime now) {
+        if (immuneUsed) {
+            return null;
+        }
+        LocalDateTime current = relation.getImmunityExpiresAt();
+        if (current != null && !current.isAfter(now)) {
+            return null;
+        }
+        return current;
+    }
+
+    /**
+     * 手里这张豁免还能用吗 —— 有过、而且还没过期。
+     */
+    private boolean hasUsableImmunity(Relation relation, LocalDateTime now) {
+        return relation.getImmunityExpiresAt() != null
+                && relation.getImmunityExpiresAt().isAfter(now);
+    }
+
+    /**
      * 监督者在 23:59 前确认了吗。确认 = 那条事件（发给监督者的）写上了 {@code confirmed_at}。
      */
     private boolean confirmed(Goal goal, Relation relation, EventType type) {
@@ -137,6 +186,27 @@ public class StreakSettlementScheduler {
 
     private boolean isPostponed(Goal goal) {
         return goal != null && goal.getStatus() == GoalStatus.POSTPONED;
+    }
+
+    /**
+     * 豁免被用掉：给被监督者一条站内消息。
+     *
+     * <p>写失败只记 warn —— 结算已经落库了，不能因为一条通知把状态改回去。
+     */
+    private void writeImmunityUsed(Relation relation, Goal goal) {
+        try {
+            Event event = new Event();
+            event.setRelationId(relation.getId());
+            event.setSupervisedId(relation.getSupervisedId());
+            event.setSupervisorId(relation.getSupervisorId());
+            event.setReceiverId(relation.getSupervisedId());
+            event.setType(EventType.IMMUNITY_USED);
+            event.setGoalId(goal.getId());
+            event.setPushed(false);
+            eventMapper.insert(event);
+        } catch (RuntimeException ex) {
+            log.warn("豁免站内消息写入失败 relationId={}", relation.getId(), ex);
+        }
     }
 
     /**
@@ -155,7 +225,7 @@ public class StreakSettlementScheduler {
     private enum Verdict {
         /** 履约：连胜 +1。 */
         PERFORMED,
-        /** 缺卡：连胜归零（豁免/断卡在后续任务里接）。 */
+        /** 缺卡：有豁免就消耗，否则连胜归零（断卡在 T-069）。 */
         MISSED,
         /** 没什么可判的（这一天没有目标）。 */
         NOTHING

@@ -26,7 +26,14 @@ public enum EventType {
      *
      * <p>没有确认动作 —— 收到的人没有要处理的事，只是知道「对方答应了」。
      */
-    INVITATION_ACCEPTED(4, "已接受");
+    INVITATION_ACCEPTED(4, "已接受"),
+
+    /**
+     * 豁免被用掉：缺卡结算时自动消耗一张，关系保住了。
+     *
+     * <p>**只发站内**：不推微信、不扣额度。
+     */
+    IMMUNITY_USED(5, "已用豁免");
 
     @EnumValue
     private final int code;

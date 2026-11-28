@@ -101,9 +101,9 @@ class RelationMapperSqlTest extends AbstractMapperSqlTest {
         long relationId = relation(supervisedId, supervisorId, 0);
         LocalDate day = LocalDate.of(2026, 11, 14);
 
-        assertThat(relationMapper.recordSettlement(relationId, 3, 0, day)).isEqualTo(1);
+        assertThat(relationMapper.recordSettlement(relationId, 3, 0, day, null)).isEqualTo(1);
         // 同一天再跑一次：条件更新打不中，返回 0
-        assertThat(relationMapper.recordSettlement(relationId, 9, 9, day)).isZero();
+        assertThat(relationMapper.recordSettlement(relationId, 9, 9, day, null)).isZero();
 
         Relation loaded = relationMapper.selectLatestByPair(supervisedId, supervisorId);
         assertThat(loaded.getStreakCount()).isEqualTo(3);

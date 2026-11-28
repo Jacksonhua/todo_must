@@ -65,12 +65,14 @@ public interface RelationMapper {
      * 记一次结算：连胜、连续推迟、结算日一起写。
      *
      * <p>{@code AND (last_settled_on IS NULL OR last_settled_on < settledOn)} 是幂等的关键：
-     * 同一天跑第二次改不到任何行，返回 0。
+     * 同一天跑第二次改不到任何行，返回 0。豁免的「消耗 / 获得 / 刷新」也走这一句 ——
+     * 条件成立才有机会改，所以不会重复消耗。
      */
     int recordSettlement(@Param("id") Long id,
                          @Param("streakCount") int streakCount,
                          @Param("consecutivePostpones") int consecutivePostpones,
-                         @Param("settledOn") java.time.LocalDate settledOn);
+                         @Param("settledOn") java.time.LocalDate settledOn,
+                         @Param("immunityExpiresAt") java.time.LocalDateTime immunityExpiresAt);
 
     /**
      * 解散关系：只改状态，**不动额度**（额度是用户自己的微信授权，见 ADR-0006）。

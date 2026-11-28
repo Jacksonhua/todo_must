@@ -92,8 +92,8 @@ test('接受页：【一次点击】同时拉起订阅弹窗并带上授权结�
   }
 
   const config = require('../config.js')
-  const original = config.SUBSCRIBE_TEMPLATE_ID
-  config.SUBSCRIBE_TEMPLATE_ID = 'tmpl-1'
+  const original = config.SUBSCRIBE_TEMPLATE_DAILY_ID
+  config.SUBSCRIBE_TEMPLATE_DAILY_ID = 'tmpl-1'
 
   const page = helpers.instantiate(helpers.loadPage('../pages/accept/accept.js'))
   page.setData({ code: 'abc123' })
@@ -113,7 +113,7 @@ test('接受页：【一次点击】同时拉起订阅弹窗并带上授权结�
       })[0]
       assertEqual(accept !== undefined, true)
       assertEqual(accept.data.granted, true)
-      config.SUBSCRIBE_TEMPLATE_ID = original
+      config.SUBSCRIBE_TEMPLATE_DAILY_ID = original
     })
 })
 
@@ -130,8 +130,8 @@ test('接受页：用户拒绝授权 → 仍然建立关系，granted=false', fu
   }
 
   const config = require('../config.js')
-  const original = config.SUBSCRIBE_TEMPLATE_ID
-  config.SUBSCRIBE_TEMPLATE_ID = 'tmpl-1'
+  const original = config.SUBSCRIBE_TEMPLATE_DAILY_ID
+  config.SUBSCRIBE_TEMPLATE_DAILY_ID = 'tmpl-1'
 
   const page = helpers.instantiate(helpers.loadPage('../pages/accept/accept.js'))
   page.setData({ code: 'abc123' })
@@ -142,7 +142,7 @@ test('接受页：用户拒绝授权 → 仍然建立关系，granted=false', fu
       return r.url.indexOf('/accept') > 0
     })[0]
     assertEqual(accept.data.granted, false)
-    config.SUBSCRIBE_TEMPLATE_ID = original
+    config.SUBSCRIBE_TEMPLATE_DAILY_ID = original
   })
 })
 
@@ -156,8 +156,8 @@ test('接受页：没配模板 id 时跳过订阅弹窗，直接建立关系', f
   })
 
   const config = require('../config.js')
-  const original = config.SUBSCRIBE_TEMPLATE_ID
-  config.SUBSCRIBE_TEMPLATE_ID = ''
+  const original = config.SUBSCRIBE_TEMPLATE_DAILY_ID
+  config.SUBSCRIBE_TEMPLATE_DAILY_ID = ''
 
   const page = helpers.instantiate(helpers.loadPage('../pages/accept/accept.js'))
   page.setData({ code: 'abc123' })
@@ -169,7 +169,7 @@ test('接受页：没配模板 id 时跳过订阅弹窗，直接建立关系', f
       return r.url.indexOf('/accept') > 0
     })[0]
     assertEqual(accept.data.granted, false)
-    config.SUBSCRIBE_TEMPLATE_ID = original
+    config.SUBSCRIBE_TEMPLATE_DAILY_ID = original
   })
 })
 

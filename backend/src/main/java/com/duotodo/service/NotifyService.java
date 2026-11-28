@@ -3,6 +3,7 @@ package com.duotodo.service;
 import cn.binarywang.wx.miniapp.api.WxMaService;
 import cn.binarywang.wx.miniapp.bean.WxMaSubscribeMessage;
 import com.duotodo.common.AppProperties;
+import com.duotodo.common.PushTemplate;
 import com.duotodo.common.Texts;
 import com.duotodo.domain.EventRaised;
 import com.duotodo.entity.Goal;
@@ -69,7 +70,7 @@ public class NotifyService {
         // 真正尝试过的才记模板 id；额度不足 / 没 openid 的跳过没有用模板
         boolean attempted = outcome.result() == PushResult.SUCCESS || outcome.result() == PushResult.FAILED;
         writeLog(raised.eventId(),
-                attempted ? appProperties.getWechat().getSubscribe().getTemplateId() : null,
+                attempted ? appProperties.getWechat().template(PushTemplate.DAILY).getTemplateId() : null,
                 outcome.result(), outcome.errorCode());
     }
 
@@ -85,7 +86,7 @@ public class NotifyService {
         SysUser sender = sysUserMapper.selectById(raised.supervisedId());
         Goal goal = goalMapper.selectById(raised.goalId());
 
-        AppProperties.Subscribe config = appProperties.getWechat().getSubscribe();
+        AppProperties.Subscribe config = appProperties.getWechat().template(PushTemplate.DAILY);
         int maxLength = config.getMaxFieldLength();
 
         try {

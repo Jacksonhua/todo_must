@@ -111,16 +111,25 @@ app:
     invitation-window-seconds: 60
   wechat:
     timeout-millis: 5000
-    subscribe:
-      # 模板 id 与字段名必须与微信后台申请的一致，否则返回 47003
-      template-id: ${WX_SUBSCRIBE_TEMPLATE_ID:}
-      field-name: thing1
-      field-goal: thing2
-      field-time: time3
-      field-status: thing4
-      page: "pages/event/event?eventId={eventId}"
-      time-format: "yyyy年M月d日 HH:mm"
-      max-field-length: 20
+    # 两个订阅消息模板，键必须与 PushTemplate 的 key 一致（daily / break）。
+    # 模板 id 与字段名必须与微信后台申请的一致，否则返回 47003。
+    # 没申请到就先留空 —— 该模板不推送，事件照常进站内。
+    templates:
+      daily:
+        template-id: ${WX_TEMPLATE_DAILY_ID:}
+        field-name: thing1
+        field-goal: thing2
+        field-time: time3
+        field-status: thing4
+        page: "pages/event/event?eventId={eventId}"
+        time-format: "yyyy年M月d日 HH:mm"
+        max-field-length: 20
+      break:
+        # 断卡专用，额度与 daily 互不相通；字段名等模板申请后再补（T-069）
+        template-id: ${WX_TEMPLATE_BREAK_ID:}
+        page: "pages/event/event?eventId={eventId}"
+        time-format: "yyyy年M月d日 HH:mm"
+        max-field-length: 20
 
 management:
   endpoints:

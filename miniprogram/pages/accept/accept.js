@@ -60,7 +60,7 @@ Page({
     }
     this.setData({ accepting: true })
 
-    if (!config.SUBSCRIBE_TEMPLATE_ID) {
+    if (!config.SUBSCRIBE_TEMPLATE_DAILY_ID) {
       // 没配模板 id（本地开发）：跳过订阅弹窗，直接建立关系
       this.doAccept(false)
       return
@@ -68,9 +68,9 @@ Page({
 
     var self = this
     wx.requestSubscribeMessage({
-      tmplIds: [config.SUBSCRIBE_TEMPLATE_ID],
+      tmplIds: [config.SUBSCRIBE_TEMPLATE_DAILY_ID],
       complete: function (res) {
-        var granted = res[config.SUBSCRIBE_TEMPLATE_ID] === 'accept'
+        var granted = res[config.SUBSCRIBE_TEMPLATE_DAILY_ID] === 'accept'
         self.doAccept(granted)
       }
     })

@@ -70,3 +70,10 @@ _Avoid_: 消息次数、推送余额、授权 token、剩余订阅
 One attempt to deliver an event to the supervisor's WeChat. When the quota is empty or the send
 fails, the event does not disappear: it stays inside the app for the supervisor to come and read.
 _Avoid_: 发送、下发、消息
+
+**推送模板 (Push Template)**:
+One of two WeChat subscribe-message templates: `daily` (invitation accepted, 21:00 reminder,
+completion, postponement) and `break` (relation broken). They are separate on purpose — the break
+template has its own quota pool, so everyday pushes cannot spend it. Both are authorized at the
+moment the relation is created, in the same tap.
+_Avoid_: 消息类型、模板一、模板二

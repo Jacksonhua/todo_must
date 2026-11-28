@@ -134,16 +134,16 @@ Page({
       return
     }
 
-    if (this.data.confirmedAt || this.data.superseded || !config.SUBSCRIBE_TEMPLATE_ID) {
+    if (this.data.confirmedAt || this.data.superseded || !config.SUBSCRIBE_TEMPLATE_DAILY_ID) {
       this.doInteract(false)
       return
     }
 
     this.setData({ submitting: true })
     wx.requestSubscribeMessage({
-      tmplIds: [config.SUBSCRIBE_TEMPLATE_ID],
+      tmplIds: [config.SUBSCRIBE_TEMPLATE_DAILY_ID],
       complete: function (res) {
-        self.doInteract(res[config.SUBSCRIBE_TEMPLATE_ID] === 'accept')
+        self.doInteract(res[config.SUBSCRIBE_TEMPLATE_DAILY_ID] === 'accept')
       }
     })
   },

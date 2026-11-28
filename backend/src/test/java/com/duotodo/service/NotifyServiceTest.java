@@ -11,6 +11,7 @@ import cn.binarywang.wx.miniapp.api.WxMaMsgService;
 import cn.binarywang.wx.miniapp.api.WxMaService;
 import cn.binarywang.wx.miniapp.bean.WxMaSubscribeMessage;
 import com.duotodo.common.AppProperties;
+import com.duotodo.common.PushTemplate;
 import com.duotodo.domain.EventRaised;
 import com.duotodo.entity.EventType;
 import com.duotodo.entity.Goal;
@@ -72,7 +73,9 @@ class NotifyServiceTest {
     @BeforeEach
     void setUp() {
         AppProperties appProperties = new AppProperties();
-        appProperties.getWechat().getSubscribe().setTemplateId("template-1");
+        AppProperties.Subscribe daily = new AppProperties.Subscribe();
+        daily.setTemplateId("template-1");
+        appProperties.getWechat().getTemplates().put(PushTemplate.DAILY.getKey(), daily);
         Clock fixed = Clock.fixed(LocalDateTime.of(2026, 11, 14, 10, 0).toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
         notifyService = new NotifyService(relationMapper, eventMapper, sysUserMapper, goalMapper,
                 pushLogMapper, wxMaService, appProperties, fixed);

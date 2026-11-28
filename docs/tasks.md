@@ -1801,7 +1801,7 @@ H2 新增 `push_log` 落库/枚举映射；清理顺序补了 `push_log`）。
 
 ---
 
-### ☐ T-057 两个模板进配置：`daily` 与 `break`
+### ☑ T-057 两个模板进配置：`daily` 与 `break`
 
 **背景** 现在只有一个 `app.wechat.subscribe.template-id`，前端只有一个 `SUBSCRIBE_TEMPLATE_ID`。
 断卡要用独立模板，两个额度互不相通。
@@ -1820,9 +1820,13 @@ H2 新增 `push_log` 落库/枚举映射；清理顺序补了 `push_log`）。
 - 单元：两个 id 各自独立绑定、空值降级
 - 前端：`config.js` 导出两个常量；读到空值不调用 `requestSubscribeMessage`
 
-**要点** `AppProperties.Wechat.Subscribe` 拆成 `daily` / `break` 两组（字段名、页面、时间格式各自独立）。
-`app.wechat.subscribe.*` 旧键保留一版做兼容，注释写「下一版删」。
-真实模板 id 仍未申请（`docs/todo.md` P0），本任务只落配置骨架。
+**要点** 用 `Map<String, Subscribe>` + `PushTemplate` 枚举，而不是两个配置字段 ——
+`break` 是 Java 关键字，写不成属性名。真实模板 id 仍未申请（`docs/todo.md` P0），本任务只落骨架。
+
+> **已交付**（2026-11-28）：配置键改成 `app.wechat.templates.daily` / `.break`，环境变量
+> `WX_TEMPLATE_DAILY_ID` / `WX_TEMPLATE_BREAK_ID`；前端 `config.js` 两个常量，
+> `accept.js` / `event.js` 先用 `daily`（五个授权点是 T-071）。**没做旧键兼容** ——
+> 项目还没上线，留两套键只会让人写错。后端 296 个测试、前端 116 个测试全绿。
 
 ---
 

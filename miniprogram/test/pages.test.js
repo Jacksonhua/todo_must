@@ -264,6 +264,16 @@ test('我的：底部显示版本戳 —— 用来确认手机上跑的是不是
   assertEqual(config.APP_VERSION.length > 0, true)
 })
 
+test('配置：两个订阅模板 id 各自独立，旧的一个 id 已退场', function () {
+  const config = require('../config.js')
+
+  // 两个模板分开配：开了日常没开断卡时，不能把两个额度都加上
+  assertEqual(typeof config.SUBSCRIBE_TEMPLATE_DAILY_ID, 'string')
+  assertEqual(typeof config.SUBSCRIBE_TEMPLATE_BREAK_ID, 'string')
+  // 旧的单模板常量必须彻底删掉，留着就会有人继续用错
+  assertEqual(typeof config.SUBSCRIBE_TEMPLATE_ID, 'undefined')
+})
+
 test('我的：结束关系要二次确认', function () {
   const state = helpers.stubWx(function (options) {
     options.success({ data: { code: 0, data: null } })

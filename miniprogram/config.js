@@ -26,15 +26,21 @@ const NOTE_POLL_INTERVAL_MS = 3000
 const NOTE_POLL_MAX_INTERVAL_MS = 12000
 
 // ── 微信订阅消息模板 id ────────────────────────────────────────────────────
-// 必须与小程序后台申请到的模板**完全一致**（包括后端 app.wechat.subscribe.template-id）。
+// 必须与小程序后台申请到的模板**完全一致**（包括后端 app.wechat.templates.daily / .break）。
 // 留空时前端会跳过订阅弹窗、直接建立关系（本地开发方便，但没有微信推送）。
-const SUBSCRIBE_TEMPLATE_ID = ''
+//
+// 两个模板、两个额度池，互不相通：
+//   daily：邀请被接受、21:00 提醒、完成、推迟
+//   break：断卡专用，只在关系断掉时用，不会被日常推送吃掉
+const SUBSCRIBE_TEMPLATE_DAILY_ID = ''
+const SUBSCRIBE_TEMPLATE_BREAK_ID = ''
 
 module.exports = {
   BASE_URL: BASE_URL,
   APP_VERSION: APP_VERSION,
   BUILD_TIME: BUILD_TIME,
-  SUBSCRIBE_TEMPLATE_ID: SUBSCRIBE_TEMPLATE_ID,
+  SUBSCRIBE_TEMPLATE_DAILY_ID: SUBSCRIBE_TEMPLATE_DAILY_ID,
+  SUBSCRIBE_TEMPLATE_BREAK_ID: SUBSCRIBE_TEMPLATE_BREAK_ID,
   NOTE_POLL_INTERVAL_MS: NOTE_POLL_INTERVAL_MS,
   NOTE_POLL_MAX_INTERVAL_MS: NOTE_POLL_MAX_INTERVAL_MS
 }

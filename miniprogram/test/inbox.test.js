@@ -234,8 +234,8 @@ test('事件详情：还没确认过 → 弹一次订阅弹窗', function () {
   }
 
   const config = require('../config.js')
-  const original = config.SUBSCRIBE_TEMPLATE_ID
-  config.SUBSCRIBE_TEMPLATE_ID = 'tmpl-1'
+  const original = config.SUBSCRIBE_TEMPLATE_DAILY_ID
+  config.SUBSCRIBE_TEMPLATE_DAILY_ID = 'tmpl-1'
 
   const page = helpers.instantiate(helpers.loadPage('../pages/event/event.js'))
   page.setData({ eventId: '300', content: '厉害', confirmedAt: null })
@@ -248,7 +248,7 @@ test('事件详情：还没确认过 → 弹一次订阅弹窗', function () {
     })[0]
     assertEqual(post.data.content, '厉害')
     assertEqual(post.data.granted, true)
-    config.SUBSCRIBE_TEMPLATE_ID = original
+    config.SUBSCRIBE_TEMPLATE_DAILY_ID = original
   })
 })
 
@@ -263,8 +263,8 @@ test('事件详情：已经确认过了 → 不再弹窗，只评论', function 
   }
 
   const config = require('../config.js')
-  const original = config.SUBSCRIBE_TEMPLATE_ID
-  config.SUBSCRIBE_TEMPLATE_ID = 'tmpl-1'
+  const original = config.SUBSCRIBE_TEMPLATE_DAILY_ID
+  config.SUBSCRIBE_TEMPLATE_DAILY_ID = 'tmpl-1'
 
   const page = helpers.instantiate(helpers.loadPage('../pages/event/event.js'))
   page.setData({ eventId: '300', content: '再接再厉', confirmedAt: '2026-11-14T11:00:00' })
@@ -277,7 +277,7 @@ test('事件详情：已经确认过了 → 不再弹窗，只评论', function 
     })[0]
     assertEqual(post.data.granted, false)
     assertEqual(post.data.content, '再接再厉')
-    config.SUBSCRIBE_TEMPLATE_ID = original
+    config.SUBSCRIBE_TEMPLATE_DAILY_ID = original
   })
 })
 
@@ -454,8 +454,8 @@ test('事件详情：补上后的未完成事件只评论 —— 不弹订阅、
   })
 
   const config = require('../config.js')
-  const original = config.SUBSCRIBE_TEMPLATE_ID
-  config.SUBSCRIBE_TEMPLATE_ID = 'tmpl-1'
+  const original = config.SUBSCRIBE_TEMPLATE_DAILY_ID
+  config.SUBSCRIBE_TEMPLATE_DAILY_ID = 'tmpl-1'
 
   const page = helpers.instantiate(helpers.loadPage('../pages/event/event.js'))
   page.onLoad({ eventId: '300' })
@@ -479,7 +479,7 @@ test('事件详情：补上后的未完成事件只评论 —— 不弹订阅、
       })[0]
       assertEqual(post.data.granted, false)
       assertEqual(post.data.content, '下次早点')
-      config.SUBSCRIBE_TEMPLATE_ID = original
+      config.SUBSCRIBE_TEMPLATE_DAILY_ID = original
     })
 })
 

@@ -1,5 +1,7 @@
 package com.duotodo.common;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
 import lombok.Getter;
 import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -84,7 +86,26 @@ public class AppProperties {
         /** 调用微信接口的超时（毫秒）。超时是硬要求 —— 不能让微信拖垮我们的线程。 */
         private int timeoutMillis = 5000;
 
-        private final Subscribe subscribe = new Subscribe();
+        /**
+         * 订阅消息模板，键是模板代号（{@code daily} / {@code break}）。
+         *
+         * <p>用 Map 而不是两个字段：{@code break} 是 Java 关键字，写不成属性名。
+         * 键必须与 {@link PushTemplate#getKey()} 一致 —— 配置里写错一个字，
+         * 取到的就是空模板，推送静默降级站内，很难查。
+         */
+        private Map<String, Subscribe> templates = new LinkedHashMap<>();
+
+        /**
+         * 取某个模板的配置。
+         *
+         * <p>没配就返回一份空配置（{@code templateId} 为空），调用方据此降级站内 ——
+         * 不抛异常，因为「还没申请模板」是正常的开发期状态。
+         */
+        public Subscribe template(PushTemplate template) {
+            Subscribe found = templates.get(template.getKey());
+            // 每次给新实例而不是共享的默认值：调用方拿的是配置对象，改了也不该污染别人
+            return found == null ? new Subscribe() : found;
+        }
     }
 
     @Getter

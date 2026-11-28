@@ -91,7 +91,10 @@ const EVENT_LABELS = {
   NOT_COMPLETED: '还没完成',
   POSTPONED: '改期了',
   // 推给被监督者的纯告知：对方答应了
-  INVITATION_ACCEPTED: '接受了邀请'
+  INVITATION_ACCEPTED: '接受了邀请',
+  // 断卡 / 豁免消耗：都是纯告知，不需要动手
+  BROKEN: '断卡了',
+  IMMUNITY_USED: '用掉一张豁免'
 }
 
 /**

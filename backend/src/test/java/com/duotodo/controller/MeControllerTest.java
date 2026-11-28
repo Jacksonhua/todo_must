@@ -55,8 +55,8 @@ class MeControllerTest extends AbstractControllerTest {
     void returnsBothGroups() throws Exception {
         when(relationService.listMyRelations(7L)).thenReturn(new MyRelationsView(
                 List.of(new AsSupervisedView(9L, "小明", "http://a",
-                        new GoalView(100L, "背单词", LocalDate.of(2026, 11, 14), GoalStatus.ACTIVE), 3, 1, 2L)),
-                List.of(new AsSupervisorView(8L, 7L, "小红", "", null, 2, 1L, 3, 5, 2, 4L))));
+                        new GoalView(100L, "背单词", LocalDate.of(2026, 11, 14), GoalStatus.ACTIVE), 3, 1, 2L, 5, null)),
+                List.of(new AsSupervisorView(8L, 7L, "小红", "", null, 2, 1L, 3, 5, 2, 4L, 5, null))));
 
         mockMvc.perform(get("/api/v1/me/relations").header("Authorization", "Bearer good-token"))
                 .andExpect(status().isOk())

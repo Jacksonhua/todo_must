@@ -75,7 +75,7 @@
           <view wx:else class="avatar" style="background: {{item.supervisorAvatarBg}}">{{item.supervisorAvatarInitial}}</view>
           <view class="grow">
             <view class="title ellipsis">{{item.supervisorNickname}}</view>
-            <view class="meta">在监督你</view>
+            <view class="meta">在监督你 · {{item.streakText}}</view>
           </view>
         </view>
 
@@ -121,7 +121,7 @@
           <view wx:else class="avatar" style="background: {{item.supervisedAvatarBg}}">{{item.supervisedAvatarInitial}}</view>
           <view class="grow">
             <view class="title ellipsis">{{item.supervisedNickname}}</view>
-            <view class="meta">需要你盯着</view>
+            <view class="meta">需要你盯着 · {{item.streakText}}</view>
           </view>
           <text wx:if="{{item.unreadCount > 0}}" class="pill pill-accent">{{item.unreadCount}} 条未读</text>
         </view>

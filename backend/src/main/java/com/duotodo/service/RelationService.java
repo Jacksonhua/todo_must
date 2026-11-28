@@ -204,7 +204,8 @@ public class RelationService {
                             relation.getSupervisorId(),
                             nicknameOf(profiles.get(relation.getSupervisorId())),
                             avatarOf(profiles.get(relation.getSupervisorId())),
-                            goal, p.total(), p.done(), unreadNotes.getOrDefault(goalIdOf(goal), 0L));
+                            goal, p.total(), p.done(), unreadNotes.getOrDefault(goalIdOf(goal), 0L),
+                            relation.getStreakCount(), relation.getImmunityExpiresAt());
                 })
                 .toList();
 
@@ -222,7 +223,8 @@ public class RelationService {
                             myDailyQuota,
                             eventMapper.countUnread(relation.getSupervisorId(), relation.getSupervisedId()),
                             daysSinceLastCheckin(relation.getSupervisedId(), relation.getSupervisorId()),
-                            p.total(), p.done(), unreadNotes.getOrDefault(goalIdOf(goal), 0L));
+                            p.total(), p.done(), unreadNotes.getOrDefault(goalIdOf(goal), 0L),
+                            relation.getStreakCount(), relation.getImmunityExpiresAt());
                 })
                 .toList();
 

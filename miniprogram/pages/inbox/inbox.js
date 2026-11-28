@@ -7,8 +7,12 @@ Page({
   data: {
     loading: true,
     failed: false,
-    // 我作为监督者：等我处理的事件
+    // 全部事件（保持原样，角标和测试都用它）
     list: [],
+    // 「等我处理」：收到、还没确认、需要我动手的
+    todoList: [],
+    // 「消息」：纯告知（邀请被接受、21:00 自提醒）和已经处理完的
+    messageList: [],
     // 我作为被监督者：监督者对我的评论 / 确认
     feedback: [],
     total: 0
@@ -49,6 +53,12 @@ Page({
           loading: false,
           failed: false,
           list: list,
+          todoList: list.filter(function (item) {
+            return item.pending
+          }),
+          messageList: list.filter(function (item) {
+            return !item.pending
+          }),
           feedback: feedback,
           total: inbox.total || 0
         })

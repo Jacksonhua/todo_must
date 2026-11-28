@@ -12,5 +12,6 @@ package com.duotodo.dto;
  * @param unreadNoteCount    这条目标上"对方写给我、我还没读"的留言数
  */
 public record AsSupervisedView(Long supervisorId, String supervisorNickname, String supervisorAvatarUrl,
-                               GoalView currentGoal, int itemTotal, int itemDone, long unreadNoteCount) {
+                               GoalView currentGoal, int itemTotal, int itemDone, long unreadNoteCount,
+                               int streakCount, java.time.LocalDateTime immunityExpiresAt) {
 }

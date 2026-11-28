@@ -15,12 +15,12 @@
   </view>
 
   <block wx:else>
-    <!-- 我作为监督者：等我处理 -->
-    <view wx:if="{{list.length > 0}}" class="section">
+    <!-- 等我处理：需要监督者动手的（完成 / 未完成 / 改期） -->
+    <view wx:if="{{todoList.length > 0}}" class="section">
       <view class="section-title"><text class="dot dot-brand"></text>等我处理</view>
 
       <view
-        wx:for="{{list}}"
+        wx:for="{{todoList}}"
         wx:key="id"
         class="card event-item {{item.pending ? 'pending' : ''}} {{item.readAt ? '' : 'unread'}}"
         data-id="{{item.id}}"
@@ -53,6 +53,39 @@
           <text wx:else class="pill">不用处理</text>
           <text wx:if="{{!item.readAt}}" class="pill pill-accent">未读</text>
         </view>
+      </view>
+    </view>
+
+    <!-- 消息：纯告知，不需要动手 -->
+    <view wx:if="{{messageList.length > 0}}" class="section">
+      <view class="section-title"><text class="dot"></text>消息</view>
+
+      <view
+        wx:for="{{messageList}}"
+        wx:key="id"
+        class="card event-item {{item.readAt ? '' : 'unread'}}"
+        data-id="{{item.id}}"
+        bindtap="onOpen"
+      >
+        <view class="row">
+          <view class="avatar avatar-sm" style="background: {{item.avatarBg}}">{{item.avatarInitial}}</view>
+          <view class="grow">
+            <view class="row-between">
+              <text class="strong ellipsis">{{item.counterpartNickname}}</text>
+              <text class="meta">{{item.timeText}}</text>
+            </view>
+            <view class="event-label">
+              {{item.label}}
+              <text wx:if="{{item.reason}}" class="late-done">{{item.reason}}</text>
+            </view>
+          </view>
+        </view>
+
+        <view class="goal-box">
+          <view class="goal-title">{{item.goalTitle}}</view>
+        </view>
+
+        <view wx:if="{{item.note}}" class="note">“{{item.note}}”</view>
       </view>
     </view>
 

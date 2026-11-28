@@ -423,6 +423,9 @@ class RelationServiceTest {
         relation.setSupervisorId(supervisorId);
         relation.setGeneration(1);
         relation.setStatus(status);
+        // 库里这两列 NOT NULL DEFAULT 0；测试里造对象也要给值，否则 service 拆箱会 NPE
+        relation.setStreakCount(0);
+        relation.setConsecutivePostpones(0);
         return relation;
     }
 

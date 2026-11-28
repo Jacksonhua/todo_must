@@ -20,7 +20,8 @@ function mapSupervised(item) {
     // 服务端存的是相对路径（/uploads/xxx.jpg），<image src> 要绝对地址
     supervisorAvatarUrl: url.absolute(item.supervisorAvatarUrl),
     supervisorAvatarInitial: face.initial,
-    supervisorAvatarBg: face.background
+    supervisorAvatarBg: face.background,
+    streakText: contractText(item)
   })
 }
 
@@ -35,8 +36,23 @@ function mapSupervisor(item) {
     daysText: format.daysSinceText(item.daysSinceLastCheckin),
     supervisedAvatarUrl: url.absolute(item.supervisedAvatarUrl),
     supervisedAvatarInitial: face.initial,
-    supervisedAvatarBg: face.background
+    supervisedAvatarBg: face.background,
+    streakText: contractText(item)
   })
+}
+
+/**
+ * 契约状态的一行文案：连续几天 + 有没有豁免。
+ *
+ * <p>豁免用「到期日」而不是「有/无」—— 用户真正要知道的是"我这张到什么时候有效"。
+ */
+function contractText(item) {
+  var streak = item.streakCount || 0
+  var text = streak > 0 ? '连续 ' + streak + ' 天' : '还没开始连胜'
+  if (item.immunityExpiresAt) {
+    text += ' · 豁免到 ' + format.dayLabel(String(item.immunityExpiresAt).slice(0, 10))
+  }
+  return text
 }
 
 // 没有清单就不显示「0/0」—— 那看起来像"你一项都没做"

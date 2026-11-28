@@ -521,6 +521,47 @@ test('收件箱：看过了但没确认，仍然算待处理、仍然进角标',
   })
 })
 
+test('收件箱：待办和消息分成两组', function () {
+  helpers.stubWx(function (options) {
+    if (options.url.indexOf('/api/v1/events/feedback') > 0) {
+      options.success({ data: { code: 0, data: [] } })
+      return
+    }
+    options.success({
+      data: {
+        code: 0,
+        data: {
+          total: 2,
+          list: [
+            {
+              id: 501, type: 'COMPLETED', goalTitle: '背单词', note: '',
+              createdAt: '2026-11-14T10:00:00', readAt: null, confirmedAt: null,
+              goalCompletedAt: '2026-11-14T10:00:00', lateCompletion: false,
+              counterpartNickname: '小红', receiverId: 9, actionable: true, reason: null
+            },
+            {
+              id: 502, type: 'INVITATION_ACCEPTED', goalTitle: '背单词', note: '',
+              createdAt: '2026-11-14T09:00:00', readAt: null, confirmedAt: null,
+              goalCompletedAt: '2026-11-14T09:00:00', lateCompletion: false,
+              counterpartNickname: '小明', receiverId: 7, actionable: false, reason: null
+            }
+          ]
+        }
+      }
+    })
+  })
+  const page = helpers.instantiate(helpers.loadPage('../pages/inbox/inbox.js'))
+
+  return page.load().then(function () {
+    assertEqual(page.data.todoList.length, 1)
+    assertEqual(page.data.todoList[0].id, 501)
+    assertEqual(page.data.messageList.length, 1)
+    assertEqual(page.data.messageList[0].id, 502)
+    // 全量列表还在，角标仍按它算
+    assertEqual(page.data.list.length, 2)
+  })
+})
+
 test('收件箱：改期要监督者确认，算待办', function () {
   helpers.stubWx(function (options) {
     if (options.url.indexOf('/api/v1/events/feedback') > 0) {

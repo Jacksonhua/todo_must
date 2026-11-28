@@ -22,5 +22,6 @@ package com.duotodo.dto;
 public record AsSupervisorView(Long supervisedId, Long supervisorId, String supervisedNickname,
                                 String supervisedAvatarUrl, GoalView currentGoal, Integer remainingCount,
                                 long unreadCount, Integer daysSinceLastCheckin,
-                                int itemTotal, int itemDone, long unreadNoteCount) {
+                                int itemTotal, int itemDone, long unreadNoteCount,
+                                int streakCount, java.time.LocalDateTime immunityExpiresAt) {
 }

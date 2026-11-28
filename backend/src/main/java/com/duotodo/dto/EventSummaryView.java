@@ -23,6 +23,7 @@ import java.time.LocalDateTime;
  *                             （「未完成」事件非空 = 21:00 之后补上了）
  * @param lateCompletion       这条完成事件是不是补打卡（完成时刻晚于当日 21:00）
  * @param receiverId           收件人
+ * @param reason               纯告知类事件的一句话说明（断卡原因），普通事件为 null
  * @param actionable           这条是不是「等我处理」的 —— 只有发给监督者的行才算；
  *                             发给被监督者自己的提醒是消息，不是待办
  */
@@ -30,5 +31,5 @@ public record EventSummaryView(Long id, EventType type, String goalTitle, String
                                LocalDateTime createdAt, LocalDateTime readAt, LocalDateTime confirmedAt,
                                String counterpartNickname, String counterpartAvatarUrl,
                                LocalDateTime goalCompletedAt, boolean lateCompletion,
-                               Long receiverId, boolean actionable) {
+                               Long receiverId, boolean actionable, String reason) {
 }

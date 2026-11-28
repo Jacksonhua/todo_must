@@ -121,7 +121,8 @@ public class EventService {
                 Objects.equals(event.getSupervisorId(), userId)
                         && Objects.equals(event.getReceiverId(), userId),
                 goal == null ? null : goal.getCompletedAt(),
-                isLateCompletion(event, goal));
+                isLateCompletion(event, goal),
+                event.getReason());
     }
 
     /**
@@ -287,7 +288,8 @@ public class EventService {
                             isLateCompletion(event, goal),
                             event.getReceiverId(),
                             // 只有发给监督者的行才是「等我处理」；自提醒是消息
-                            Objects.equals(event.getReceiverId(), event.getSupervisorId()));
+                            Objects.equals(event.getReceiverId(), event.getSupervisorId()),
+                            event.getReason());
                 })
                 .toList();
     }

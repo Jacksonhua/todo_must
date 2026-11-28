@@ -36,6 +36,9 @@ public class Event {
 
     private EventType type;
 
+    /** 一句话说明，只给纯告知类事件用（比如断卡原因）；普通事件为 null。 */
+    private String reason;
+
     private Long goalId;
 
     private Long completionId;

@@ -93,6 +93,7 @@ CREATE TABLE `event` (
   `supervisor_id`     BIGINT  NOT NULL,
   `receiver_id`       BIGINT  NOT NULL,
   `type`              TINYINT NOT NULL,
+  `reason`            VARCHAR(64) NULL,
   `goal_id`           BIGINT  NOT NULL,
   `completion_id`     BIGINT  NULL,
   `pushed`            TINYINT NOT NULL DEFAULT 0,

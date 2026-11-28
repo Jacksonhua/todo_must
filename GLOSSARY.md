@@ -59,6 +59,13 @@ and the streak continues — the day is covered, not erased. It expires 7 days a
 spending it only ever produces an in-app message.
 _Avoid_: 复活卡、保护卡、免死金牌
 
+**断卡 (Break)**:
+The contract ending because a day was missed and no immunity was left. The relation becomes
+`BROKEN`, its active goals are terminated, and both sides get an in-app message stating who missed;
+the WeChat push is attempted from each side's own `break` quota. History stays readable, and
+re-accepting an invitation starts a new generation.
+_Avoid_: 解约、违约、结束关系
+
 **事件 (Event)**:
 One "completed", one "not completed", or one "postponed" in a relation. Every event has exactly
 **one receiver** (`receiver_id`): usually the supervisor, but the supervised also gets reminders

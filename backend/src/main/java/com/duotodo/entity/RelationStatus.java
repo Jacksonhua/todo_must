@@ -15,8 +15,16 @@ public enum RelationStatus {
     /** 正常。 */
     ACTIVE(1),
 
-    /** 已解散。 */
-    DISSOLVED(2);
+    /** 已解散（任一方主动结束）。 */
+    DISSOLVED(2),
+
+    /**
+     * 已断卡：结算时缺卡且没有豁免，契约终止。
+     *
+     * <p>和「解散」分开：解散是主动结束，断卡是**契约没守住**的结果。
+     * 两者都不删历史，区别在文案和重新邀请的入口。
+     */
+    BROKEN(3);
 
     @EnumValue
     private final int code;

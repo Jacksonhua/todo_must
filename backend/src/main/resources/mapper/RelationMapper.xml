@@ -94,6 +94,15 @@
       AND (`last_settled_on` IS NULL OR `last_settled_on` &lt; #{settledOn})
   </update>
 
+  <!-- 断卡：只从 ACTIVE 转，并发下只有一个人断得成功 -->
+  <update id="breakRelation">
+    UPDATE `relation`
+    SET `status` = #{brokenStatus},
+        `updated_at` = NOW()
+    WHERE `id` = #{id}
+      AND `status` = #{activeStatus}
+  </update>
+
   <!-- 解散：只改状态。额度是用户自己的，按用户 + 模板记，不动（ADR-0006） -->
   <update id="dissolve">
     UPDATE `relation`

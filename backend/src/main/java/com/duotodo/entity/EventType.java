@@ -33,7 +33,12 @@ public enum EventType {
      *
      * <p>**只发站内**：不推微信、不扣额度。
      */
-    IMMUNITY_USED(5, "已用豁免");
+    IMMUNITY_USED(5, "已用豁免"),
+
+    /**
+     * 断卡：结算时缺卡且没有豁免。双方各一条，站内必发，微信按 break 额度能推就推。
+     */
+    BROKEN(6, "已断卡");
 
     @EnumValue
     private final int code;

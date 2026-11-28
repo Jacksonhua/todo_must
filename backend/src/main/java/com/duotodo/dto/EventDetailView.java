@@ -28,5 +28,6 @@ public record EventDetailView(Long id, EventType type, String goalTitle, String 
                               LocalDateTime readAt, LocalDateTime confirmedAt,
                               String supervisedNickname, String supervisedAvatarUrl,
                               List<CommentView> comments, boolean canInteract,
-                              LocalDateTime goalCompletedAt, boolean lateCompletion) {
+                              LocalDateTime goalCompletedAt, boolean lateCompletion,
+                              String reason) {
 }

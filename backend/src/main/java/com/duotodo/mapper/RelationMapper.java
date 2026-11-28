@@ -75,6 +75,16 @@ public interface RelationMapper {
                          @Param("immunityExpiresAt") java.time.LocalDateTime immunityExpiresAt);
 
     /**
+     * 断卡：ACTIVE → BROKEN。
+     *
+     * <p>条件更新（只从 ACTIVE 转），并发下只有一个人能断成功 ——
+     * 返回 0 说明别人已经断了，不要再发第二遍消息。
+     */
+    int breakRelation(@Param("id") Long id,
+                      @Param("brokenStatus") RelationStatus brokenStatus,
+                      @Param("activeStatus") RelationStatus activeStatus);
+
+    /**
      * 解散关系：只改状态，**不动额度**（额度是用户自己的微信授权，见 ADR-0006）。
      */
     int dissolve(@Param("supervisedId") Long supervisedId,

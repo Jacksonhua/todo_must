@@ -29,7 +29,7 @@ test('收件箱：列出事件并映射文案', function () {
               createdAt: '2026-11-14T10:03:00',
               readAt: null,
               confirmedAt: null,
-              supervisedNickname: '小红'
+              counterpartNickname: '小红'
             },
             {
               id: 301,
@@ -39,7 +39,7 @@ test('收件箱：列出事件并映射文案', function () {
               createdAt: '2026-11-14T21:00:00',
               readAt: '2026-11-14T21:05:00',
               confirmedAt: '2026-11-14T21:10:00',
-              supervisedNickname: '小红'
+              counterpartNickname: '小红'
             }
           ]
         }
@@ -99,7 +99,7 @@ test('收件箱：监督者的回应出现在「对方回应」里，并计入�
               createdAt: '2026-11-14T09:00:00',
               readAt: '2026-11-14T09:05:00',
               confirmedAt: '2026-11-14T09:06:00',
-              supervisedNickname: '小红'
+              counterpartNickname: '小红'
             }
           ]
         }
@@ -195,7 +195,7 @@ test('事件详情：加载详情并标记已读', function () {
             note: '今天背了 20 个',
             createdAt: '2026-11-14T10:03:00',
             confirmedAt: null,
-            supervisedNickname: '小红',
+            counterpartNickname: '小红',
             comments: [{ id: 900, content: '厉害', createdAt: '2026-11-14T11:00:00' }]
           }
         }
@@ -297,7 +297,7 @@ test('事件详情：被监督者只读 —— 没有输入框，提交也不发
             createdAt: '2026-11-14T10:03:00',
             confirmedAt: '2026-11-14T11:00:00',
             canInteract: false,
-            supervisedNickname: '小红',
+            counterpartNickname: '小红',
             comments: [{ id: 900, content: '厉害', createdAt: '2026-11-14T11:00:00' }]
           }
         }
@@ -343,7 +343,7 @@ test('事件详情：未完成事件的按钮是「评论，并继续接收提�
             canInteract: true,
             goalCompletedAt: null,
             lateCompletion: false,
-            supervisedNickname: '小红',
+            counterpartNickname: '小红',
             comments: []
           }
         }
@@ -390,7 +390,7 @@ test('收件箱：21 点后补打卡 —— 完成标「补打卡了」，未完
               confirmedAt: null,
               goalCompletedAt: '2026-11-14T22:10:00',
               lateCompletion: false,
-              supervisedNickname: '小红'
+              counterpartNickname: '小红'
             },
             {
               id: 301,
@@ -402,7 +402,7 @@ test('收件箱：21 点后补打卡 —— 完成标「补打卡了」，未完
               confirmedAt: null,
               goalCompletedAt: '2026-11-14T22:10:00',
               lateCompletion: true,
-              supervisedNickname: '小红'
+              counterpartNickname: '小红'
             }
           ]
         }
@@ -443,7 +443,7 @@ test('事件详情：补上后的未完成事件只评论 —— 不弹订阅、
             canInteract: true,
             goalCompletedAt: '2026-11-14T22:10:00',
             lateCompletion: false,
-            supervisedNickname: '小红',
+            counterpartNickname: '小红',
             comments: []
           }
         }
@@ -505,7 +505,7 @@ test('收件箱：看过了但没确认，仍然算待处理、仍然进角标',
               confirmedAt: null,
               goalCompletedAt: '2026-11-14T10:00:00',
               lateCompletion: false,
-              supervisedNickname: '小红'
+              counterpartNickname: '小红'
             }
           ]
         }

@@ -4,12 +4,15 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.duotodo.common.BusinessException;
 import com.duotodo.common.ErrorCode;
 import com.duotodo.common.PushTemplate;
+import com.duotodo.domain.EventRaised;
 import com.duotodo.dto.AsSupervisedView;
 import com.duotodo.dto.AsSupervisorView;
 import com.duotodo.dto.GoalView;
 import com.duotodo.dto.ItemProgress;
 import com.duotodo.dto.MyRelationsView;
 import com.duotodo.dto.RelationView;
+import com.duotodo.entity.Event;
+import com.duotodo.entity.EventType;
 import com.duotodo.entity.Goal;
 import com.duotodo.entity.GoalStatus;
 import com.duotodo.entity.Invitation;
@@ -35,6 +38,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -62,6 +66,7 @@ public class RelationService {
     private final GoalItemService goalItemService;
     private final GoalNoteService goalNoteService;
     private final AvatarUrlResolver avatarUrlResolver;
+    private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
     /**
@@ -100,6 +105,7 @@ public class RelationService {
         grantQuota(supervisorId, grantedDaily, grantedBreak);
 
         Goal initialGoal = createInitialGoal(invitation, supervisorId);
+        announceAccepted(invitation.getSupervisedId(), supervisorId, initialGoal);
 
         return new RelationView(
                 relation.getSupervisedId(),
@@ -107,6 +113,26 @@ public class RelationService {
                 relation.getStatus(),
                 userPushQuotaMapper.countOrZero(supervisorId, PushTemplate.DAILY),
                 GoalView.from(initialGoal));
+    }
+
+    /**
+     * 给被监督者写一条「已接受」并推送。
+     *
+     * <p>这是通知矩阵里唯一一条纯告知 —— 收件人没有要处理的事，只是知道对方答应了。
+     * 收件人是**被监督者**：额度从他的 daily 池里扣，扣不到就只留站内。
+     */
+    private void announceAccepted(Long supervisedId, Long supervisorId, Goal initialGoal) {
+        Event event = new Event();
+        event.setSupervisedId(supervisedId);
+        event.setSupervisorId(supervisorId);
+        event.setReceiverId(supervisedId);
+        event.setType(EventType.INVITATION_ACCEPTED);
+        event.setGoalId(initialGoal.getId());
+        event.setPushed(false);
+        eventMapper.insert(event);
+
+        eventPublisher.publishEvent(new EventRaised(event.getId(), supervisedId, supervisorId,
+                supervisedId, EventType.INVITATION_ACCEPTED, initialGoal.getId(), PushTemplate.DAILY));
     }
 
     /**

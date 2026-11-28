@@ -159,6 +159,23 @@ class NotifyServiceTest {
     }
 
     @Test
+    @DisplayName("收件人是被监督者：模板里的「对方」是监督者，不是他自己")
+    void senderIsCounterpartOfReceiver() throws WxErrorException {
+        when(userPushQuotaMapper.decrement(SUPERVISED_ID, PushTemplate.DAILY.getKey())).thenReturn(1);
+
+        notifyService.push(new EventRaised(EVENT_ID, SUPERVISED_ID, SUPERVISOR_ID, SUPERVISED_ID,
+                EventType.INVITATION_ACCEPTED, GOAL_ID, PushTemplate.DAILY));
+
+        ArgumentCaptor<WxMaSubscribeMessage> captor = ArgumentCaptor.forClass(WxMaSubscribeMessage.class);
+        verify(wxMaMsgService).sendSubscribeMsg(captor.capture());
+        // thing1 = 对方昵称：这条推给被监督者，所以是接受邀请的监督者（小明）
+        assertThat(captor.getValue().getData().get(0).getValue()).isEqualTo("小明");
+        assertThat(captor.getValue().getData().get(3).getValue()).isEqualTo("已接受");
+        // 扣的是收件人自己的额度
+        verify(userPushQuotaMapper).decrement(SUPERVISED_ID, PushTemplate.DAILY.getKey());
+    }
+
+    @Test
     @DisplayName("接收方没有 openid：不发送")
     void pushSkippedWithoutOpenid() throws WxErrorException {
         when(userPushQuotaMapper.decrement(SUPERVISOR_ID, PushTemplate.DAILY.getKey())).thenReturn(1);

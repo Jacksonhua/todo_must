@@ -18,6 +18,7 @@ import com.duotodo.mapper.UserPushQuotaMapper;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import me.chanjar.weixin.common.error.WxErrorException;
@@ -85,7 +86,12 @@ public class NotifyService {
             log.warn("接收方没有 openid，放弃推送 eventId={}", raised.eventId());
             return new PushOutcome(PushResult.SKIPPED_NO_OPENID, null);
         }
-        SysUser sender = sysUserMapper.selectById(raised.supervisedId());
+        // 模板里的「对方昵称」要相对收件人说：发给监督者的行，对方是被监督者；
+        // 发给被监督者的提醒，对方是监督者
+        Long senderId = Objects.equals(raised.receiverId(), raised.supervisorId())
+                ? raised.supervisedId()
+                : raised.supervisorId();
+        SysUser sender = sysUserMapper.selectById(senderId);
         Goal goal = goalMapper.selectById(raised.goalId());
 
         AppProperties.Subscribe config = appProperties.getWechat().template(raised.template());

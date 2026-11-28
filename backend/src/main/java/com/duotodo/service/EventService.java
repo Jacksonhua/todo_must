@@ -29,6 +29,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -256,14 +258,20 @@ public class EventService {
         }
         Map<Long, Goal> goals = lookups.goals(events);
         Map<Long, Completion> completions = lookups.completions(events);
-        Map<Long, SysUser> users = lookups.supervisedUsers(events);
+        Map<Long, SysUser> supervisedUsers = lookups.supervisedUsers(events);
+        // 收件人是被监督者的那些行（自提醒 / 邀请被接受），对方是监督者 —— 单独一批查出来
+        Set<Long> supervisorIds = events.stream()
+                .filter(event -> !Objects.equals(event.getReceiverId(), event.getSupervisorId()))
+                .map(Event::getSupervisorId)
+                .collect(Collectors.toSet());
+        Map<Long, SysUser> supervisorUsers = lookups.users(supervisorIds);
 
         return events.stream()
                 .map(event -> {
                     Goal goal = goals.get(event.getGoalId());
                     Completion completion = event.getCompletionId() == null
                             ? null : completions.get(event.getCompletionId());
-                    SysUser supervised = users.get(event.getSupervisedId());
+                    SysUser counterpart = counterpartOf(event, supervisedUsers, supervisorUsers);
                     return new EventSummaryView(
                             event.getId(),
                             event.getType(),
@@ -272,12 +280,24 @@ public class EventService {
                             event.getCreatedAt(),
                             event.getReadAt(),
                             event.getConfirmedAt(),
-                            supervised == null ? DEFAULT_NICKNAME : supervised.getNickname(),
-                            supervised == null ? "" : supervised.getAvatarUrl(),
+                            counterpart == null ? DEFAULT_NICKNAME : counterpart.getNickname(),
+                            counterpart == null ? "" : counterpart.getAvatarUrl(),
                             goal == null ? null : goal.getCompletedAt(),
-                            isLateCompletion(event, goal));
+                            isLateCompletion(event, goal),
+                            event.getReceiverId());
                 })
                 .toList();
+    }
+
+    /**
+     * 「对方」是相对收件人说的：发给监督者的行，对方是被监督者；发给被监督者的行，对方是监督者。
+     */
+    private SysUser counterpartOf(Event event, Map<Long, SysUser> supervisedUsers,
+                                  Map<Long, SysUser> supervisorUsers) {
+        if (Objects.equals(event.getReceiverId(), event.getSupervisorId())) {
+            return supervisedUsers.get(event.getSupervisedId());
+        }
+        return supervisorUsers.get(event.getSupervisorId());
     }
 
     /**

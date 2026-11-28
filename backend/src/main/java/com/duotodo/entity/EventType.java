@@ -19,7 +19,14 @@ public enum EventType {
     NOT_COMPLETED(2, "未完成"),
 
     /** 改期：主人声明当前目标不作数并指定了新日期。 */
-    POSTPONED(3, "已改期");
+    POSTPONED(3, "已改期"),
+
+    /**
+     * 邀请被接受：推给**被监督者**的一条纯告知。
+     *
+     * <p>没有确认动作 —— 收到的人没有要处理的事，只是知道「对方答应了」。
+     */
+    INVITATION_ACCEPTED(4, "已接受");
 
     @EnumValue
     private final int code;

@@ -83,7 +83,9 @@ function noteTimeLabel(value, now) {
 const EVENT_LABELS = {
   COMPLETED: '完成了',
   NOT_COMPLETED: '还没完成',
-  POSTPONED: '改期了'
+  POSTPONED: '改期了',
+  // 推给被监督者的纯告知：对方答应了
+  INVITATION_ACCEPTED: '接受了邀请'
 }
 
 /**

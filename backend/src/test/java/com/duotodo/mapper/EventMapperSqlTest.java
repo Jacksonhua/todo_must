@@ -263,6 +263,24 @@ class EventMapperSqlTest extends AbstractMapperSqlTest {
     }
 
     @Test
+    @DisplayName("「已接受」事件：收件人写成被监督者，类型映射正确")
+    void invitationAcceptedEventRoundTrip() {
+        long supervisedId = user("小A");
+        long supervisorId = user("小B");
+        relation(supervisedId, supervisorId, 0);
+        long goalId = goal(supervisedId, supervisorId, "背单词", "2026-11-14");
+
+        long id = event(supervisedId, supervisorId, supervisedId,
+                EventType.INVITATION_ACCEPTED.getCode(), goalId, null, "2026-11-14 10:00:00", null);
+
+        Event loaded = eventMapper.selectById(id);
+        assertThat(loaded.getType()).isEqualTo(EventType.INVITATION_ACCEPTED);
+        assertThat(loaded.getReceiverId()).isEqualTo(supervisedId);
+        // 纯告知：没有可确认的东西
+        assertThat(loaded.getConfirmedAt()).isNull();
+    }
+
+    @Test
     @DisplayName("标记已推送：pushed 从 0 变 1")
     void markPushed() {
         long supervisedId = user("小A");

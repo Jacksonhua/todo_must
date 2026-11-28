@@ -81,7 +81,7 @@ Page({
 })
 
 function mapEvent(item) {
-  var face = avatar.avatarOf(item.supervisedNickname, item.supervisedNickname)
+  var face = avatar.avatarOf(item.counterpartNickname, item.counterpartNickname)
   // 21:00 的未完成、后来被补上了：不用再处理，但评论保留
   var superseded = item.type === 'NOT_COMPLETED' && !!item.goalCompletedAt
   // 需要监督者处理：没确认、没被补打卡结案、也不是中性的改期记录

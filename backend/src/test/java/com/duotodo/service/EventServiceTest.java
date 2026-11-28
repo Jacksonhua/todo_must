@@ -100,7 +100,7 @@ class EventServiceTest {
         assertThat(summary.type()).isEqualTo(EventType.COMPLETED);
         assertThat(summary.goalTitle()).isEqualTo("背单词");
         assertThat(summary.note()).isEqualTo("今天背了 20 个");
-        assertThat(summary.supervisedNickname()).isEqualTo("小红");
+        assertThat(summary.counterpartNickname()).isEqualTo("小红");
     }
 
     @Test

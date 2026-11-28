@@ -169,10 +169,11 @@ POST   /goals/{goalId}/notes/read
 ```
 GET  /events?unread=true&page=1&size=20
   → data: { list: [ { id, type, goalTitle, note, createdAt, readAt, confirmedAt,
-                       supervisedNickname, supervisedAvatarUrl,
-                       goalCompletedAt, lateCompletion } ],
+                       counterpartNickname, counterpartAvatarUrl,
+                       goalCompletedAt, lateCompletion, receiverId } ],
              total, page, size }
   // 只返回"发给我的"事件（按 receiver_id 过滤）；别人的事件一律 40301
+  // counterpart* 是**相对收件人**的对方：监督者看到的是被监督者，被监督者收到提醒时看到的是监督者
   // goalCompletedAt：这条目标最终完成的时刻（「未完成」事件非空 = 后来补上了）
   // lateCompletion：完成事件是不是补打卡（完成时刻晚于到期日 21:00）
 

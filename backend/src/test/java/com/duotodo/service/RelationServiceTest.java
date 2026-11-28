@@ -10,6 +10,9 @@ import static org.mockito.Mockito.when;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.duotodo.common.BusinessException;
 import com.duotodo.common.PushTemplate;
+import com.duotodo.domain.EventRaised;
+import com.duotodo.entity.Event;
+import com.duotodo.entity.EventType;
 import com.duotodo.common.ErrorCode;
 import com.duotodo.dto.MyRelationsView;
 import com.duotodo.dto.RelationView;
@@ -25,6 +28,7 @@ import com.duotodo.mapper.GoalMapper;
 import com.duotodo.mapper.InvitationMapper;
 import com.duotodo.mapper.RelationMapper;
 import com.duotodo.mapper.UserPushQuotaMapper;
+import org.springframework.context.ApplicationEventPublisher;
 import com.duotodo.mapper.SysUserMapper;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -67,6 +71,9 @@ class RelationServiceTest {
     private UserPushQuotaMapper userPushQuotaMapper;
 
     @Mock
+    private ApplicationEventPublisher eventPublisher;
+
+    @Mock
     private EventMapper eventMapper;
 
     @Mock
@@ -87,7 +94,7 @@ class RelationServiceTest {
                 eventMapper, sysUserMapper, invitationService, goalService,
                 org.mockito.Mockito.mock(GoalItemService.class),
                 org.mockito.Mockito.mock(GoalNoteService.class),
-                new AvatarUrlResolver(), fixed);
+                new AvatarUrlResolver(), eventPublisher, fixed);
         when(invitationService.loadUsable(CODE)).thenReturn(invitation());
         when(invitationMapper.markUsed(CODE, SUPERVISOR_ID)).thenReturn(1);
         when(relationMapper.insert(any(Relation.class))).thenAnswer(invocation -> {
@@ -132,6 +139,23 @@ class RelationServiceTest {
         assertThat(goalCaptor.getValue().getTitle()).isEqualTo("背单词");
         assertThat(goalCaptor.getValue().getDueDate()).isEqualTo(LocalDate.of(2026, 11, 14));
         assertThat(goalCaptor.getValue().getStatus()).isEqualTo(GoalStatus.ACTIVE);
+    }
+
+    @Test
+    @DisplayName("接受邀请：给被监督者写一条「已接受」，收件人是他自己")
+    void acceptAnnouncesToSupervised() {
+        relationService.accept(SUPERVISOR_ID, CODE, true, true);
+
+        ArgumentCaptor<Event> eventCaptor = ArgumentCaptor.forClass(Event.class);
+        verify(eventMapper).insert(eventCaptor.capture());
+        assertThat(eventCaptor.getValue().getType()).isEqualTo(EventType.INVITATION_ACCEPTED);
+        assertThat(eventCaptor.getValue().getReceiverId()).isEqualTo(SUPERVISED_ID);
+        assertThat(eventCaptor.getValue().getGoalId()).isEqualTo(100L);
+
+        ArgumentCaptor<EventRaised> raisedCaptor = ArgumentCaptor.forClass(EventRaised.class);
+        verify(eventPublisher).publishEvent(raisedCaptor.capture());
+        assertThat(raisedCaptor.getValue().receiverId()).isEqualTo(SUPERVISED_ID);
+        assertThat(raisedCaptor.getValue().template()).isEqualTo(PushTemplate.DAILY);
     }
 
     @Test

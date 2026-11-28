@@ -60,29 +60,44 @@ Page({
     }
     this.setData({ accepting: true })
 
-    if (!config.SUBSCRIBE_TEMPLATE_DAILY_ID) {
+    var daily = config.SUBSCRIBE_TEMPLATE_DAILY_ID
+    var brk = config.SUBSCRIBE_TEMPLATE_BREAK_ID
+    var ids = []
+    if (daily) {
+      ids.push(daily)
+    }
+    if (brk) {
+      ids.push(brk)
+    }
+    if (ids.length === 0) {
       // 没配模板 id（本地开发）：跳过订阅弹窗，直接建立关系
-      this.doAccept(false)
+      this.doAccept(false, false)
       return
     }
 
     var self = this
     wx.requestSubscribeMessage({
-      tmplIds: [config.SUBSCRIBE_TEMPLATE_DAILY_ID],
+      tmplIds: ids,
       complete: function (res) {
-        var granted = res[config.SUBSCRIBE_TEMPLATE_DAILY_ID] === 'accept'
-        self.doAccept(granted)
+        // 两个模板分开判断：用户可能只勾了日常，没勾断卡
+        self.doAccept(daily && res[daily] === 'accept', brk && res[brk] === 'accept')
       }
     })
   },
 
-  doAccept: function (granted) {
+  doAccept: function (grantedDaily, grantedBreak) {
     var self = this
     request
-      .post('/api/v1/invitations/' + this.data.code + '/accept', { granted: granted })
+      .post('/api/v1/invitations/' + this.data.code + '/accept', {
+        grantedDaily: !!grantedDaily,
+        grantedBreak: !!grantedBreak
+      })
       .then(function () {
         wx.removeStorageSync(PENDING_KEY)
-        wx.showToast({ title: granted ? '好，开始互相监督' : '关系已建立', icon: 'success' })
+        wx.showToast({
+          title: grantedDaily || grantedBreak ? '好，开始互相监督' : '关系已建立',
+          icon: 'success'
+        })
         setTimeout(function () {
           wx.switchTab({ url: '/pages/index/index' })
         }, 1200)

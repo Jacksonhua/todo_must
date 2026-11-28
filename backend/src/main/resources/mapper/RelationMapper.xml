@@ -63,7 +63,7 @@
 
   <update id="dissolve">
     UPDATE `relation`
-    SET `status` = #{dissolvedStatus}, `remaining_count` = 0
+    SET `status` = #{dissolvedStatus}
     WHERE `supervised_id` = #{supervisedId} AND `supervisor_id` = #{supervisorId}
   </update>
 

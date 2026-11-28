@@ -247,7 +247,7 @@ test('事件详情：还没确认过 → 弹一次订阅弹窗', function () {
       return r.url.indexOf('/interactions') > 0
     })[0]
     assertEqual(post.data.content, '厉害')
-    assertEqual(post.data.granted, true)
+    assertEqual(post.data.grantedDaily, true)
     config.SUBSCRIBE_TEMPLATE_DAILY_ID = original
   })
 })
@@ -275,7 +275,7 @@ test('事件详情：已经确认过了 → 不再弹窗，只评论', function 
     const post = requests.filter(function (r) {
       return r.url.indexOf('/interactions') > 0
     })[0]
-    assertEqual(post.data.granted, false)
+    assertEqual(post.data.grantedDaily, false)
     assertEqual(post.data.content, '再接再厉')
     config.SUBSCRIBE_TEMPLATE_DAILY_ID = original
   })
@@ -477,7 +477,7 @@ test('事件详情：补上后的未完成事件只评论 —— 不弹订阅、
       const post = requests.filter(function (r) {
         return r.url.indexOf('/interactions') > 0
       })[0]
-      assertEqual(post.data.granted, false)
+      assertEqual(post.data.grantedDaily, false)
       assertEqual(post.data.content, '下次早点')
       config.SUBSCRIBE_TEMPLATE_DAILY_ID = original
     })

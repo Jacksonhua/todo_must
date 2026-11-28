@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.duotodo.common.BusinessException;
+import com.duotodo.common.PushTemplate;
 import com.duotodo.common.ErrorCode;
 import com.duotodo.common.PageResult;
 import com.duotodo.dto.EventDetailView;
@@ -19,13 +20,12 @@ import com.duotodo.entity.Completion;
 import com.duotodo.entity.Event;
 import com.duotodo.entity.EventType;
 import com.duotodo.entity.Goal;
-import com.duotodo.entity.Relation;
 import com.duotodo.entity.SysUser;
 import com.duotodo.mapper.CommentMapper;
 import com.duotodo.mapper.CompletionMapper;
 import com.duotodo.mapper.EventMapper;
 import com.duotodo.mapper.GoalMapper;
-import com.duotodo.mapper.RelationMapper;
+import com.duotodo.mapper.UserPushQuotaMapper;
 import com.duotodo.mapper.SysUserMapper;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -69,7 +69,7 @@ class EventServiceTest {
     private SysUserMapper sysUserMapper;
 
     @Mock
-    private RelationMapper relationMapper;
+    private UserPushQuotaMapper userPushQuotaMapper;
 
     private EventService eventService;
 
@@ -78,7 +78,7 @@ class EventServiceTest {
         Clock fixed = Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
         EventLookups lookups = new EventLookups(goalMapper, completionMapper, commentMapper, sysUserMapper);
         eventService = new EventService(eventMapper, goalMapper, completionMapper, commentMapper,
-                relationMapper, sysUserMapper, lookups, fixed);
+                userPushQuotaMapper, sysUserMapper, lookups, fixed);
     }
 
     // ---------- 收件箱 ----------
@@ -283,7 +283,7 @@ class EventServiceTest {
     void interactCommentsAndConfirms() {
         when(eventMapper.selectById(EVENT_ID)).thenReturn(event());
         when(eventMapper.confirmIfNotConfirmed(EVENT_ID, NOW)).thenReturn(1);
-        when(relationMapper.selectByPair(SUPERVISED_ID, USER_ID)).thenReturn(relation(2));
+        when(userPushQuotaMapper.countOrZero(USER_ID, PushTemplate.DAILY)).thenReturn(2);
 
         InteractionResult result = eventService.interact(USER_ID, EVENT_ID, "厉害", true);
 
@@ -295,7 +295,7 @@ class EventServiceTest {
         assertThat(commentCaptor.getValue().getContent()).isEqualTo("厉害");
         assertThat(commentCaptor.getValue().getEventId()).isEqualTo(EVENT_ID);
 
-        verify(relationMapper).incrementQuota(SUPERVISED_ID, USER_ID);
+        verify(userPushQuotaMapper).increment(USER_ID, PushTemplate.DAILY.getKey());
     }
 
     @Test
@@ -304,12 +304,12 @@ class EventServiceTest {
         when(eventMapper.selectById(EVENT_ID)).thenReturn(event());
         // 已经确认过 → 条件更新一行都没改到
         when(eventMapper.confirmIfNotConfirmed(EVENT_ID, NOW)).thenReturn(0);
-        when(relationMapper.selectByPair(SUPERVISED_ID, USER_ID)).thenReturn(relation(1));
+        when(userPushQuotaMapper.countOrZero(USER_ID, PushTemplate.DAILY)).thenReturn(1);
 
         InteractionResult result = eventService.interact(USER_ID, EVENT_ID, "厉害", true);
 
         assertThat(result.confirmed()).isFalse();
-        verify(relationMapper, never()).incrementQuota(any(), any());
+        verify(userPushQuotaMapper, never()).increment(any(), any());
     }
 
     @Test
@@ -317,7 +317,7 @@ class EventServiceTest {
     void interactWithoutGrant() {
         when(eventMapper.selectById(EVENT_ID)).thenReturn(event());
         when(eventMapper.confirmIfNotConfirmed(EVENT_ID, NOW)).thenReturn(1);
-        when(relationMapper.selectByPair(SUPERVISED_ID, USER_ID)).thenReturn(relation(0));
+        when(userPushQuotaMapper.countOrZero(USER_ID, PushTemplate.DAILY)).thenReturn(0);
 
         InteractionResult result = eventService.interact(USER_ID, EVENT_ID, "厉害", false);
 
@@ -325,7 +325,7 @@ class EventServiceTest {
         verify(commentMapper).insert(any(Comment.class));
         // 没授权也要把事件标成已处理，否则待办角标永远消不掉
         verify(eventMapper).confirmIfNotConfirmed(EVENT_ID, NOW);
-        verify(relationMapper, never()).incrementQuota(any(), any());
+        verify(userPushQuotaMapper, never()).increment(any(), any());
     }
 
     @Test
@@ -333,12 +333,12 @@ class EventServiceTest {
     void interactWithoutContent() {
         when(eventMapper.selectById(EVENT_ID)).thenReturn(event());
         when(eventMapper.confirmIfNotConfirmed(EVENT_ID, NOW)).thenReturn(1);
-        when(relationMapper.selectByPair(SUPERVISED_ID, USER_ID)).thenReturn(relation(1));
+        when(userPushQuotaMapper.countOrZero(USER_ID, PushTemplate.DAILY)).thenReturn(1);
 
         eventService.interact(USER_ID, EVENT_ID, "   ", true);
 
         verify(commentMapper, never()).insert(any(Comment.class));
-        verify(relationMapper).incrementQuota(SUPERVISED_ID, USER_ID);
+        verify(userPushQuotaMapper).increment(USER_ID, PushTemplate.DAILY.getKey());
     }
 
     @Test
@@ -367,7 +367,7 @@ class EventServiceTest {
     @DisplayName("评论/确认：把被监督者的已读清掉 → 重新变成未读")
     void interactResetsSupervisedRead() {
         when(eventMapper.selectById(EVENT_ID)).thenReturn(event());
-        when(relationMapper.selectByPair(SUPERVISED_ID, USER_ID)).thenReturn(relation(1));
+        when(userPushQuotaMapper.countOrZero(USER_ID, PushTemplate.DAILY)).thenReturn(1);
 
         eventService.interact(USER_ID, EVENT_ID, "厉害", true);
 
@@ -383,7 +383,7 @@ class EventServiceTest {
         Goal completed = goal();
         completed.setCompletedAt(NOW);
         when(goalMapper.selectById(GOAL_ID)).thenReturn(completed);
-        when(relationMapper.selectByPair(SUPERVISED_ID, USER_ID)).thenReturn(relation(1));
+        when(userPushQuotaMapper.countOrZero(USER_ID, PushTemplate.DAILY)).thenReturn(1);
 
         InteractionResult result = eventService.interact(USER_ID, EVENT_ID, "下次早点", true);
 
@@ -392,26 +392,18 @@ class EventServiceTest {
         // 但不再确认：确认 = 授权一次订阅，过期的提醒不给补额度
         assertThat(result.confirmed()).isFalse();
         verify(eventMapper, never()).confirmIfNotConfirmed(any(), any());
-        verify(relationMapper, never()).incrementQuota(any(), any());
+        verify(userPushQuotaMapper, never()).increment(any(), any());
     }
 
     @Test
     @DisplayName("评论/确认：没写内容也没确认成功 → 不重置已读")
     void interactDoesNotResetWhenNothingHappened() {
         when(eventMapper.selectById(EVENT_ID)).thenReturn(event());
-        when(relationMapper.selectByPair(SUPERVISED_ID, USER_ID)).thenReturn(relation(1));
+        when(userPushQuotaMapper.countOrZero(USER_ID, PushTemplate.DAILY)).thenReturn(1);
 
         eventService.interact(USER_ID, EVENT_ID, "  ", true);
 
         verify(eventMapper, never()).resetSupervisedRead(any());
-    }
-
-    private Relation relation(int remainingCount) {
-        Relation relation = new Relation();
-        relation.setSupervisedId(SUPERVISED_ID);
-        relation.setSupervisorId(USER_ID);
-        relation.setRemainingCount(remainingCount);
-        return relation;
     }
 
     @SuppressWarnings("unchecked")

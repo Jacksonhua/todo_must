@@ -107,17 +107,58 @@ test('接受页：【一次点击】同时拉起订阅弹窗并带上授权结�
       // 弹窗被调起了，模板 id 正确
       assertEqual(state.subscribeOptions !== null, true)
       assertEqual(state.subscribeOptions.tmplIds[0], 'tmpl-1')
-      // 接受请求带上了 granted=true
+      // 接受请求带上了 grantedDaily=true
       const accept = requests.filter(function (r) {
         return r.url.indexOf('/accept') > 0
       })[0]
       assertEqual(accept !== undefined, true)
-      assertEqual(accept.data.granted, true)
+      assertEqual(accept.data.grantedDaily, true)
       config.SUBSCRIBE_TEMPLATE_DAILY_ID = original
     })
 })
 
-test('接受页：用户拒绝授权 → 仍然建立关系，granted=false', function () {
+test('接受页：一次点击申请两个模板，两个 granted 分开提交', function () {
+  const auth = require('../utils/auth.js')
+  auth.save('token-abc')
+  const requests = []
+  const state = helpers.stubWx(function (options) {
+    requests.push(options)
+    options.success({ data: { code: 0, data: { relation: { supervisedId: 7, supervisorId: 9 } } } })
+  })
+  // 用户只勾了日常，没勾断卡 —— 两个额度必须分开算
+  state.subscribeResponder = function (options) {
+    options.complete({ 'tmpl-daily': 'accept', 'tmpl-break': 'reject' })
+  }
+
+  const config = require('../config.js')
+  const originalDaily = config.SUBSCRIBE_TEMPLATE_DAILY_ID
+  const originalBreak = config.SUBSCRIBE_TEMPLATE_BREAK_ID
+  config.SUBSCRIBE_TEMPLATE_DAILY_ID = 'tmpl-daily'
+  config.SUBSCRIBE_TEMPLATE_BREAK_ID = 'tmpl-break'
+
+  const page = helpers.instantiate(helpers.loadPage('../pages/accept/accept.js'))
+  page.setData({ code: 'abc123' })
+  page.onAccept()
+
+  return Promise.resolve()
+    .then(function () {
+      return Promise.resolve()
+    })
+    .then(function () {
+      assertEqual(state.subscribeOptions.tmplIds.length, 2)
+      assertEqual(state.subscribeOptions.tmplIds[1], 'tmpl-break')
+
+      const accept = requests.filter(function (r) {
+        return r.url.indexOf('/accept') > 0
+      })[0]
+      assertEqual(accept.data.grantedDaily, true)
+      assertEqual(accept.data.grantedBreak, false)
+      config.SUBSCRIBE_TEMPLATE_DAILY_ID = originalDaily
+      config.SUBSCRIBE_TEMPLATE_BREAK_ID = originalBreak
+    })
+})
+
+test('接受页：用户拒绝授权 → 仍然建立关系，grantedDaily=false', function () {
   const auth = require('../utils/auth.js')
   auth.save('token-abc')
   const requests = []
@@ -141,7 +182,7 @@ test('接受页：用户拒绝授权 → 仍然建立关系，granted=false', fu
     const accept = requests.filter(function (r) {
       return r.url.indexOf('/accept') > 0
     })[0]
-    assertEqual(accept.data.granted, false)
+    assertEqual(accept.data.grantedDaily, false)
     config.SUBSCRIBE_TEMPLATE_DAILY_ID = original
   })
 })
@@ -168,7 +209,7 @@ test('接受页：没配模板 id 时跳过订阅弹窗，直接建立关系', f
     const accept = requests.filter(function (r) {
       return r.url.indexOf('/accept') > 0
     })[0]
-    assertEqual(accept.data.granted, false)
+    assertEqual(accept.data.grantedDaily, false)
     config.SUBSCRIBE_TEMPLATE_DAILY_ID = original
   })
 })

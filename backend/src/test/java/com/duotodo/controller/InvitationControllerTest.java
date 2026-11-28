@@ -67,7 +67,7 @@ class InvitationControllerTest extends AbstractControllerTest {
     @DisplayName("生成邀请码：返回邀请码与目标")
     void createReturnsCode() throws Exception {
         LocalDateTime expiresAt = LocalDateTime.of(2026, 11, 21, 10, 0);
-        when(invitationService.create(eq(7L), eq("背单词"), any()))
+        when(invitationService.create(eq(7L), eq("背单词"), any(), eq(false), eq(false)))
                 .thenReturn(new InvitationCodeView("abc123", expiresAt, "背单词"));
 
         mockMvc.perform(post("/api/v1/relations/invitations")
@@ -130,7 +130,7 @@ class InvitationControllerTest extends AbstractControllerTest {
     void acceptRequiresToken() throws Exception {
         mockMvc.perform(post("/api/v1/invitations/abc123/accept")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"granted\":true}"))
+                        .content("{\"grantedDaily\":true,\"grantedBreak\":true}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(40101));
     }
@@ -138,14 +138,14 @@ class InvitationControllerTest extends AbstractControllerTest {
     @Test
     @DisplayName("接受邀请：返回关系与初始目标")
     void acceptReturnsRelation() throws Exception {
-        when(relationService.accept(eq(7L), eq("abc123"), eq(true)))
+        when(relationService.accept(eq(7L), eq("abc123"), eq(true), eq(true)))
                 .thenReturn(new RelationView(7L, 9L, RelationStatus.ACTIVE, 1,
                         new GoalView(100L, "背单词", LocalDate.of(2026, 11, 14), GoalStatus.ACTIVE)));
 
         mockMvc.perform(post("/api/v1/invitations/abc123/accept")
                         .header("Authorization", "Bearer good-token")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"granted\":true}"))
+                        .content("{\"grantedDaily\":true,\"grantedBreak\":true}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.supervisedId").value(7))
                 .andExpect(jsonPath("$.data.supervisorId").value(9))
@@ -157,20 +157,20 @@ class InvitationControllerTest extends AbstractControllerTest {
     @Test
     @DisplayName("接受邀请：拒绝授权也能建立关系，只是没有额度")
     void acceptWithoutGrant() throws Exception {
-        when(relationService.accept(eq(7L), eq("abc123"), eq(false)))
+        when(relationService.accept(eq(7L), eq("abc123"), eq(false), eq(false)))
                 .thenReturn(new RelationView(7L, 9L, RelationStatus.ACTIVE, 0,
                         new GoalView(100L, "背单词", LocalDate.of(2026, 11, 14), GoalStatus.ACTIVE)));
 
         mockMvc.perform(post("/api/v1/invitations/abc123/accept")
                         .header("Authorization", "Bearer good-token")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"granted\":false}"))
+                        .content("{\"grantedDaily\":false,\"grantedBreak\":false}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.remainingCount").value(0));
     }
 
     @Test
-    @DisplayName("接受邀请：缺少 granted → 40001")
+    @DisplayName("接受邀请：缺少 grantedDaily → 40001")
     void acceptRequiresGrantedField() throws Exception {
         mockMvc.perform(post("/api/v1/invitations/abc123/accept")
                         .header("Authorization", "Bearer good-token")

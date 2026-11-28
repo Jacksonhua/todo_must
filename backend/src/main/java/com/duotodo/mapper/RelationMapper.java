@@ -23,20 +23,6 @@ public interface RelationMapper {
     Relation selectByPair(@Param("supervisedId") Long supervisedId, @Param("supervisorId") Long supervisorId);
 
     /**
-     * 额度 +1。用原子自增，**不**先查后写。
-     */
-    int incrementQuota(@Param("supervisedId") Long supervisedId, @Param("supervisorId") Long supervisorId);
-
-    /**
-     * 额度 -1。用带条件的原子更新，**扣到才推**。
-     *
-     * <p>{@code AND remaining_count > 0} 保证并发下不会扣成负数。
-     *
-     * @return 扣成功返回 1；额度不足返回 0
-     */
-    int decrementQuota(@Param("supervisedId") Long supervisedId, @Param("supervisorId") Long supervisorId);
-
-    /**
      * 我作为被监督者的关系列表。
      *
      * <p>按当前用户过滤在 SQL 里完成 —— 禁止"先查全量再在内存里过滤"。
@@ -51,9 +37,10 @@ public interface RelationMapper {
                                         @Param("activeStatus") RelationStatus activeStatus);
 
     /**
-     * 解散关系：状态置为已解散，并把额度清零。
+     * 解散关系：状态置为已解散。
      *
-     * <p>额度必须清零 —— 否则被监督者换了个新队友，手里还留着旧队友的额度。
+     * <p>**不动额度**：额度是用户自己的微信授权，按用户 + 模板记在 {@code user_push_quota}，
+     * 不属于某条关系（ADR-0006）。
      */
     int dissolve(@Param("supervisedId") Long supervisedId, @Param("supervisorId") Long supervisorId,
                  @Param("dissolvedStatus") RelationStatus dissolvedStatus);

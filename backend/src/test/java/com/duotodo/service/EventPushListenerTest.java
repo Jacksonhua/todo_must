@@ -23,7 +23,8 @@ class EventPushListenerTest {
     @Test
     @DisplayName("事件被抬起来就交给 NotifyService 推送")
     void delegatesToNotifyService() {
-        EventRaised raised = new EventRaised(300L, 7L, 9L, EventType.COMPLETED, 100L);
+        EventRaised raised = new EventRaised(300L, 7L, 9L, 9L, EventType.COMPLETED, 100L,
+                com.duotodo.common.PushTemplate.DAILY);
 
         listener.onEventRaised(raised);
 

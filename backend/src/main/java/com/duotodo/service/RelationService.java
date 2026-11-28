@@ -3,6 +3,7 @@ package com.duotodo.service;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.duotodo.common.BusinessException;
 import com.duotodo.common.ErrorCode;
+import com.duotodo.common.PushTemplate;
 import com.duotodo.dto.AsSupervisedView;
 import com.duotodo.dto.AsSupervisorView;
 import com.duotodo.dto.GoalView;
@@ -21,6 +22,7 @@ import com.duotodo.mapper.GoalMapper;
 import com.duotodo.mapper.InvitationMapper;
 import com.duotodo.mapper.RelationMapper;
 import com.duotodo.mapper.SysUserMapper;
+import com.duotodo.mapper.UserPushQuotaMapper;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -46,13 +48,11 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class RelationService {
 
-    /** 监督者接受邀请后拿到的初始额度。 */
-    private static final int INITIAL_QUOTA = 1;
-
     private static final String DEFAULT_NICKNAME = "微信用户";
 
     private final InvitationMapper invitationMapper;
     private final RelationMapper relationMapper;
+    private final UserPushQuotaMapper userPushQuotaMapper;
     private final GoalMapper goalMapper;
     private final CompletionMapper completionMapper;
     private final EventMapper eventMapper;
@@ -65,12 +65,15 @@ public class RelationService {
     private final Clock clock;
 
     /**
-     * 接受邀请：建立关系 + 创建初始目标 + 授予监督者一份初始额度。
+     * 接受邀请：建立关系 + 创建初始目标 + 按授权给监督者加额度。
      *
-     * <p>整个动作在一个事务里：任何一步失败，关系、目标、邀请码的占用一起回滚。
+     * <p>整个动作在一个事务里：任何一步失败，关系、目标、邀请码的占用、额度一起回滚。
+     *
+     * <p>两个模板分开授权：用户可能开了日常、没开断卡。{@code false} 也能建立关系，
+     * 只是对应的额度不加（降级站内）。
      */
     @Transactional(rollbackFor = Exception.class)
-    public RelationView accept(Long supervisorId, String code, boolean granted) {
+    public RelationView accept(Long supervisorId, String code, boolean grantedDaily, boolean grantedBreak) {
         Invitation invitation = invitationService.loadUsable(code);
         if (invitation.getSupervisedId().equals(supervisorId)) {
             throw new BusinessException(ErrorCode.CANNOT_SUPERVISE_SELF);
@@ -85,7 +88,8 @@ public class RelationService {
         relation.setSupervisedId(invitation.getSupervisedId());
         relation.setSupervisorId(supervisorId);
         relation.setStatus(RelationStatus.ACTIVE);
-        relation.setRemainingCount(granted ? INITIAL_QUOTA : 0);
+        // 旧列已退役（额度改成按用户 + 模板），T-066 会删掉它；这里只负责满足 NOT NULL
+        relation.setRemainingCount(0);
         try {
             relationMapper.insert(relation);
         } catch (DuplicateKeyException ex) {
@@ -93,14 +97,28 @@ public class RelationService {
             throw new BusinessException(ErrorCode.RELATION_ALREADY_EXISTS);
         }
 
+        grantQuota(supervisorId, grantedDaily, grantedBreak);
+
         Goal initialGoal = createInitialGoal(invitation, supervisorId);
 
         return new RelationView(
                 relation.getSupervisedId(),
                 relation.getSupervisorId(),
                 relation.getStatus(),
-                relation.getRemainingCount(),
+                userPushQuotaMapper.countOrZero(supervisorId, PushTemplate.DAILY),
                 GoalView.from(initialGoal));
+    }
+
+    /**
+     * 按授权结果给用户加额度：一次点击可以同时申请两个模板，所以分开加。
+     */
+    private void grantQuota(Long userId, boolean grantedDaily, boolean grantedBreak) {
+        if (grantedDaily) {
+            userPushQuotaMapper.increment(userId, PushTemplate.DAILY.getKey());
+        }
+        if (grantedBreak) {
+            userPushQuotaMapper.increment(userId, PushTemplate.BREAK.getKey());
+        }
     }
 
     /**
@@ -134,6 +152,9 @@ public class RelationService {
         Map<Long, ItemProgress> progress = goalItemService.progress(goalIds);
         Map<Long, Long> unreadNotes = goalNoteService.unreadCounts(goalIds, userId);
 
+        // 额度是按用户记的，一次查完 —— 不能每条关系查一次
+        int myDailyQuota = userPushQuotaMapper.countOrZero(userId, PushTemplate.DAILY);
+
         List<AsSupervisedView> asSupervised = supervisedRelations.stream()
                 .map(relation -> {
                     GoalView goal = currentGoals.get(relation.getSupervisorId());
@@ -156,7 +177,8 @@ public class RelationService {
                             nicknameOf(profiles.get(relation.getSupervisedId())),
                             avatarOf(profiles.get(relation.getSupervisedId())),
                             goal,
-                            relation.getRemainingCount(),
+                            // 额度属于「我」这个用户，不随关系走：几条关系共用同一个 daily 池
+                            myDailyQuota,
                             eventMapper.countUnread(relation.getSupervisorId(), relation.getSupervisedId()),
                             daysSinceLastCheckin(relation.getSupervisedId(), relation.getSupervisorId()),
                             p.total(), p.done(), unreadNotes.getOrDefault(goalIdOf(goal), 0L));
@@ -181,8 +203,10 @@ public class RelationService {
     /**
      * 解散关系 / 停止监督。任一方都可以调用。
      *
-     * <p>额度必须清零，链上还在进行中的目标必须终止 ——
-     * 但**历史事件与打卡记录保留**：那是可回看的记录，不是垃圾。
+     * <p>链上还在进行中的目标必须终止 —— 但**历史事件与打卡记录保留**：
+     * 那是可回看的记录，不是垃圾。
+     *
+     * <p>额度**不清零**：它是用户自己的微信授权，不属于某条关系（ADR-0006）。
      */
     @Transactional(rollbackFor = Exception.class)
     public void dissolve(Long userId, Long supervisedId, Long supervisorId) {

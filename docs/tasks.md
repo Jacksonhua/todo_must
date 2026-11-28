@@ -1830,7 +1830,7 @@ H2 新增 `push_log` 落库/枚举映射；清理顺序补了 `push_log`）。
 
 ---
 
-### ☐ T-058 额度改成按用户 + 模板（V9）
+### ☑ T-058 额度改成按用户 + 模板（V9）
 
 **背景** 一次性订阅的授权按「用户 + 模板」算，不是按关系。一个人监督 3 个人不该有 3 份额度；
 被监督者自己的提醒也需要独立额度。
@@ -1853,8 +1853,16 @@ H2 新增 `push_log` 落库/枚举映射；清理顺序补了 `push_log`）。
 - H2：联合主键、条件扣减 SQL、回填汇总
 - 接口：`granted*` 不传或 false 时动作照常、额度不加
 
-**要点** 扣减仍是「尝试即扣、失败不回补」（ADR-0003）。`EventRaised` 加 `receiverId` + `templateId`；
+**要点** 扣减仍是「尝试即扣、失败不回补」（ADR-0003）。`EventRaised` 加 `receiverId` + `template`；
 `RelationMapper.decrementQuota` 退役，换 `UserPushQuotaMapper.decrement(userId, templateId)`。
+
+> **已交付**（2026-11-28）：V9 建表 + 按监督者汇总回填到 `daily`；`UserPushQuotaMapper`
+> （`INSERT ... ON DUPLICATE KEY UPDATE` 做 +1、条件扣减、`countOrZero`）；`EventRaised` 带
+> `receiverId` + `template`；`RelationView` / `AsSupervisorView` / `InteractionResult` 的
+> `remainingCount` 改读**监督者自己的** `daily`；解散不再清零；`RelationMapper` 的两个额度方法删除。
+> 接口按设计改名：`/accept` 收 `grantedDaily` + `grantedBreak`，`/interactions` 收 `grantedDaily`，
+> `/relations/invitations` 新增两个字段（加在被监督者名下）；前端两个页面同步改。
+> 后端 301 个测试、前端 117 个测试全绿，JaCoCo 门禁通过。
 
 ---
 

@@ -1,6 +1,7 @@
 package com.duotodo.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.duotodo.common.PushTemplate;
 import com.duotodo.domain.EventRaised;
 import com.duotodo.entity.Event;
 import com.duotodo.entity.EventType;
@@ -79,6 +80,7 @@ public class GoalExpiryScheduler {
 
         // 发布 → 事务提交后推送。这里没有事务，监听器的 fallbackExecution 会立即执行
         eventPublisher.publishEvent(new EventRaised(event.getId(), goal.getSupervisedId(),
-                goal.getSupervisorId(), EventType.NOT_COMPLETED, goal.getId()));
+                goal.getSupervisorId(), goal.getSupervisorId(), EventType.NOT_COMPLETED, goal.getId(),
+                PushTemplate.DAILY));
     }
 }

@@ -3,11 +3,13 @@ package com.duotodo.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.duotodo.common.BusinessException;
+import com.duotodo.common.PushTemplate;
 import com.duotodo.common.ErrorCode;
 import com.duotodo.dto.MyRelationsView;
 import com.duotodo.dto.RelationView;
@@ -22,6 +24,7 @@ import com.duotodo.mapper.EventMapper;
 import com.duotodo.mapper.GoalMapper;
 import com.duotodo.mapper.InvitationMapper;
 import com.duotodo.mapper.RelationMapper;
+import com.duotodo.mapper.UserPushQuotaMapper;
 import com.duotodo.mapper.SysUserMapper;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -61,6 +64,9 @@ class RelationServiceTest {
     private CompletionMapper completionMapper;
 
     @Mock
+    private UserPushQuotaMapper userPushQuotaMapper;
+
+    @Mock
     private EventMapper eventMapper;
 
     @Mock
@@ -77,7 +83,7 @@ class RelationServiceTest {
     @BeforeEach
     void setUp() {
         Clock fixed = Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
-        relationService = new RelationService(invitationMapper, relationMapper, goalMapper, completionMapper,
+        relationService = new RelationService(invitationMapper, relationMapper, userPushQuotaMapper, goalMapper, completionMapper,
                 eventMapper, sysUserMapper, invitationService, goalService,
                 org.mockito.Mockito.mock(GoalItemService.class),
                 org.mockito.Mockito.mock(GoalNoteService.class),
@@ -97,20 +103,29 @@ class RelationServiceTest {
     // ---------- 接受邀请 ----------
 
     @Test
-    @DisplayName("接受邀请：建关系 + 建初始目标 + 初始额度 1")
+    @DisplayName("接受邀请：建关系 + 建初始目标 + 两个模板各 +1 额度")
     void acceptCreatesRelationAndGoal() {
-        RelationView view = relationService.accept(SUPERVISOR_ID, CODE, true);
+        when(userPushQuotaMapper.countOrZero(SUPERVISOR_ID, PushTemplate.DAILY)).thenReturn(1);
+
+        RelationView view = relationService.accept(SUPERVISOR_ID, CODE, true, true);
 
         assertThat(view.supervisedId()).isEqualTo(SUPERVISED_ID);
         assertThat(view.supervisorId()).isEqualTo(SUPERVISOR_ID);
         assertThat(view.status()).isEqualTo(RelationStatus.ACTIVE);
+        // 返回的是监督者自己的 daily 余额，不是关系上的字段
         assertThat(view.remainingCount()).isEqualTo(1);
+
+        // 一次点击两个模板，各加各的
+        verify(userPushQuotaMapper).increment(SUPERVISOR_ID, PushTemplate.DAILY.getKey());
+        verify(userPushQuotaMapper).increment(SUPERVISOR_ID, PushTemplate.BREAK.getKey());
 
         ArgumentCaptor<Relation> relationCaptor = ArgumentCaptor.forClass(Relation.class);
         verify(relationMapper).insert(relationCaptor.capture());
         assertThat(relationCaptor.getValue().getSupervisedId()).isEqualTo(SUPERVISED_ID);
         assertThat(relationCaptor.getValue().getSupervisorId()).isEqualTo(SUPERVISOR_ID);
         assertThat(relationCaptor.getValue().getStatus()).isEqualTo(RelationStatus.ACTIVE);
+        // 旧列已退役，只负责满足 NOT NULL
+        assertThat(relationCaptor.getValue().getRemainingCount()).isZero();
 
         ArgumentCaptor<Goal> goalCaptor = ArgumentCaptor.forClass(Goal.class);
         verify(goalMapper).insert(goalCaptor.capture());
@@ -120,17 +135,27 @@ class RelationServiceTest {
     }
 
     @Test
-    @DisplayName("用户拒绝微信授权：关系照样建立，但没有初始额度")
+    @DisplayName("只授权了日常：断卡额度不加，daily 照样 +1")
+    void acceptGrantsOnlyDaily() {
+        relationService.accept(SUPERVISOR_ID, CODE, true, false);
+
+        verify(userPushQuotaMapper).increment(SUPERVISOR_ID, PushTemplate.DAILY.getKey());
+        verify(userPushQuotaMapper, never()).increment(SUPERVISOR_ID, PushTemplate.BREAK.getKey());
+    }
+
+    @Test
+    @DisplayName("用户拒绝微信授权：关系照样建立，但没有额度")
     void acceptWithoutGrantHasNoQuota() {
-        RelationView view = relationService.accept(SUPERVISOR_ID, CODE, false);
+        RelationView view = relationService.accept(SUPERVISOR_ID, CODE, false, false);
 
         assertThat(view.remainingCount()).isZero();
+        verify(userPushQuotaMapper, never()).increment(any(), any());
     }
 
     @Test
     @DisplayName("自己接受自己发的邀请 → 42204")
     void cannotSuperviseSelf() {
-        assertThatThrownBy(() -> relationService.accept(SUPERVISED_ID, CODE, true))
+        assertThatThrownBy(() -> relationService.accept(SUPERVISED_ID, CODE, true, true))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).getErrorCode())
                 .isEqualTo(ErrorCode.CANNOT_SUPERVISE_SELF);
@@ -141,7 +166,7 @@ class RelationServiceTest {
     void invitationAlreadyClaimed() {
         when(invitationMapper.markUsed(CODE, SUPERVISOR_ID)).thenReturn(0);
 
-        assertThatThrownBy(() -> relationService.accept(SUPERVISOR_ID, CODE, true))
+        assertThatThrownBy(() -> relationService.accept(SUPERVISOR_ID, CODE, true, true))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).getErrorCode())
                 .isEqualTo(ErrorCode.INVITATION_ALREADY_USED);
@@ -152,7 +177,7 @@ class RelationServiceTest {
     void relationAlreadyExists() {
         when(relationMapper.insert(any(Relation.class))).thenThrow(new DuplicateKeyException("dup"));
 
-        assertThatThrownBy(() -> relationService.accept(SUPERVISOR_ID, CODE, true))
+        assertThatThrownBy(() -> relationService.accept(SUPERVISOR_ID, CODE, true, true))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).getErrorCode())
                 .isEqualTo(ErrorCode.RELATION_ALREADY_EXISTS);
@@ -163,7 +188,7 @@ class RelationServiceTest {
     void unusableInvitation() {
         when(invitationService.loadUsable(CODE)).thenThrow(new BusinessException(ErrorCode.INVITATION_EXPIRED));
 
-        assertThatThrownBy(() -> relationService.accept(SUPERVISOR_ID, CODE, true))
+        assertThatThrownBy(() -> relationService.accept(SUPERVISOR_ID, CODE, true, true))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).getErrorCode())
                 .isEqualTo(ErrorCode.INVITATION_EXPIRED);
@@ -172,7 +197,7 @@ class RelationServiceTest {
     // ---------- 解散关系 ----------
 
     @Test
-    @DisplayName("被监督者解散关系：状态置为已解散、额度清零、进行中的目标终止")
+    @DisplayName("被监督者解散关系：状态置为已解散、进行中的目标终止、额度不动")
     void dissolveBySupervised() {
         when(relationMapper.selectByPair(SUPERVISED_ID, SUPERVISOR_ID))
                 .thenReturn(relation(SUPERVISED_ID, SUPERVISOR_ID, RelationStatus.ACTIVE));
@@ -186,7 +211,7 @@ class RelationServiceTest {
     }
 
     @Test
-    @DisplayName("监督者停止监督：同样解散并清零额度")
+    @DisplayName("监督者停止监督：同样解散，额度不动")
     void dissolveBySupervisor() {
         when(relationMapper.selectByPair(SUPERVISED_ID, SUPERVISOR_ID))
                 .thenReturn(relation(SUPERVISED_ID, SUPERVISOR_ID, RelationStatus.ACTIVE));
@@ -274,6 +299,8 @@ class RelationServiceTest {
         when(eventMapper.countUnread(SUPERVISED_ID, SUPERVISED_ID)).thenReturn(2L);
         when(completionMapper.selectLastCompletedAt(SUPERVISED_ID, SUPERVISED_ID))
                 .thenReturn(NOW.minusDays(3).withHour(9));
+        // 额度是按用户记的：这个用户作为监督者的 daily 余额
+        when(userPushQuotaMapper.countOrZero(SUPERVISED_ID, PushTemplate.DAILY)).thenReturn(3);
 
         MyRelationsView view = relationService.listMyRelations(SUPERVISED_ID);
 

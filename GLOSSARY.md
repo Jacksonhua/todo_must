@@ -62,8 +62,10 @@ completion or a missed goal.
 _Avoid_: 已读、点赞、同意、订阅
 
 **订阅额度 (Quota)**:
-The number of pushes still available in one relation — "notify me about this person's events".
-Each confirmation adds one; each push spends one.
+The number of pushes a given user still has for one WeChat template — `daily` or `break`.
+Each grant adds one to the matching template; each push attempt spends one from the receiver's own pool.
+The two pools never mix, and dissolving a relation does not clear them: quota is the user's own
+subscription authorization, not a property of a relation.
 _Avoid_: 消息次数、推送余额、授权 token、剩余订阅
 
 **推送 (Push)**:

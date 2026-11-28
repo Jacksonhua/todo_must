@@ -7,7 +7,7 @@ import com.duotodo.entity.RelationStatus;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** 关系 / 额度 的自定义 SQL。 */
+/** 关系的自定义 SQL。额度已改到 {@link UserPushQuotaMapper}，不在这里。 */
 class RelationMapperSqlTest extends AbstractMapperSqlTest {
 
     @Test
@@ -20,33 +20,15 @@ class RelationMapperSqlTest extends AbstractMapperSqlTest {
         relation.setSupervisedId(supervisedId);
         relation.setSupervisorId(supervisorId);
         relation.setStatus(RelationStatus.ACTIVE);
-        relation.setRemainingCount(3);
+        // 旧列已退役，仍然是 NOT NULL，跟着写 0
+        relation.setRemainingCount(0);
 
         assertThat(relationMapper.insert(relation)).isEqualTo(1);
 
         Relation loaded = relationMapper.selectByPair(supervisedId, supervisorId);
         assertThat(loaded).isNotNull();
         assertThat(loaded.getStatus()).isEqualTo(RelationStatus.ACTIVE);
-        assertThat(loaded.getRemainingCount()).isEqualTo(3);
         assertThat(loaded.getCreatedAt()).isNotNull();
-    }
-
-    @Test
-    @DisplayName("额度 +1 / -1；扣到 0 以后再扣不动（条件更新）")
-    void quotaIncrementAndConditionalDecrement() {
-        long supervisedId = user("小A");
-        long supervisorId = user("小B");
-        relation(supervisedId, supervisorId, 0);
-
-        assertThat(relationMapper.incrementQuota(supervisedId, supervisorId)).isEqualTo(1);
-        assertThat(relationMapper.incrementQuota(supervisedId, supervisorId)).isEqualTo(1);
-        assertThat(relationMapper.selectByPair(supervisedId, supervisorId).getRemainingCount()).isEqualTo(2);
-
-        assertThat(relationMapper.decrementQuota(supervisedId, supervisorId)).isEqualTo(1);
-        assertThat(relationMapper.decrementQuota(supervisedId, supervisorId)).isEqualTo(1);
-        // 已经 0 了：SQL 里的 remaining_count > 0 要挡住
-        assertThat(relationMapper.decrementQuota(supervisedId, supervisorId)).isZero();
-        assertThat(relationMapper.selectByPair(supervisedId, supervisorId).getRemainingCount()).isZero();
     }
 
     @Test
@@ -71,8 +53,8 @@ class RelationMapperSqlTest extends AbstractMapperSqlTest {
     }
 
     @Test
-    @DisplayName("解散：状态变成已解散，额度清零")
-    void dissolveClearsQuota() {
+    @DisplayName("解散：只改状态，不动额度（额度是用户自己的，不属于关系）")
+    void dissolveKeepsQuota() {
         long supervisedId = user("小A");
         long supervisorId = user("小B");
         relation(supervisedId, supervisorId, 5);
@@ -81,6 +63,7 @@ class RelationMapperSqlTest extends AbstractMapperSqlTest {
 
         Relation loaded = relationMapper.selectByPair(supervisedId, supervisorId);
         assertThat(loaded.getStatus()).isEqualTo(RelationStatus.DISSOLVED);
-        assertThat(loaded.getRemainingCount()).isZero();
+        // 旧列不该被这次的 SQL 碰 —— 它已经不参与任何业务
+        assertThat(loaded.getRemainingCount()).isEqualTo(5);
     }
 }

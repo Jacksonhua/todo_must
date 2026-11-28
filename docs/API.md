@@ -36,25 +36,28 @@ GET  /auth/me
 
 ```
 POST /relations/invitations
-  body: { title }                     // 当前用户 = 被监督者；title = 他的第一个目标（≤20字）
+  body: { title, items?, grantedDaily, grantedBreak }
   → data: { code, expiresAt, goalTitle }
+  // 当前用户 = 被监督者；title = 他的第一个目标（≤20字）
+  // grantedDaily / grantedBreak：这一次点击里拿到的两个模板授权，加在被监督者自己名下
   // 邀请码有效期 7 天；分享卡片文案："XX 想请你监督 TA，TA 的目标是「…」"
 
 GET  /invitations/{code}
   → data: { supervisedNickname, supervisedAvatarUrl, goalTitle, expiresAt }   // 分享卡片落地页
 
 POST /invitations/{code}/accept
-  body: { granted: boolean }           // 前端先调 wx.requestSubscribeMessage，再带结果上来
+  body: { grantedDaily: boolean, grantedBreak: boolean }   // 前端先调 wx.requestSubscribeMessage，再带结果上来
   → data: { relation: { supervisedId, supervisorId },
              goal: { id, title, dueDate } }        // 初始目标，到期日 = 今天
-  // 接受 + 建关系 + 创建初始目标 + 额度 +1（granted=true 时）
+  // 接受 + 建关系 + 创建初始目标 + 两个模板各自 +1（对应 granted 为 true 时）
+  // 两个额度加在**监督者自己**名下
 ```
 
 > **并发保护**：邀请码用 `UPDATE ... WHERE used_by IS NULL` 原子占用，
 > 返回 0 表示已被别人接受（40902）。关系插入撞上联合主键则返回 42205。
 > 整个动作在一个事务里，任何一步失败全部回滚。
-**约束**：一个 `code` 只能被接受一次；过期（7 天）返回业务错误；`granted = false` 也能接受，
-但额度为 0（后续通知降级站内）。
+**约束**：一个 `code` 只能被接受一次；过期（7 天）返回业务错误；
+两个 `granted*` 都是 `false` 也能接受，只是不加额度（后续通知降级站内）。
 
 ## 关系与目标链
 
@@ -195,12 +198,12 @@ GET  /events/{eventId}
   // 段内双方都能看；canInteract 只有监督者为 true
 
 POST /events/{eventId}/interactions        // 只有监督者
-  body: { content, granted }          // 一次调用同时完成"处理"和"授权"
-  //   content  → 追加一条 comment（可为空）
-  //   处理     → confirmed_at=now（幂等；评论/确认都算处理过，待办/角标据此清除）
-  //   授权     → 只有 granted=true 才 remaining_count+1
-  //   granted=false（没配模板 / 用户拒绝）也清待办，但不加额度 —— 账不能假
-  → data: { confirmed: boolean, remainingCount }
+  body: { content, grantedDaily }     // 一次调用同时完成"处理"和"授权"
+  //   content      → 追加一条 comment（可为空）
+  //   处理         → confirmed_at=now（幂等；评论/确认都算处理过，待办/角标据此清除）
+  //   授权         → 只有 grantedDaily=true 才给**监督者自己**的 daily +1
+  //   grantedDaily=false（没配模板 / 用户拒绝）也清待办，但不加额度 —— 账不能假
+  → data: { confirmed: boolean, remainingCount }   // remainingCount = 我的 daily 余额
 
 POST /events/{eventId}/read
   → data: {}

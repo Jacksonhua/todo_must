@@ -1,6 +1,7 @@
 package com.duotodo.service;
 
 import com.duotodo.common.AppProperties;
+import com.duotodo.common.PushTemplate;
 import com.duotodo.common.BusinessException;
 import com.duotodo.common.ErrorCode;
 import com.duotodo.dto.InvitationCodeView;
@@ -10,6 +11,7 @@ import com.duotodo.entity.Invitation;
 import com.duotodo.entity.SysUser;
 import com.duotodo.mapper.InvitationMapper;
 import com.duotodo.mapper.SysUserMapper;
+import com.duotodo.mapper.UserPushQuotaMapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Clock;
@@ -39,6 +41,7 @@ public class InvitationService {
 
     private final InvitationMapper invitationMapper;
     private final SysUserMapper sysUserMapper;
+    private final UserPushQuotaMapper userPushQuotaMapper;
     private final InvitationCodeGenerator codeGenerator;
     private final AvatarUrlResolver avatarUrlResolver;
     private final ObjectMapper objectMapper;
@@ -47,8 +50,15 @@ public class InvitationService {
 
     /**
      * 生成一个邀请码，同时带上被监督者的第一个目标（和可选的清单）。
+     *
+     * <p>被监督者在这**同一次点击**里申请了两个模板（daily + break），所以授权结果也一起带上来：
+     * 他才是之后要收「21:00 提醒」和「邀请被接受」的人，也是断卡时要被通知的人。
+     * 授权失败不影响邀请码生成，只是不加额度。
      */
-    public InvitationCodeView create(Long supervisedId, String title, List<GoalItemRequest> items) {
+    @Transactional(rollbackFor = Exception.class)
+    public InvitationCodeView create(Long supervisedId, String title, List<GoalItemRequest> items,
+                                     boolean grantedDaily, boolean grantedBreak) {
+        grantQuota(supervisedId, grantedDaily, grantedBreak);
         LocalDateTime expiresAt = now().plusDays(appProperties.getInvite().getExpireDays());
         String itemsJson = serializeItems(items);
         for (int attempt = 1; attempt <= MAX_GENERATE_ATTEMPTS; attempt++) {
@@ -69,6 +79,18 @@ public class InvitationService {
             }
         }
         throw new IllegalStateException("邀请码生成失败");
+    }
+
+    /**
+     * 按授权结果给用户加额度：一次点击可以同时申请两个模板，所以分开加。
+     */
+    private void grantQuota(Long userId, boolean grantedDaily, boolean grantedBreak) {
+        if (grantedDaily) {
+            userPushQuotaMapper.increment(userId, PushTemplate.DAILY.getKey());
+        }
+        if (grantedBreak) {
+            userPushQuotaMapper.increment(userId, PushTemplate.BREAK.getKey());
+        }
     }
 
     /**

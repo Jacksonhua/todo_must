@@ -119,7 +119,7 @@ class ConcurrencyIntegrationTest {
     @DisplayName("并发接受同一个邀请码：只有一个人成功")
     void onlyOneSupervisorCanAcceptTheSameInvitation() throws Exception {
         Long supervisedId = createUser("A");
-        String code = invitationService.create(supervisedId, "背单词", java.util.List.of()).code();
+        String code = invitationService.create(supervisedId, "背单词", java.util.List.of(), false, false).code();
 
         List<Future<Boolean>> futures = new ArrayList<>();
         ExecutorService pool = Executors.newFixedThreadPool(THREADS);
@@ -130,7 +130,7 @@ class ConcurrencyIntegrationTest {
                 futures.add(pool.submit(() -> {
                     start.await();
                     try {
-                        relationService.accept(supervisorId, code, true);
+                        relationService.accept(supervisorId, code, true, false);
                         return true;
                     } catch (BusinessException ex) {
                         assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.INVITATION_ALREADY_USED);
@@ -162,9 +162,9 @@ class ConcurrencyIntegrationTest {
     void concurrentQuotaDeductionNeverGoesNegative() throws Exception {
         Long supervisedId = createUser("A");
         Long supervisorId = createUser("B");
-        relationService.accept(supervisorId, invitationService.create(supervisedId, "背单词", java.util.List.of()).code(), true);
+        relationService.accept(supervisorId, invitationService.create(supervisedId, "背单词", java.util.List.of(), false, false).code(), true, false);
         // 只有 1 次额度
-        assertThat(remainingCount(supervisedId, supervisorId)).isEqualTo(1);
+        assertThat(remainingCount(supervisorId)).isEqualTo(1);
 
         List<Future<Void>> futures = new ArrayList<>();
         ExecutorService pool = Executors.newFixedThreadPool(THREADS);
@@ -173,8 +173,8 @@ class ConcurrencyIntegrationTest {
             for (int i = 0; i < THREADS; i++) {
                 futures.add(pool.submit(() -> {
                     start.await();
-                    notifyService.push(new EventRaised(1L, supervisedId, supervisorId,
-                            EventType.COMPLETED, 1L));
+                    notifyService.push(new EventRaised(1L, supervisedId, supervisorId, supervisorId,
+                            EventType.COMPLETED, 1L, com.duotodo.common.PushTemplate.DAILY));
                     return null;
                 }));
             }
@@ -183,7 +183,7 @@ class ConcurrencyIntegrationTest {
                 future.get(30, TimeUnit.SECONDS);
             }
 
-            int remaining = remainingCount(supervisedId, supervisorId);
+            int remaining = remainingCount(supervisorId);
             assertThat(remaining).isEqualTo(0);
             assertThat(remaining).isNotNegative();
         } finally {
@@ -198,7 +198,7 @@ class ConcurrencyIntegrationTest {
     void expiryJobIsIdempotent() {
         Long supervisedId = createUser("A");
         Long supervisorId = createUser("B");
-        relationService.accept(supervisorId, invitationService.create(supervisedId, "背单词", java.util.List.of()).code(), true);
+        relationService.accept(supervisorId, invitationService.create(supervisedId, "背单词", java.util.List.of(), false, false).code(), true, false);
         // accept 顺手建了初始目标，到期日就是今天 —— 正好是被检查的那一条
         Long goalId = jdbcTemplate.queryForObject(
                 "SELECT id FROM goal WHERE supervised_id = ? AND supervisor_id = ?",
@@ -220,7 +220,7 @@ class ConcurrencyIntegrationTest {
     void completionUniqueConstraintBlocksDoubleCheckIn() {
         Long supervisedId = createUser("A");
         Long supervisorId = createUser("B");
-        relationService.accept(supervisorId, invitationService.create(supervisedId, "背单词", java.util.List.of()).code(), true);
+        relationService.accept(supervisorId, invitationService.create(supervisedId, "背单词", java.util.List.of(), false, false).code(), true, false);
         Long goalId = jdbcTemplate.queryForObject(
                 "SELECT id FROM goal WHERE supervised_id = ? AND supervisor_id = ?", Long.class, supervisedId, supervisorId);
 
@@ -252,9 +252,9 @@ class ConcurrencyIntegrationTest {
         return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM " + table, Integer.class);
     }
 
-    private int remainingCount(Long supervisedId, Long supervisorId) {
+    private int remainingCount(Long userId) {
         return jdbcTemplate.queryForObject(
-                "SELECT remaining_count FROM relation WHERE supervised_id = ? AND supervisor_id = ?",
-                Integer.class, supervisedId, supervisorId);
+                "SELECT remaining_count FROM user_push_quota WHERE user_id = ? AND template_id = 'daily'",
+                Integer.class, userId);
     }
 }

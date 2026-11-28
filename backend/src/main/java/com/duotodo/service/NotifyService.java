@@ -13,8 +13,8 @@ import com.duotodo.entity.SysUser;
 import com.duotodo.mapper.EventMapper;
 import com.duotodo.mapper.GoalMapper;
 import com.duotodo.mapper.PushLogMapper;
-import com.duotodo.mapper.RelationMapper;
 import com.duotodo.mapper.SysUserMapper;
+import com.duotodo.mapper.UserPushQuotaMapper;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -41,7 +41,7 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class NotifyService {
 
-    private final RelationMapper relationMapper;
+    private final UserPushQuotaMapper userPushQuotaMapper;
     private final EventMapper eventMapper;
     private final SysUserMapper sysUserMapper;
     private final GoalMapper goalMapper;
@@ -51,13 +51,15 @@ public class NotifyService {
     private final Clock clock;
 
     /**
-     * 尝试把事件推给对方。
+     * 尝试把事件推给收件人。
      */
     public void push(EventRaised raised) {
-        // 额度扣减用带条件的原子更新：扣到才推，扣不到就说明额度用完了
-        int deducted = relationMapper.decrementQuota(raised.supervisedId(), raised.supervisorId());
+        // 额度扣减用带条件的原子更新：扣到才推，扣不到就说明额度用完了。
+        // 扣的是**收件人自己**的、**这个模板**的额度池 —— 断卡额度不会被日常推送吃掉。
+        int deducted = userPushQuotaMapper.decrement(raised.receiverId(), raised.template().getKey());
         if (deducted == 0) {
-            log.info("额度不足，事件留在站内 eventId={}", raised.eventId());
+            log.info("额度不足，事件留在站内 eventId={} receiver={} template={}",
+                    raised.eventId(), raised.receiverId(), raised.template().getKey());
             writeLog(raised.eventId(), null, PushResult.SKIPPED_NO_QUOTA, null);
             return;
         }
@@ -70,7 +72,7 @@ public class NotifyService {
         // 真正尝试过的才记模板 id；额度不足 / 没 openid 的跳过没有用模板
         boolean attempted = outcome.result() == PushResult.SUCCESS || outcome.result() == PushResult.FAILED;
         writeLog(raised.eventId(),
-                attempted ? appProperties.getWechat().template(PushTemplate.DAILY).getTemplateId() : null,
+                attempted ? appProperties.getWechat().template(raised.template()).getTemplateId() : null,
                 outcome.result(), outcome.errorCode());
     }
 
@@ -78,7 +80,7 @@ public class NotifyService {
      * 组装模板并发送。
      */
     private PushOutcome send(EventRaised raised) {
-        SysUser receiver = sysUserMapper.selectById(raised.supervisorId());
+        SysUser receiver = sysUserMapper.selectById(raised.receiverId());
         if (receiver == null || receiver.getOpenid() == null || receiver.getOpenid().isBlank()) {
             log.warn("接收方没有 openid，放弃推送 eventId={}", raised.eventId());
             return new PushOutcome(PushResult.SKIPPED_NO_OPENID, null);
@@ -86,7 +88,7 @@ public class NotifyService {
         SysUser sender = sysUserMapper.selectById(raised.supervisedId());
         Goal goal = goalMapper.selectById(raised.goalId());
 
-        AppProperties.Subscribe config = appProperties.getWechat().template(PushTemplate.DAILY);
+        AppProperties.Subscribe config = appProperties.getWechat().template(raised.template());
         int maxLength = config.getMaxFieldLength();
 
         try {
@@ -112,7 +114,8 @@ public class NotifyService {
 
             // 打卡心得【不】进模板：超长触发 47003、含敏感词触发 45168，都是用户内容，防不住
             wxMaService.getMsgService().sendSubscribeMsg(message);
-            log.info("订阅消息推送成功 eventId={} receiver={}", raised.eventId(), raised.supervisorId());
+            log.info("订阅消息推送成功 eventId={} receiver={} template={}",
+                    raised.eventId(), raised.receiverId(), raised.template().getKey());
             return new PushOutcome(PushResult.SUCCESS, null);
         } catch (WxErrorException ex) {
             int errorCode = ex.getError().getErrorCode();

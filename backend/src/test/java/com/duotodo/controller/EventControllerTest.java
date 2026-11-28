@@ -164,14 +164,14 @@ class EventControllerTest extends AbstractControllerTest {
         mockMvc.perform(post("/api/v1/events/300/interactions")
                         .header("Authorization", "Bearer good-token")
                         .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
-                        .content("{\"content\":\"厉害\",\"granted\":true}"))
+                        .content("{\"content\":\"厉害\",\"grantedDaily\":true}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.confirmed").value(true))
                 .andExpect(jsonPath("$.data.remainingCount").value(2));
     }
 
     @Test
-    @DisplayName("评论并确认：缺少 granted → 40001")
+    @DisplayName("评论并确认：缺少 grantedDaily → 40001")
     void interactRequiresGranted() throws Exception {
         mockMvc.perform(post("/api/v1/events/300/interactions")
                         .header("Authorization", "Bearer good-token")

@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.duotodo.common.BusinessException;
 import com.duotodo.common.ErrorCode;
 import com.duotodo.common.PageResult;
+import com.duotodo.common.PushTemplate;
 import com.duotodo.dto.CommentView;
 import com.duotodo.dto.EventDetailView;
 import com.duotodo.dto.EventSummaryView;
@@ -15,14 +16,13 @@ import com.duotodo.entity.Completion;
 import com.duotodo.entity.Event;
 import com.duotodo.entity.EventType;
 import com.duotodo.entity.Goal;
-import com.duotodo.entity.Relation;
 import com.duotodo.entity.SysUser;
 import com.duotodo.mapper.CommentMapper;
 import com.duotodo.mapper.CompletionMapper;
 import com.duotodo.mapper.EventMapper;
 import com.duotodo.mapper.GoalMapper;
-import com.duotodo.mapper.RelationMapper;
 import com.duotodo.mapper.SysUserMapper;
+import com.duotodo.mapper.UserPushQuotaMapper;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Collections;
@@ -46,7 +46,7 @@ public class EventService {
     private final GoalMapper goalMapper;
     private final CompletionMapper completionMapper;
     private final CommentMapper commentMapper;
-    private final RelationMapper relationMapper;
+    private final UserPushQuotaMapper userPushQuotaMapper;
     private final SysUserMapper sysUserMapper;
     private final EventLookups lookups;
     private final Clock clock;
@@ -147,7 +147,7 @@ public class EventService {
      * <ul>
      *   <li>写一条评论（内容为空就只评论不写）—— 评论是**流水**，同一事件下可以留多条</li>
      *   <li>把事件标成「已处理」（{@code confirmed_at}）—— 评论/确认都算处理过</li>
-     *   <li>额度 +1 **只在真的授权时**（{@code granted=true}）</li>
+     *   <li>额度 +1 **只在真的授权时**（{@code grantedDaily=true}）</li>
      * </ul>
      *
      * <p>为什么「处理完」和「额度」要拆开：微信一次性订阅必须用户授权，
@@ -158,7 +158,7 @@ public class EventService {
      * 用 {@code AND confirmed_at IS NULL} 的条件更新保证，不靠先查后写。
      */
     @Transactional(rollbackFor = Exception.class)
-    public InteractionResult interact(Long userId, Long eventId, String content, boolean granted) {
+    public InteractionResult interact(Long userId, Long eventId, String content, boolean grantedDaily) {
         Event event = requireSupervisorEvent(userId, eventId);
         LocalDateTime now = LocalDateTime.now(clock);
 
@@ -182,9 +182,9 @@ public class EventService {
         boolean handled = !resolvedMissed && eventMapper.confirmIfNotConfirmed(eventId, now) > 0;
 
         boolean confirmed = false;
-        if (handled && granted) {
-            // 真的拿到了订阅授权 → 授予订阅方一次额度
-            relationMapper.incrementQuota(event.getSupervisedId(), event.getSupervisorId());
+        if (handled && grantedDaily) {
+            // 真的拿到了订阅授权 → 给确认者（监督者）自己的 daily 额度 +1
+            userPushQuotaMapper.increment(event.getSupervisorId(), PushTemplate.DAILY.getKey());
             confirmed = true;
         }
 
@@ -200,8 +200,7 @@ public class EventService {
      * 被监督者收到的「对方回应」在 {@link FeedbackService} —— 视角和收件箱相反，不混在这里。
      */
     private Integer currentQuota(Event event) {
-        Relation relation = relationMapper.selectByPair(event.getSupervisedId(), event.getSupervisorId());
-        return relation == null ? null : relation.getRemainingCount();
+        return userPushQuotaMapper.countOrZero(event.getSupervisorId(), PushTemplate.DAILY);
     }
 
     private boolean isGoalCompleted(Long goalId) {

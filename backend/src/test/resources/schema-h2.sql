@@ -141,3 +141,12 @@ CREATE TABLE `goal_note` (
   `read_at`    DATETIME     NULL,
   CONSTRAINT `fk_note_goal` FOREIGN KEY (`goal_id`) REFERENCES `goal` (`id`)
 );
+
+CREATE TABLE `user_push_quota` (
+  `user_id`         BIGINT      NOT NULL,
+  `template_id`     VARCHAR(32) NOT NULL,
+  `remaining_count` INT         NOT NULL DEFAULT 0,
+  `updated_at`      DATETIME    NOT NULL,
+  PRIMARY KEY (`user_id`, `template_id`),
+  CONSTRAINT `fk_quota_user` FOREIGN KEY (`user_id`) REFERENCES `sys_user` (`id`)
+);

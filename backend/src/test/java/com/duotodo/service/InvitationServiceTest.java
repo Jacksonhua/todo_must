@@ -15,6 +15,7 @@ import com.duotodo.entity.Invitation;
 import com.duotodo.entity.SysUser;
 import com.duotodo.mapper.InvitationMapper;
 import com.duotodo.mapper.SysUserMapper;
+import com.duotodo.mapper.UserPushQuotaMapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -45,6 +46,9 @@ class InvitationServiceTest {
     private SysUserMapper sysUserMapper;
 
     @Mock
+    private UserPushQuotaMapper userPushQuotaMapper;
+
+    @Mock
     private InvitationCodeGenerator codeGenerator;
 
     private InvitationService invitationService;
@@ -54,7 +58,7 @@ class InvitationServiceTest {
         AppProperties appProperties = new AppProperties();
         appProperties.getInvite().setExpireDays(7);
         Clock fixed = Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
-        invitationService = new InvitationService(invitationMapper, sysUserMapper, codeGenerator,
+        invitationService = new InvitationService(invitationMapper, sysUserMapper, userPushQuotaMapper, codeGenerator,
                 new AvatarUrlResolver(), new ObjectMapper(), appProperties, fixed);
         when(codeGenerator.generate()).thenReturn(CODE);
     }
@@ -62,7 +66,7 @@ class InvitationServiceTest {
     @Test
     @DisplayName("生成邀请码：写入目标与有效期")
     void createStoresGoalAndExpiry() {
-        InvitationCodeView view = invitationService.create(7L, "背单词", List.of());
+        InvitationCodeView view = invitationService.create(7L, "背单词", List.of(), false, false);
 
         assertThat(view.code()).isEqualTo(CODE);
         assertThat(view.goalTitle()).isEqualTo("背单词");
@@ -82,7 +86,7 @@ class InvitationServiceTest {
         when(invitationMapper.insert(any(Invitation.class))).thenReturn(1);
 
         invitationService.create(7L, "背单词", List.of(
-                new com.duotodo.dto.GoalItemRequest(null, "听力", false, true, true)));
+                new com.duotodo.dto.GoalItemRequest(null, "听力", false, true, true)), false, false);
 
         ArgumentCaptor<Invitation> captor = ArgumentCaptor.forClass(Invitation.class);
         org.mockito.Mockito.verify(invitationMapper).insert(captor.capture());
@@ -119,7 +123,7 @@ class InvitationServiceTest {
                 .thenThrow(new DuplicateKeyException("dup"))
                 .thenReturn(1);
 
-        InvitationCodeView view = invitationService.create(7L, "背单词", List.of());
+        InvitationCodeView view = invitationService.create(7L, "背单词", List.of(), false, false);
 
         assertThat(view.code()).isEqualTo(CODE);
         org.mockito.Mockito.verify(invitationMapper, org.mockito.Mockito.times(2)).insert(any(Invitation.class));

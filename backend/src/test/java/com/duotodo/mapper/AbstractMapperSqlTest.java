@@ -52,10 +52,14 @@ abstract class AbstractMapperSqlTest {
     @Autowired
     protected CompletionMapper completionMapper;
 
+    @Autowired
+    protected UserPushQuotaMapper userPushQuotaMapper;
+
     @BeforeEach
     void cleanDatabase() {
         // 按外键依赖倒序删，不然 H2 会拦
         jdbc.update("DELETE FROM `push_log`");
+        jdbc.update("DELETE FROM `user_push_quota`");
         jdbc.update("DELETE FROM `comment`");
         jdbc.update("DELETE FROM `goal_note`");
         jdbc.update("DELETE FROM `goal_item`");

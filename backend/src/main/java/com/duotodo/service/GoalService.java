@@ -3,6 +3,7 @@ package com.duotodo.service;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.duotodo.common.BusinessException;
 import com.duotodo.common.ErrorCode;
+import com.duotodo.common.PushTemplate;
 import com.duotodo.domain.DueDatePolicy;
 import com.duotodo.domain.EventRaised;
 import com.duotodo.dto.CompleteGoalView;
@@ -123,7 +124,8 @@ public class GoalService {
 
         // 在事务里发布，由监听器在【事务提交后】推送 —— 不能推了却回滚
         eventPublisher.publishEvent(new EventRaised(event.getId(), goal.getSupervisedId(),
-                goal.getSupervisorId(), EventType.COMPLETED, goalId));
+                goal.getSupervisorId(), goal.getSupervisorId(), EventType.COMPLETED, goalId,
+                PushTemplate.DAILY));
 
         return new CompleteGoalView(completion.getId(), GoalView.from(next));
     }

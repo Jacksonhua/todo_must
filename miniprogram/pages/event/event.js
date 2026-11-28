@@ -148,12 +148,12 @@ Page({
     })
   },
 
-  doInteract: function (granted) {
+  doInteract: function (grantedDaily) {
     var self = this
     request
       .post('/api/v1/events/' + this.data.eventId + '/interactions', {
         content: this.data.content.trim(),
-        granted: granted
+        grantedDaily: !!grantedDaily
       })
       .then(function (data) {
         self.setData({ content: '', submitting: false })

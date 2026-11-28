@@ -12,6 +12,7 @@ import cn.binarywang.wx.miniapp.api.WxMaService;
 import cn.binarywang.wx.miniapp.bean.WxMaSubscribeMessage;
 import com.duotodo.common.AppProperties;
 import com.duotodo.common.PushTemplate;
+
 import com.duotodo.domain.EventRaised;
 import com.duotodo.entity.EventType;
 import com.duotodo.entity.Goal;
@@ -21,7 +22,7 @@ import com.duotodo.entity.SysUser;
 import com.duotodo.mapper.EventMapper;
 import com.duotodo.mapper.GoalMapper;
 import com.duotodo.mapper.PushLogMapper;
-import com.duotodo.mapper.RelationMapper;
+import com.duotodo.mapper.UserPushQuotaMapper;
 import com.duotodo.mapper.SysUserMapper;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -48,7 +49,7 @@ class NotifyServiceTest {
     private static final Long GOAL_ID = 100L;
 
     @Mock
-    private RelationMapper relationMapper;
+    private UserPushQuotaMapper userPushQuotaMapper;
 
     @Mock
     private EventMapper eventMapper;
@@ -77,7 +78,7 @@ class NotifyServiceTest {
         daily.setTemplateId("template-1");
         appProperties.getWechat().getTemplates().put(PushTemplate.DAILY.getKey(), daily);
         Clock fixed = Clock.fixed(LocalDateTime.of(2026, 11, 14, 10, 0).toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
-        notifyService = new NotifyService(relationMapper, eventMapper, sysUserMapper, goalMapper,
+        notifyService = new NotifyService(userPushQuotaMapper, eventMapper, sysUserMapper, goalMapper,
                 pushLogMapper, wxMaService, appProperties, fixed);
 
         when(wxMaService.getMsgService()).thenReturn(wxMaMsgService);
@@ -89,7 +90,7 @@ class NotifyServiceTest {
     @Test
     @DisplayName("额度充足且发送成功：标记已推送")
     void pushMarksPushed() throws WxErrorException {
-        when(relationMapper.decrementQuota(SUPERVISED_ID, SUPERVISOR_ID)).thenReturn(1);
+        when(userPushQuotaMapper.decrement(SUPERVISOR_ID, PushTemplate.DAILY.getKey())).thenReturn(1);
 
         notifyService.push(raised());
 
@@ -106,7 +107,7 @@ class NotifyServiceTest {
     @Test
     @DisplayName("额度不足：不发送、不标记，事件留在站内")
     void pushSkippedWhenNoQuota() throws WxErrorException {
-        when(relationMapper.decrementQuota(SUPERVISED_ID, SUPERVISOR_ID)).thenReturn(0);
+        when(userPushQuotaMapper.decrement(SUPERVISOR_ID, PushTemplate.DAILY.getKey())).thenReturn(0);
 
         notifyService.push(raised());
 
@@ -121,7 +122,7 @@ class NotifyServiceTest {
     @Test
     @DisplayName("发送失败：额度已扣不回补，但不标记已推送")
     void pushFailureKeepsQuotaSpent() throws WxErrorException {
-        when(relationMapper.decrementQuota(SUPERVISED_ID, SUPERVISOR_ID)).thenReturn(1);
+        when(userPushQuotaMapper.decrement(SUPERVISOR_ID, PushTemplate.DAILY.getKey())).thenReturn(1);
         doThrow(new WxErrorException(new WxError(43101, "用户未订阅"))).when(wxMaMsgService)
                 .sendSubscribeMsg(any(WxMaSubscribeMessage.class));
 
@@ -129,7 +130,7 @@ class NotifyServiceTest {
 
         verify(eventMapper, never()).markPushed(any());
         // 额度已经扣掉了，且**不回补** —— 这是 ADR-0003 的核心
-        verify(relationMapper).decrementQuota(SUPERVISED_ID, SUPERVISOR_ID);
+        verify(userPushQuotaMapper).decrement(SUPERVISOR_ID, PushTemplate.DAILY.getKey());
 
         PushLog log = capturedLog();
         assertThat(log.getResult()).isEqualTo(PushResult.FAILED);
@@ -139,7 +140,7 @@ class NotifyServiceTest {
     @Test
     @DisplayName("运行时异常（超时 / SDK 内部错误）：也写一行 FAILED，额度不回补")
     void pushRuntimeFailureWritesFailedLog() throws WxErrorException {
-        when(relationMapper.decrementQuota(SUPERVISED_ID, SUPERVISOR_ID)).thenReturn(1);
+        when(userPushQuotaMapper.decrement(SUPERVISOR_ID, PushTemplate.DAILY.getKey())).thenReturn(1);
         doThrow(new IllegalStateException("Read timed out")).when(wxMaMsgService)
                 .sendSubscribeMsg(any(WxMaSubscribeMessage.class));
 
@@ -147,7 +148,7 @@ class NotifyServiceTest {
 
         verify(eventMapper, never()).markPushed(any());
         // 和业务错误一样：尝试过就扣，失败不回补（ADR-0003）
-        verify(relationMapper).decrementQuota(SUPERVISED_ID, SUPERVISOR_ID);
+        verify(userPushQuotaMapper).decrement(SUPERVISOR_ID, PushTemplate.DAILY.getKey());
 
         PushLog log = capturedLog();
         assertThat(log.getResult()).isEqualTo(PushResult.FAILED);
@@ -160,7 +161,7 @@ class NotifyServiceTest {
     @Test
     @DisplayName("接收方没有 openid：不发送")
     void pushSkippedWithoutOpenid() throws WxErrorException {
-        when(relationMapper.decrementQuota(SUPERVISED_ID, SUPERVISOR_ID)).thenReturn(1);
+        when(userPushQuotaMapper.decrement(SUPERVISOR_ID, PushTemplate.DAILY.getKey())).thenReturn(1);
         when(sysUserMapper.selectById(SUPERVISOR_ID)).thenReturn(user(SUPERVISOR_ID, "小明", ""));
 
         notifyService.push(raised());
@@ -173,7 +174,7 @@ class NotifyServiceTest {
     @Test
     @DisplayName("推送日志写失败：不影响已经成功的推送")
     void pushLogFailureDoesNotBreakPush() throws WxErrorException {
-        when(relationMapper.decrementQuota(SUPERVISED_ID, SUPERVISOR_ID)).thenReturn(1);
+        when(userPushQuotaMapper.decrement(SUPERVISOR_ID, PushTemplate.DAILY.getKey())).thenReturn(1);
         doThrow(new RuntimeException("db down")).when(pushLogMapper).insert(any(PushLog.class));
 
         notifyService.push(raised());
@@ -185,7 +186,7 @@ class NotifyServiceTest {
     @Test
     @DisplayName("模板：昵称与标题都截断到 20 字，心得不进模板")
     void templateFieldsAreTruncated() throws WxErrorException {
-        when(relationMapper.decrementQuota(SUPERVISED_ID, SUPERVISOR_ID)).thenReturn(1);
+        when(userPushQuotaMapper.decrement(SUPERVISOR_ID, PushTemplate.DAILY.getKey())).thenReturn(1);
         when(sysUserMapper.selectById(SUPERVISED_ID))
                 .thenReturn(user(SUPERVISED_ID, "很长的昵称很长的昵称很长的昵称很长的昵称很长的昵称", "o-sender"));
         when(goalMapper.selectById(GOAL_ID)).thenReturn(goal("很长的目标标题很长的目标标题很长的目标标题"));
@@ -212,7 +213,8 @@ class NotifyServiceTest {
     }
 
     private EventRaised raised() {
-        return new EventRaised(EVENT_ID, SUPERVISED_ID, SUPERVISOR_ID, EventType.COMPLETED, GOAL_ID);
+        return new EventRaised(EVENT_ID, SUPERVISED_ID, SUPERVISOR_ID, SUPERVISOR_ID,
+                EventType.COMPLETED, GOAL_ID, PushTemplate.DAILY);
     }
 
     private PushLog capturedLog() {

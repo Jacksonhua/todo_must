@@ -104,6 +104,6 @@ public class EventController {
                                          @Valid @RequestBody InteractionRequest request,
                                          @AuthenticationPrincipal LoginUser user) {
         return R.ok(eventService.interact(user.userId(), eventId, request.content(),
-                Boolean.TRUE.equals(request.granted())));
+                Boolean.TRUE.equals(request.grantedDaily())));
     }
 }

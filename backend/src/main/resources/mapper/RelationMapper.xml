@@ -76,6 +76,23 @@
     WHERE `supervisor_id` = #{supervisorId} AND `status` = #{activeStatus}
   </select>
 
+  <select id="selectAllActive" resultMap="relationResult">
+    SELECT <include refid="columns"/>
+    FROM `relation`
+    WHERE `status` = 1
+  </select>
+
+  <!-- 结算：带条件的 UPDATE 保证同一天只结一次 -->
+  <update id="recordSettlement">
+    UPDATE `relation`
+    SET `streak_count` = #{streakCount},
+        `consecutive_postpones` = #{consecutivePostpones},
+        `last_settled_on` = #{settledOn},
+        `updated_at` = NOW()
+    WHERE `id` = #{id}
+      AND (`last_settled_on` IS NULL OR `last_settled_on` &lt; #{settledOn})
+  </update>
+
   <!-- 解散：只改状态。额度是用户自己的，按用户 + 模板记，不动（ADR-0006） -->
   <update id="dissolve">
     UPDATE `relation`

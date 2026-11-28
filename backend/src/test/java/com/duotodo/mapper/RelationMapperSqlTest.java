@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.duotodo.entity.Relation;
 import com.duotodo.entity.RelationStatus;
+import java.time.LocalDate;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -90,6 +91,24 @@ class RelationMapperSqlTest extends AbstractMapperSqlTest {
         assertThat(relationMapper.selectByPair(supervisedId, supervisorId, RelationStatus.ACTIVE)).isNull();
         Relation loaded = relationMapper.selectLatestByPair(supervisedId, supervisorId);
         assertThat(loaded.getStatus()).isEqualTo(RelationStatus.DISSOLVED);
+    }
+
+    @Test
+    @DisplayName("结算：写一次成功，同一天再写改不到行（幂等）")
+    void recordSettlementIsIdempotent() {
+        long supervisedId = user("小A");
+        long supervisorId = user("小B");
+        long relationId = relation(supervisedId, supervisorId, 0);
+        LocalDate day = LocalDate.of(2026, 11, 14);
+
+        assertThat(relationMapper.recordSettlement(relationId, 3, 0, day)).isEqualTo(1);
+        // 同一天再跑一次：条件更新打不中，返回 0
+        assertThat(relationMapper.recordSettlement(relationId, 9, 9, day)).isZero();
+
+        Relation loaded = relationMapper.selectLatestByPair(supervisedId, supervisorId);
+        assertThat(loaded.getStreakCount()).isEqualTo(3);
+        assertThat(loaded.getConsecutivePostpones()).isZero();
+        assertThat(loaded.getLastSettledOn()).isEqualTo(day);
     }
 
     private Relation newRelation(long supervisedId, long supervisorId) {

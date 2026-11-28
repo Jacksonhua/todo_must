@@ -58,6 +58,20 @@ public interface RelationMapper {
     List<Relation> selectBySupervisorId(@Param("supervisorId") Long supervisorId,
                                         @Param("activeStatus") RelationStatus activeStatus);
 
+    /** 所有进行中的关系 —— 结算任务的入口。 */
+    List<Relation> selectAllActive();
+
+    /**
+     * 记一次结算：连胜、连续推迟、结算日一起写。
+     *
+     * <p>{@code AND (last_settled_on IS NULL OR last_settled_on < settledOn)} 是幂等的关键：
+     * 同一天跑第二次改不到任何行，返回 0。
+     */
+    int recordSettlement(@Param("id") Long id,
+                         @Param("streakCount") int streakCount,
+                         @Param("consecutivePostpones") int consecutivePostpones,
+                         @Param("settledOn") java.time.LocalDate settledOn);
+
     /**
      * 解散关系：只改状态，**不动额度**（额度是用户自己的微信授权，见 ADR-0006）。
      */

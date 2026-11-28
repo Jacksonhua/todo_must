@@ -59,6 +59,15 @@
       AND NOT (e.`type` = #{notCompletedType} AND g.`completed_at` IS NOT NULL)
   </select>
 
+  <select id="selectConfirmedAt" resultType="java.time.LocalDateTime">
+    SELECT `confirmed_at`
+    FROM `event`
+    WHERE `goal_id` = #{goalId}
+      AND `type` = #{type}
+      AND `receiver_id` = #{receiverId}
+    LIMIT 1
+  </select>
+
   <!-- 被监督者那边：监督者回应过、而我还没读的 -->
   <select id="countFeedbackUnread" resultType="int">
     SELECT COUNT(*)

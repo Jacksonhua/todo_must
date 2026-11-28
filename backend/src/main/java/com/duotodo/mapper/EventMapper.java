@@ -64,6 +64,15 @@ public interface EventMapper extends BaseMapper<Event> {
                      @Param("postponedType") int postponedType);
 
     /**
+     * 这条目标的某类事件，发给某个收件人的那条，是什么时候被确认的。
+     *
+     * <p>结算判定用：监督者 23:59 前确认了才算履约。
+     */
+    LocalDateTime selectConfirmedAt(@Param("goalId") Long goalId,
+                                    @Param("type") int type,
+                                    @Param("receiverId") Long receiverId);
+
+    /**
      * 我作为被监督者**还没读**的「对方回应」数。
      */
     int countFeedbackUnread(@Param("supervisedId") Long supervisedId);

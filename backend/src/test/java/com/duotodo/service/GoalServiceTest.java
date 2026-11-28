@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 import com.duotodo.common.BusinessException;
 import com.duotodo.common.ErrorCode;
 import com.duotodo.dto.CompleteGoalView;
+import com.duotodo.dto.GoalDetailView;
 import com.duotodo.dto.GoalView;
 import com.duotodo.entity.Completion;
 import com.duotodo.entity.Event;
@@ -419,6 +420,21 @@ class GoalServiceTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).getErrorCode())
                 .isEqualTo(ErrorCode.GOAL_ALREADY_COMPLETED);
+    }
+
+    @Test
+    @DisplayName("目标详情带上「连续推迟几次」—— 前端据此弹第 2 次确认")
+    void detailCarriesConsecutivePostpones() {
+        when(goalMapper.selectById(100L)).thenReturn(activeGoal());
+        when(goalItemService.list(100L)).thenReturn(List.of());
+        Relation relation = new Relation();
+        relation.setConsecutivePostpones(1);
+        when(relationMapper.selectByPair(SUPERVISED_ID, SUPERVISOR_ID, RelationStatus.ACTIVE))
+                .thenReturn(relation);
+
+        GoalDetailView detail = goalService.detail(SUPERVISED_ID, 100L);
+
+        assertThat(detail.consecutivePostpones()).isEqualTo(1);
     }
 
     // ---------- 改期 ----------

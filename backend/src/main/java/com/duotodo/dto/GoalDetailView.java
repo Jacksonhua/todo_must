@@ -29,7 +29,8 @@ import java.util.List;
 public record GoalDetailView(Long id, Long supervisedId, Long supervisorId, String title,
                               LocalDate dueDate, GoalStatus status, LocalDateTime completedAt,
                               boolean canCheckIn, boolean canEditItems, boolean canTickItems,
-                              List<GoalItemView> items, int itemTotal, int itemDone) {
+                              List<GoalItemView> items, int itemTotal, int itemDone,
+                              Integer consecutivePostpones) {
 
     /**
      * @param viewerId      看这条目标的用户
@@ -37,7 +38,7 @@ public record GoalDetailView(Long id, Long supervisedId, Long supervisorId, Stri
      * @param checkable     已到期且还没完成（只跟目标状态有关，跟人无关）
      */
     public static GoalDetailView of(Goal goal, Long viewerId, List<GoalItemView> items,
-                                     boolean checkable) {
+                                     boolean checkable, Integer consecutivePostpones) {
         boolean owner = goal.getSupervisedId().equals(viewerId);
         boolean active = goal.getStatus() == GoalStatus.ACTIVE;
         int done = (int) items.stream().filter(GoalItemView::done).count();
@@ -54,6 +55,7 @@ public record GoalDetailView(Long id, Long supervisedId, Long supervisorId, Stri
                 owner && active && checkable,
                 items,
                 items.size(),
-                done);
+                done,
+                consecutivePostpones == null ? 0 : consecutivePostpones);
     }
 }

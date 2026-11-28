@@ -132,6 +132,71 @@ test('改期页：提交只带标题，不带日期', function () {
   })
 })
 
+test('改期页：连续第 2 次推迟先弹确认，确认后才提交', function () {
+  const requests = []
+  const state = helpers.stubWx(function (options) {
+    requests.push(options)
+    if (options.method === 'GET') {
+      options.success({ data: { code: 0, data: { consecutivePostpones: 1 } } })
+      return
+    }
+    options.success({ data: { code: 0, data: {} } })
+  })
+  const page = helpers.instantiate(helpers.loadPage('../pages/postpone/postpone.js'))
+  page.onLoad({ goalId: '100', title: '背单词' })
+
+  function posts() {
+    return requests.filter(function (r) {
+      return r.method === 'POST'
+    })
+  }
+
+  return Promise.resolve()
+    .then(function () {
+      return Promise.resolve()
+    })
+    .then(function () {
+      page.onSubmit()
+
+      // 弹了确认，还没提交
+      assertEqual(state.modal.title, '今天会算缺卡')
+      assertEqual(posts().length, 0)
+
+      state.modal.success({ confirm: true })
+      return Promise.resolve()
+    })
+    .then(function () {
+      assertEqual(posts().length, 1)
+    })
+})
+
+test('改期页：确认框点「再想想」→ 不提交', function () {
+  const requests = []
+  const state = helpers.stubWx(function (options) {
+    requests.push(options)
+    if (options.method === 'GET') {
+      options.success({ data: { code: 0, data: { consecutivePostpones: 2 } } })
+      return
+    }
+    options.success({ data: { code: 0, data: {} } })
+  })
+  const page = helpers.instantiate(helpers.loadPage('../pages/postpone/postpone.js'))
+  page.onLoad({ goalId: '100', title: '背单词' })
+
+  return Promise.resolve()
+    .then(function () {
+      return Promise.resolve()
+    })
+    .then(function () {
+      page.onSubmit()
+      state.modal.success({ confirm: false })
+
+      assertEqual(requests.filter(function (r) {
+        return r.method === 'POST'
+      }).length, 0)
+    })
+})
+
 test('改期页：标题留空 → 传空串（后端会沿用旧标题）', function () {
   const state = helpers.stubWx(function (options) {
     options.success({ data: { code: 0, data: {} } })

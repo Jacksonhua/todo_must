@@ -98,6 +98,7 @@ GET    /relations/{supervisedId}/{supervisorId}/current
 GET    /goals/{goalId}
   // 目标详情（首页卡片点进来的页面）。段内双方都能看。
   → data: { id, supervisedId, supervisorId, title, dueDate, status, completedAt,
+  // consecutivePostpones：这条关系已经连续推迟几次；>=1 表示再推就是第 2 次（当天算缺卡）
             canCheckIn, canEditItems, canTickItems,
             items: [ { id, title, important, urgent, repeatDaily, done } ],
             itemTotal, itemDone }

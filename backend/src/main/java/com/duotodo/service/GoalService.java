@@ -264,7 +264,11 @@ public class GoalService {
         List<GoalItemView> items = goalItemService.list(goalId);
         boolean checkable = goal.getStatus() == GoalStatus.ACTIVE
                 && (goal.getDueDate() == null || !goal.getDueDate().isAfter(LocalDate.now(clock)));
-        return GoalDetailView.of(goal, userId, items, checkable);
+        // 再推一次就是连续第 2 次：前端要提前弹确认（当天会按缺卡结算）
+        Relation relation = relationMapper.selectByPair(
+                goal.getSupervisedId(), goal.getSupervisorId(), RelationStatus.ACTIVE);
+        Integer postpones = relation == null ? 0 : relation.getConsecutivePostpones();
+        return GoalDetailView.of(goal, userId, items, checkable, postpones);
     }
 
     /**

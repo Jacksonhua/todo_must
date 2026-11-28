@@ -21,6 +21,25 @@ Page({
       newTitle: title,
       tomorrowText: format.dayLabel(format.plusDays(format.todayKey(), 1))
     })
+    this.loadRelationState()
+  },
+
+  /**
+   * 取当前目标的详情，只为拿到「已经连续推迟几次」。
+   *
+   * <p>失败就当 0：拿不到这个数也不该让用户改不了期。
+   */
+  loadRelationState: function () {
+    var self = this
+    if (!this.data.goalId) {
+      return
+    }
+    request
+      .get('/api/v1/goals/' + this.data.goalId)
+      .then(function (data) {
+        self.setData({ consecutivePostpones: (data && data.consecutivePostpones) || 0 })
+      })
+      .catch(function () {})
   },
 
   onTitleInput: function (e) {
@@ -43,20 +62,38 @@ Page({
   },
 
   onSubmit: function () {
-    var self = this
-
     if (!this.data.goalId) {
       return
     }
     if (this.data.submitting) {
       return
     }
+    // 连续第 2 次推迟当天会算缺卡 —— 必须先说清楚，再让他自己决定
+    if (this.data.consecutivePostpones >= 1) {
+      var self = this
+      wx.showModal({
+        title: '今天会算缺卡',
+        content: '这是连续第二次推迟。今天的豁免会被用掉，没有豁免就断卡。',
+        confirmText: '仍然推迟',
+        cancelText: '再想想',
+        success: function (res) {
+          if (res.confirm) {
+            self.submit()
+          }
+        }
+      })
+      return
+    }
+    this.submit()
+  },
+
+  submit: function () {
+    var self = this
     this.setData({ submitting: true })
 
     request
       .post('/api/v1/goals/' + this.data.goalId + '/postpone', {
-        newDueDate: this.data.newDueDate,
-        // 空字符串 = 沿用原来的标题（后端会这么处理）
+        // 不再传日期：新到期日 = 今天 + 1，由服务端算
         title: this.data.newTitle.trim()
       })
       .then(function () {

@@ -1744,7 +1744,7 @@ H2 新增 `push_log` 落库/枚举映射；清理顺序补了 `push_log`）。
 
 ---
 
-### ☐ T-055 `push_log` 全量留痕：运行时异常也写一行
+### ☑ T-055 `push_log` 全量留痕：运行时异常也写一行
 
 **背景** `NotifyService.send` 现在只 catch `WxErrorException`；网络超时、SDK 运行时异常不写
 `push_log`，冒到 `EventPushListener` 只打日志。额度已经扣了、审计却是空的。
@@ -1767,6 +1767,10 @@ H2 新增 `push_log` 落库/枚举映射；清理顺序补了 `push_log`）。
 
 **要点** catch 顺序是 `WxErrorException` 在前、`RuntimeException` 在后；本地约定码写在
 `PushResult` 旁边的注释里，不要新造枚举值。
+
+> **已交付**（2026-11-28）：`send()` 补 `catch (RuntimeException)` → `FAILED`、`error_code` 留空。
+> 异常消息和堆栈**不进 warn**（微信 SDK 的异常可能带请求体，里面是 `openid`），降级到 debug。
+> 后端 293 个测试全绿，JaCoCo 门禁通过。
 
 ---
 

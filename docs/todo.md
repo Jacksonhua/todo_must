@@ -200,10 +200,10 @@
 - [ ] **`/uploads/**` 在白名单里** —— `<image src>` 带不了 `Authorization` 头，只能放行。
       文件名是 UUID 猜不出来，但这仍是"知道 URL 就能看图"的设计，敏感图不能这么放
 
-- [ ] **推送失败要全量留痕** —— `NotifyService.send` 目前只 catch `WxErrorException`；
+- [x] **推送失败要全量留痕** —— `NotifyService.send` 原来只 catch `WxErrorException`；
       网络超时 / SDK 运行时异常不会写 `push_log`，会冒到 `EventPushListener` 只打日志。
-      要求：所有失败（含运行时异常）都写一行 `FAILED`（`error_code` 可为空或约定本地码），
-      额度不回补。站内事件照常保留，用户无感。（已拆为 `T-055`）
+      已由 `T-055` 修掉：所有失败（含运行时异常）都写一行 `FAILED`，`error_code` 为空，
+      额度不回补；站内事件照常保留，用户无感。
 
 ---
 

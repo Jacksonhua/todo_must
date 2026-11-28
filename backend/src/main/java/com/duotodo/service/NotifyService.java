@@ -117,6 +117,17 @@ public class NotifyService {
             int errorCode = ex.getError().getErrorCode();
             log.warn("订阅消息推送失败 eventId={} errCode={}", raised.eventId(), errorCode);
             return new PushOutcome(PushResult.FAILED, errorCode);
+        } catch (RuntimeException ex) {
+            // 超时、SDK 内部错误、序列化失败：同样是「尝试过但没成功」，必须留一行 FAILED，
+            // 否则额度扣了、审计是空的。
+            //
+            // 异常消息和堆栈不进 warn —— 微信 SDK 的异常可能带着请求体（含 openid），
+            // 而 openid 不许进日志。详情降级到 debug。
+            log.warn("订阅消息推送异常 eventId={} errorType={}",
+                    raised.eventId(), ex.getClass().getSimpleName());
+            log.debug("订阅消息推送异常详情 eventId={}", raised.eventId(), ex);
+            // 没有微信错误码可记，留空而不是编一个本地码
+            return new PushOutcome(PushResult.FAILED, null);
         }
     }
 

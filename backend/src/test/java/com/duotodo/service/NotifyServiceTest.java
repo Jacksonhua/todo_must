@@ -134,6 +134,27 @@ class NotifyServiceTest {
     }
 
     @Test
+    @DisplayName("运行时异常（超时 / SDK 内部错误）：也写一行 FAILED，额度不回补")
+    void pushRuntimeFailureWritesFailedLog() throws WxErrorException {
+        when(relationMapper.decrementQuota(SUPERVISED_ID, SUPERVISOR_ID)).thenReturn(1);
+        doThrow(new IllegalStateException("Read timed out")).when(wxMaMsgService)
+                .sendSubscribeMsg(any(WxMaSubscribeMessage.class));
+
+        notifyService.push(raised());
+
+        verify(eventMapper, never()).markPushed(any());
+        // 和业务错误一样：尝试过就扣，失败不回补（ADR-0003）
+        verify(relationMapper).decrementQuota(SUPERVISED_ID, SUPERVISOR_ID);
+
+        PushLog log = capturedLog();
+        assertThat(log.getResult()).isEqualTo(PushResult.FAILED);
+        // 没有微信错误码可记，留空而不是编一个
+        assertThat(log.getErrorCode()).isNull();
+        // 真正尝试过，模板 id 要记下来
+        assertThat(log.getTemplateId()).isEqualTo("template-1");
+    }
+
+    @Test
     @DisplayName("接收方没有 openid：不发送")
     void pushSkippedWithoutOpenid() throws WxErrorException {
         when(relationMapper.decrementQuota(SUPERVISED_ID, SUPERVISOR_ID)).thenReturn(1);

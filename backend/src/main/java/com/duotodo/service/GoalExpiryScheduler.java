@@ -22,11 +22,12 @@ import org.springframework.stereotype.Service;
 /**
  * 到期检查。
  *
- * <p>到期日当天 21:00，还没完成的目标产生一次「未完成」事件 → 通知监督者。
+ * <p>到期日当天 21:00，还没完成的目标产生「未完成」事件 → **两个人各一条**：
+ * 监督者一条（去催/去评论），被监督者自己一条（该动手的是他）。
  * "你没完成"是这个产品**存在的理由**。
  *
- * <p>**幂等**：同一目标最多产生一次「未完成」事件，靠 {@code event.uk_goal_type} 兜底。
- * 任务重复执行、多实例部署都不会重复发事件。
+ * <p>**幂等**：同一个目标、同一个收件人最多产生一条「未完成」事件，
+ * 靠 {@code event.uk_goal_type_receiver} 兜底。任务重复执行、多实例部署都不会重复发事件。
  *
  * <p>**不加事务**：一条一条处理，每条自己提交。理由是
  * {@code INSERT ... ON DUPLICATE KEY UPDATE} 的 affected rows 在 Connector/J 下
@@ -57,24 +58,33 @@ public class GoalExpiryScheduler {
             return;
         }
         for (Goal goal : overdue) {
-            try {
-                raiseMissedEvent(goal);
-            } catch (DuplicateKeyException ex) {
-                // 已经生成过「未完成」事件了（任务重复执行 / 多实例）
-                log.debug("「未完成」事件已存在 goalId={}", goal.getId());
-            } catch (RuntimeException ex) {
-                // 一条出问题不能拖垮整批
-                log.error("生成「未完成」事件失败 goalId={}", goal.getId(), ex);
-            }
+            // 两个收件人：监督者 + 被监督者自己。必须**按行**兜异常 ——
+            // 监督者那行撞了唯一键，不能把被监督者那行一起跳过。
+            raiseIfAbsent(goal, goal.getSupervisorId());
+            raiseIfAbsent(goal, goal.getSupervisedId());
         }
     }
 
-    private void raiseMissedEvent(Goal goal) {
+    /**
+     * 给一个收件人写「未完成」。已经写过就跳过。
+     */
+    private void raiseIfAbsent(Goal goal, Long receiverId) {
+        try {
+            raiseMissedEvent(goal, receiverId);
+        } catch (DuplicateKeyException ex) {
+            // 这个收件人那一行已经生成过了（任务重复执行 / 多实例）
+            log.debug("「未完成」事件已存在 goalId={} receiver={}", goal.getId(), receiverId);
+        } catch (RuntimeException ex) {
+            // 一条出问题不能拖垮整批
+            log.error("生成「未完成」事件失败 goalId={} receiver={}", goal.getId(), receiverId, ex);
+        }
+    }
+
+    private void raiseMissedEvent(Goal goal, Long receiverId) {
         Event event = new Event();
         event.setSupervisedId(goal.getSupervisedId());
         event.setSupervisorId(goal.getSupervisorId());
-        // 21:00 的「未完成」先给监督者；T-061 再加一条给被监督者自己
-        event.setReceiverId(goal.getSupervisorId());
+        event.setReceiverId(receiverId);
         event.setType(EventType.NOT_COMPLETED);
         event.setGoalId(goal.getId());
         event.setPushed(false);
@@ -82,7 +92,7 @@ public class GoalExpiryScheduler {
 
         // 发布 → 事务提交后推送。这里没有事务，监听器的 fallbackExecution 会立即执行
         eventPublisher.publishEvent(new EventRaised(event.getId(), goal.getSupervisedId(),
-                goal.getSupervisorId(), goal.getSupervisorId(), EventType.NOT_COMPLETED, goal.getId(),
+                goal.getSupervisorId(), receiverId, EventType.NOT_COMPLETED, goal.getId(),
                 PushTemplate.DAILY));
     }
 }

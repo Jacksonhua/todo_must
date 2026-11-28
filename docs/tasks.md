@@ -1928,7 +1928,7 @@ H2 新增 `push_log` 落库/枚举映射；清理顺序补了 `push_log`）。
 
 ---
 
-### ☐ T-061 21:00 改成双向：提醒自己也提醒监督者
+### ☑ T-061 21:00 改成双向：提醒自己也提醒监督者
 
 **背景** 现在 21:00 只写一条给监督者。该动手的人是被监督者，却收不到任何提醒。
 
@@ -1949,6 +1949,12 @@ H2 新增 `push_log` 落库/枚举映射；清理顺序补了 `push_log`）。
 
 **要点** `GoalExpiryScheduler.raiseMissedEvent` 循环两次；`DuplicateKeyException` 要**按行**处理，
 不能让第一行冲突把第二行也跳过。
+
+> **已交付**（2026-11-28）：两个收件人各一行（监督者、被监督者自己），`raiseIfAbsent` 按行兜
+> `DuplicateKeyException` / `RuntimeException`，一行失败不影响另一行。被监督者那行天然
+> 不可确认（`receiverId != supervisorId`）。
+> 顺带给 `EventSummaryView` 加了 `actionable`：只有发给监督者的行才是「等我处理」，
+> 自提醒在收件箱里不带「待处理」标记。后端 309 个测试、前端 118 个测试全绿。
 
 ---
 

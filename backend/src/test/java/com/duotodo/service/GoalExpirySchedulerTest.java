@@ -68,16 +68,25 @@ class GoalExpirySchedulerTest {
         scheduler.markMissedGoals();
 
         ArgumentCaptor<Event> eventCaptor = ArgumentCaptor.forClass(Event.class);
-        verify(eventMapper).insert(eventCaptor.capture());
-        assertThat(eventCaptor.getValue().getType()).isEqualTo(EventType.NOT_COMPLETED);
-        assertThat(eventCaptor.getValue().getGoalId()).isEqualTo(100L);
-        assertThat(eventCaptor.getValue().getSupervisedId()).isEqualTo(SUPERVISED_ID);
-        assertThat(eventCaptor.getValue().getSupervisorId()).isEqualTo(SUPERVISOR_ID);
-        assertThat(eventCaptor.getValue().getPushed()).isFalse();
+        verify(eventMapper, times(2)).insert(eventCaptor.capture());
+        List<Event> events = eventCaptor.getAllValues();
+        // 监督者一行、被监督者自己一行
+        assertThat(events).extracting(Event::getReceiverId)
+                .containsExactly(SUPERVISOR_ID, SUPERVISED_ID);
+        assertThat(events).allSatisfy(event -> {
+            assertThat(event.getType()).isEqualTo(EventType.NOT_COMPLETED);
+            assertThat(event.getGoalId()).isEqualTo(100L);
+            assertThat(event.getSupervisedId()).isEqualTo(SUPERVISED_ID);
+            assertThat(event.getSupervisorId()).isEqualTo(SUPERVISOR_ID);
+            assertThat(event.getPushed()).isFalse();
+        });
 
         ArgumentCaptor<EventRaised> raisedCaptor = ArgumentCaptor.forClass(EventRaised.class);
-        verify(eventPublisher).publishEvent(raisedCaptor.capture());
-        assertThat(raisedCaptor.getValue().type()).isEqualTo(EventType.NOT_COMPLETED);
+        verify(eventPublisher, times(2)).publishEvent(raisedCaptor.capture());
+        assertThat(raisedCaptor.getAllValues()).extracting(EventRaised::receiverId)
+                .containsExactly(SUPERVISOR_ID, SUPERVISED_ID);
+        assertThat(raisedCaptor.getAllValues()).allSatisfy(raised ->
+                assertThat(raised.type()).isEqualTo(EventType.NOT_COMPLETED));
     }
 
     @Test
@@ -103,6 +112,27 @@ class GoalExpirySchedulerTest {
     }
 
     @Test
+    @DisplayName("监督者那行已存在：被监督者那行照样写（按行兜唯一键）")
+    void duplicateForOneReceiverDoesNotSkipTheOther() {
+        when(goalMapper.selectList(any())).thenReturn(List.of(activeGoal(100L)));
+        when(eventMapper.insert(any(Event.class)))
+                // 第一行（监督者）撞唯一键
+                .thenThrow(new DuplicateKeyException("uk_goal_type_receiver"))
+                // 第二行（被监督者）正常写入
+                .thenAnswer(invocation -> {
+                    invocation.<Event>getArgument(0).setId(302L);
+                    return 1;
+                });
+
+        scheduler.markMissedGoals();
+
+        ArgumentCaptor<Event> captor = ArgumentCaptor.forClass(Event.class);
+        verify(eventMapper, times(2)).insert(captor.capture());
+        assertThat(captor.getAllValues().get(1).getReceiverId()).isEqualTo(SUPERVISED_ID);
+        verify(eventPublisher, times(1)).publishEvent(any(EventRaised.class));
+    }
+
+    @Test
     @DisplayName("一条出问题不拖垮整批")
     void oneFailureDoesNotStopTheBatch() {
         when(goalMapper.selectList(any())).thenReturn(List.of(activeGoal(100L), activeGoal(101L)));
@@ -115,8 +145,9 @@ class GoalExpirySchedulerTest {
 
         scheduler.markMissedGoals();
 
-        verify(eventMapper, times(2)).insert(any(Event.class));
-        verify(eventPublisher, times(1)).publishEvent(any(EventRaised.class));
+        // 2 个目标 x 2 个收件人 = 4 次尝试，其中 1 次抛异常不影响其余 3 次
+        verify(eventMapper, times(4)).insert(any(Event.class));
+        verify(eventPublisher, times(3)).publishEvent(any(EventRaised.class));
     }
 
     private Goal activeGoal(Long id) {

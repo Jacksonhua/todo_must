@@ -194,7 +194,7 @@ class ConcurrencyIntegrationTest {
     // ---------- 幂等：定时任务 ----------
 
     @Test
-    @DisplayName("到期检查跑两次：同一条目标只产生一条「未完成」事件")
+    @DisplayName("到期检查跑两次：每个收件人只产生一条「未完成」事件")
     void expiryJobIsIdempotent() {
         Long supervisedId = createUser("A");
         Long supervisorId = createUser("B");
@@ -210,7 +210,12 @@ class ConcurrencyIntegrationTest {
         Integer missed = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM event WHERE goal_id = ? AND type = ?",
                 Integer.class, goalId, EventType.NOT_COMPLETED.getCode());
-        assertThat(missed).isEqualTo(1);
+        // 监督者一行、被监督者一行；跑两次也不会变成四条
+        assertThat(missed).isEqualTo(2);
+        Integer receivers = jdbcTemplate.queryForObject(
+                "SELECT COUNT(DISTINCT receiver_id) FROM event WHERE goal_id = ? AND type = ?",
+                Integer.class, goalId, EventType.NOT_COMPLETED.getCode());
+        assertThat(receivers).isEqualTo(2);
     }
 
     // ---------- 唯一约束 ----------

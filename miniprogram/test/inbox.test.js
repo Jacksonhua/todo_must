@@ -521,6 +521,47 @@ test('收件箱：看过了但没确认，仍然算待处理、仍然进角标',
   })
 })
 
+test('收件箱：发给被监督者的提醒是消息，不是待办', function () {
+  helpers.stubWx(function (options) {
+    if (options.url.indexOf('/api/v1/events/feedback') > 0) {
+      options.success({ data: { code: 0, data: [] } })
+      return
+    }
+    options.success({
+      data: {
+        code: 0,
+        data: {
+          total: 1,
+          list: [
+            {
+              id: 400,
+              type: 'INVITATION_ACCEPTED',
+              goalTitle: '背单词',
+              note: '',
+              createdAt: '2026-11-14T10:00:00',
+              readAt: null,
+              confirmedAt: null,
+              goalCompletedAt: '2026-11-14T10:00:00',
+              lateCompletion: false,
+              counterpartNickname: '小明',
+              receiverId: 7,
+              // 收件人不是我（监督者）→ 这条不需要我处理
+              actionable: false
+            }
+          ]
+        }
+      }
+    })
+  })
+  const page = helpers.instantiate(helpers.loadPage('../pages/inbox/inbox.js'))
+
+  return page.load().then(function () {
+    assertEqual(page.data.list[0].label, '接受了邀请')
+    assertEqual(page.data.list[0].pending, false)
+    assertEqual(page.data.list[0].counterpartNickname, '小明')
+  })
+})
+
 test('事件详情：键盘弹起时评论栏抬高，失焦落回', function () {
   helpers.stubWx(function () {})
   const page = helpers.instantiate(helpers.loadPage('../pages/event/event.js'))

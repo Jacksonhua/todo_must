@@ -284,7 +284,9 @@ public class EventService {
                             counterpart == null ? "" : counterpart.getAvatarUrl(),
                             goal == null ? null : goal.getCompletedAt(),
                             isLateCompletion(event, goal),
-                            event.getReceiverId());
+                            event.getReceiverId(),
+                            // 只有发给监督者的行才是「等我处理」；自提醒是消息
+                            Objects.equals(event.getReceiverId(), event.getSupervisorId()));
                 })
                 .toList();
     }

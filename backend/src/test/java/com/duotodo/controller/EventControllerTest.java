@@ -67,7 +67,7 @@ class EventControllerTest extends AbstractControllerTest {
         when(eventService.inbox(9L, true, 1, 20)).thenReturn(PageResult.of(
                 List.of(new EventSummaryView(300L, EventType.COMPLETED, "背单词", "好",
                         LocalDateTime.of(2026, 11, 14, 10, 0), null, null, "小红", "",
-                        LocalDateTime.of(2026, 11, 14, 10, 0), false, 9L)), 1, 1, 20));
+                        LocalDateTime.of(2026, 11, 14, 10, 0), false, 9L, true)), 1, 1, 20));
 
         mockMvc.perform(get("/api/v1/events").header("Authorization", "Bearer good-token"))
                 .andExpect(status().isOk())

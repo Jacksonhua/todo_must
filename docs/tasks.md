@@ -2060,7 +2060,7 @@ H2 新增 `push_log` 落库/枚举映射；清理顺序补了 `push_log`）。
 
 ---
 
-### ☐ T-065 重新建立 = 新代次
+### ☑ T-065 重新建立 = 新代次
 
 **背景** 断卡后重新接受邀请，应该是「新的一段」，不是复活旧的。
 
@@ -2080,6 +2080,11 @@ H2 新增 `push_log` 落库/枚举映射；清理顺序补了 `push_log`）。
 - 集成：并发接受邀请只产生一条 ACTIVE（`-Pintegration`，真 MySQL）
 
 **要点** `generation = MAX(generation) + 1` 用一条 SQL 算，不要先查后写（AGENTS §6）。
+
+> **已交付**（2026-11-28）：`nextGeneration` 是 `SELECT COALESCE(MAX(generation),0)+1`，
+> 并发算出同一个值时靠唯一键挡住（后者收到 409，不会再建第二段）；
+> 同一对已有 ACTIVE 时直接 42205。新代次连胜/连续推迟归零，送一张 7 天豁免
+> （`app.contract.immunity-days`）。后端 313 个测试、前端 118 个全绿。
 
 ---
 

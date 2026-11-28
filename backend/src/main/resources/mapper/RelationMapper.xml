@@ -50,6 +50,13 @@
       AND `status` = #{activeStatus}
   </select>
 
+  <!-- 下一段是第几代：没有历史就从 1 开始 -->
+  <select id="nextGeneration" resultType="int">
+    SELECT COALESCE(MAX(`generation`), 0) + 1
+    FROM `relation`
+    WHERE `supervised_id` = #{supervisedId} AND `supervisor_id` = #{supervisorId}
+  </select>
+
   <!-- 最新一代，不管状态：解散时要知道「已经是 BROKEN/DISSOLVED 了」而不是「不存在」 -->
   <select id="selectLatestByPair" resultMap="relationResult">
     SELECT <include refid="columns"/>

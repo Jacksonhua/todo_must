@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.duotodo.common.AppProperties;
 import com.duotodo.common.BusinessException;
 import com.duotodo.common.PushTemplate;
 import com.duotodo.domain.EventRaised;
@@ -90,13 +91,16 @@ class RelationServiceTest {
     @BeforeEach
     void setUp() {
         Clock fixed = Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
+        AppProperties appProperties = new AppProperties();
+        appProperties.getContract().setImmunityDays(7);
         relationService = new RelationService(invitationMapper, relationMapper, userPushQuotaMapper, goalMapper, completionMapper,
                 eventMapper, sysUserMapper, invitationService, goalService,
                 org.mockito.Mockito.mock(GoalItemService.class),
                 org.mockito.Mockito.mock(GoalNoteService.class),
-                new AvatarUrlResolver(), eventPublisher, fixed);
+                new AvatarUrlResolver(), appProperties, eventPublisher, fixed);
         when(invitationService.loadUsable(CODE)).thenReturn(invitation());
         when(invitationMapper.markUsed(CODE, SUPERVISOR_ID)).thenReturn(1);
+        when(relationMapper.nextGeneration(any(), any())).thenReturn(1);
         when(relationMapper.insert(any(Relation.class))).thenAnswer(invocation -> {
             invocation.<Relation>getArgument(0);
             return 1;
@@ -156,6 +160,38 @@ class RelationServiceTest {
         verify(eventPublisher).publishEvent(raisedCaptor.capture());
         assertThat(raisedCaptor.getValue().receiverId()).isEqualTo(SUPERVISED_ID);
         assertThat(raisedCaptor.getValue().template()).isEqualTo(PushTemplate.DAILY);
+    }
+
+    @Test
+    @DisplayName("断卡后重新接受：新代次 = 上一代 + 1，连胜归零，再送一张豁免")
+    void acceptAfterBreakStartsNewGeneration() {
+        when(relationMapper.nextGeneration(SUPERVISED_ID, SUPERVISOR_ID)).thenReturn(2);
+        // 上一代已经 BROKEN，所以 selectByPair（ACTIVE）查不到
+        when(relationMapper.selectByPair(SUPERVISED_ID, SUPERVISOR_ID, RelationStatus.ACTIVE))
+                .thenReturn(null);
+
+        relationService.accept(SUPERVISOR_ID, CODE, false, false);
+
+        ArgumentCaptor<Relation> captor = ArgumentCaptor.forClass(Relation.class);
+        verify(relationMapper).insert(captor.capture());
+        Relation saved = captor.getValue();
+        assertThat(saved.getGeneration()).isEqualTo(2);
+        assertThat(saved.getStreakCount()).isZero();
+        assertThat(saved.getConsecutivePostpones()).isZero();
+        // 新关系送一张 7 天豁免
+        assertThat(saved.getImmunityExpiresAt()).isEqualTo(NOW.plusDays(7));
+    }
+
+    @Test
+    @DisplayName("同一对已有 ACTIVE 关系：再接受一个邀请 → 42205")
+    void acceptRejectedWhenActiveRelationExists() {
+        when(relationMapper.selectByPair(SUPERVISED_ID, SUPERVISOR_ID, RelationStatus.ACTIVE))
+                .thenReturn(relation(SUPERVISED_ID, SUPERVISOR_ID, RelationStatus.ACTIVE));
+
+        assertThatThrownBy(() -> relationService.accept(SUPERVISOR_ID, CODE, true, true))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.RELATION_ALREADY_EXISTS);
     }
 
     @Test

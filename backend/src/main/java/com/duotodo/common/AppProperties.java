@@ -22,6 +22,7 @@ public class AppProperties {
     private final Jwt jwt = new Jwt();
     private final Wx wx = new Wx();
     private final Invite invite = new Invite();
+    private final Contract contract = new Contract();
     private final Wechat wechat = new Wechat();
     private final RateLimit rateLimit = new RateLimit();
     private final Upload upload = new Upload();
@@ -138,6 +139,19 @@ public class AppProperties {
          * 微信 {@code thing} 字段就是 20 字 —— 超了返回 47003。
          */
         private int maxFieldLength = 20;
+    }
+
+    @Getter
+    @Setter
+    public static class Contract {
+
+        /**
+         * 一张豁免的有效期（天）。
+         *
+         * <p>7 天是为了「刚好覆盖下一次里程碑」：每连续 7 天履约再给一张，
+         * 有效期比 7 天短就会在拿到下一张之前先过期。
+         */
+        private int immunityDays = 7;
     }
 
     @Getter

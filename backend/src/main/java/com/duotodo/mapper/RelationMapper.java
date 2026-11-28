@@ -31,6 +31,15 @@ public interface RelationMapper {
                           @Param("supervisorId") Long supervisorId,
                           @Param("activeStatus") RelationStatus activeStatus);
 
+    /**
+     * 这一对的下一段代次：{@code MAX(generation) + 1}，没有历史就是 1。
+     *
+     * <p>不是在算计数，只是在取「第几段」；并发下两个请求算出同一个值也没关系 ——
+     * 唯一键 {@code (supervised_id, supervisor_id, generation)} 会挡住，后者收到冲突再报「关系已存在」。
+     */
+    int nextGeneration(@Param("supervisedId") Long supervisedId,
+                       @Param("supervisorId") Long supervisorId);
+
     /** 最新一代，不管状态。 */
     Relation selectLatestByPair(@Param("supervisedId") Long supervisedId,
                                 @Param("supervisorId") Long supervisorId);

@@ -1,6 +1,7 @@
 package com.duotodo.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.duotodo.common.AppProperties;
 import com.duotodo.common.BusinessException;
 import com.duotodo.common.ErrorCode;
 import com.duotodo.common.PushTemplate;
@@ -66,6 +67,7 @@ public class RelationService {
     private final GoalItemService goalItemService;
     private final GoalNoteService goalNoteService;
     private final AvatarUrlResolver avatarUrlResolver;
+    private final AppProperties appProperties;
     private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
@@ -84,6 +86,13 @@ public class RelationService {
             throw new BusinessException(ErrorCode.CANNOT_SUPERVISE_SELF);
         }
 
+        // 同一对同时只能有一段在跑：断卡或解散之后才能重新接受（那是新的一段）
+        Relation active = relationMapper.selectByPair(
+                invitation.getSupervisedId(), supervisorId, RelationStatus.ACTIVE);
+        if (active != null) {
+            throw new BusinessException(ErrorCode.RELATION_ALREADY_EXISTS);
+        }
+
         // 先原子占用邀请码：并发点"接受"时只有一个人能抢到
         if (invitationMapper.markUsed(code, supervisorId) == 0) {
             throw new BusinessException(ErrorCode.INVITATION_ALREADY_USED);
@@ -92,13 +101,16 @@ public class RelationService {
         Relation relation = new Relation();
         relation.setSupervisedId(invitation.getSupervisedId());
         relation.setSupervisorId(supervisorId);
-        // 代次从 1 开始；断卡后重新接受才是 generation + 1（T-065）
-        relation.setGeneration(1);
+        // 第几段：断卡/解散后重新接受就是 MAX(generation) + 1，第一次是 1
+        relation.setGeneration(relationMapper.nextGeneration(invitation.getSupervisedId(), supervisorId));
         relation.setStatus(RelationStatus.ACTIVE);
         // 旧列已退役（额度改成按用户 + 模板），T-066 会删掉它；这里只负责满足 NOT NULL
         relation.setRemainingCount(0);
         relation.setStreakCount(0);
         relation.setConsecutivePostpones(0);
+        // 每段新关系送一张豁免：覆盖最脆弱的前 6 天，一次失误不至于立刻归零
+        relation.setImmunityExpiresAt(LocalDateTime.now(clock)
+                .plusDays(appProperties.getContract().getImmunityDays()));
         try {
             relationMapper.insert(relation);
         } catch (DuplicateKeyException ex) {

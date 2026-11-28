@@ -109,6 +109,8 @@ public class GoalService {
         Event event = new Event();
         event.setSupervisedId(goal.getSupervisedId());
         event.setSupervisorId(goal.getSupervisorId());
+        // 完成打卡推给监督者：收件人就是他
+        event.setReceiverId(goal.getSupervisorId());
         event.setType(EventType.COMPLETED);
         event.setGoalId(goalId);
         event.setCompletionId(completion.getId());

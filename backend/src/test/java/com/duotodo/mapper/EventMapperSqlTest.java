@@ -41,8 +41,8 @@ class EventMapperSqlTest extends AbstractMapperSqlTest {
                 "2026-11-14 10:00:00", null);
 
         LocalDateTime now = LocalDateTime.of(2026, 11, 14, 11, 0);
-        assertThat(eventMapper.confirmIfNotConfirmed(eventId, now)).isEqualTo(1);
-        assertThat(eventMapper.confirmIfNotConfirmed(eventId, now.plusHours(1))).isZero();
+        assertThat(eventMapper.confirmIfNotConfirmed(eventId, now, supervisorId)).isEqualTo(1);
+        assertThat(eventMapper.confirmIfNotConfirmed(eventId, now.plusHours(1), supervisorId)).isZero();
 
         assertThat(eventMapper.selectById(eventId).getConfirmedAt()).isEqualTo(now);
     }
@@ -67,14 +67,14 @@ class EventMapperSqlTest extends AbstractMapperSqlTest {
                 "2026-11-14 08:00:00", null);
 
         // e1 已经被读过
-        jdbc.update("UPDATE `event` SET `supervised_read_at` = ? WHERE `id` = ?",
+        jdbc.update("UPDATE `event` SET `counterpart_read_at` = ? WHERE `id` = ?",
                 java.sql.Timestamp.valueOf("2026-11-14 11:05:00"), e1);
 
         List<Event> feedback = eventMapper.selectFeedback(supervisedId, 50);
 
         assertThat(feedback).extracting(Event::getId).containsExactly(e2, e1);
-        assertThat(feedback.get(0).getSupervisedReadAt()).isNull();
-        assertThat(feedback.get(1).getSupervisedReadAt())
+        assertThat(feedback.get(0).getCounterpartReadAt()).isNull();
+        assertThat(feedback.get(1).getCounterpartReadAt())
                 .isEqualTo(LocalDateTime.of(2026, 11, 14, 11, 5));
     }
 
@@ -94,19 +94,19 @@ class EventMapperSqlTest extends AbstractMapperSqlTest {
     }
 
     @Test
-    @DisplayName("重置被监督者已读：有新的评论/确认时重新变未读")
-    void resetSupervisedReadSetsNull() {
+    @DisplayName("重置「对方回应」已读：有新的评论/确认时重新变未读")
+    void resetCounterpartReadSetsNull() {
         long supervisedId = user("小A");
         long supervisorId = user("小B");
         relation(supervisedId, supervisorId, 0);
         long goalId = goal(supervisedId, supervisorId, "背单词", "2026-11-14");
         long eventId = event(supervisedId, supervisorId, EventType.COMPLETED.getCode(), goalId, null,
                 "2026-11-14 10:00:00", "2026-11-14 11:00:00");
-        jdbc.update("UPDATE `event` SET `supervised_read_at` = ? WHERE `id` = ?",
+        jdbc.update("UPDATE `event` SET `counterpart_read_at` = ? WHERE `id` = ?",
                 java.sql.Timestamp.valueOf("2026-11-14 11:05:00"), eventId);
 
-        assertThat(eventMapper.resetSupervisedRead(eventId)).isEqualTo(1);
-        assertThat(eventMapper.selectById(eventId).getSupervisedReadAt()).isNull();
+        assertThat(eventMapper.resetCounterpartRead(eventId)).isEqualTo(1);
+        assertThat(eventMapper.selectById(eventId).getCounterpartReadAt()).isNull();
     }
 
     @Test
@@ -180,13 +180,86 @@ class EventMapperSqlTest extends AbstractMapperSqlTest {
         long third = goal(supervisedId, supervisorId, "C", "2026-11-14");
         long read = event(supervisedId, supervisorId, EventType.COMPLETED.getCode(), third, null,
                 "2026-11-13 10:00:00", "2026-11-13 11:00:00");
-        jdbc.update("UPDATE `event` SET `supervised_read_at` = ? WHERE `id` = ?",
+        jdbc.update("UPDATE `event` SET `counterpart_read_at` = ? WHERE `id` = ?",
                 java.sql.Timestamp.valueOf("2026-11-13 11:05:00"), read);
         long fourth = goal(supervisedId, supervisorId, "D", "2026-11-14");
         event(supervisedId, supervisorId, EventType.COMPLETED.getCode(), fourth, null,
                 "2026-11-12 10:00:00", null);
 
         assertThat(eventMapper.countFeedbackUnread(supervisedId)).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("同一目标同一类型，两个收件人各一行：唯一键含 receiver_id")
+    void sameTypeCoexistsForTwoReceivers() {
+        long supervisedId = user("小A");
+        long supervisorId = user("小B");
+        relation(supervisedId, supervisorId, 0);
+        long goalId = goal(supervisedId, supervisorId, "背单词", "2026-11-14");
+
+        // 21:00 的「未完成」：监督者一行、被监督者一行
+        long forSupervisor = event(supervisedId, supervisorId, supervisorId,
+                EventType.NOT_COMPLETED.getCode(), goalId, null, "2026-11-14 21:00:00", null);
+        long forSupervised = event(supervisedId, supervisorId, supervisedId,
+                EventType.NOT_COMPLETED.getCode(), goalId, null, "2026-11-14 21:00:00", null);
+
+        assertThat(forSupervisor).isNotEqualTo(forSupervised);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM `event` WHERE `goal_id` = ?",
+                Integer.class, goalId)).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("未读数按收件人算：发给被监督者的提醒不算监督者的未读")
+    void countUnreadIsPerReceiver() {
+        long supervisedId = user("小A");
+        long supervisorId = user("小B");
+        relation(supervisedId, supervisorId, 0);
+        long goalId = goal(supervisedId, supervisorId, "背单词", "2026-11-14");
+
+        event(supervisedId, supervisorId, supervisorId,
+                EventType.COMPLETED.getCode(), goalId, null, "2026-11-14 10:00:00", null);
+        event(supervisedId, supervisorId, supervisedId,
+                EventType.NOT_COMPLETED.getCode(), goalId, null, "2026-11-14 21:00:00", null);
+
+        assertThat(eventMapper.countUnread(supervisorId, supervisedId)).isEqualTo(1L);
+        assertThat(eventMapper.countUnread(supervisedId, supervisedId)).isEqualTo(1L);
+    }
+
+    @Test
+    @DisplayName("确认只认收件人：监督者确认不了发给被监督者的那条")
+    void confirmRequiresMatchingReceiver() {
+        long supervisedId = user("小A");
+        long supervisorId = user("小B");
+        relation(supervisedId, supervisorId, 0);
+        long goalId = goal(supervisedId, supervisorId, "背单词", "2026-11-14");
+        long reminder = event(supervisedId, supervisorId, supervisedId,
+                EventType.NOT_COMPLETED.getCode(), goalId, null, "2026-11-14 21:00:00", null);
+
+        LocalDateTime now = LocalDateTime.of(2026, 11, 14, 22, 0);
+
+        // 收件人是被监督者，却拿监督者的 id 去确认 —— 必须打不中
+        assertThat(eventMapper.confirmIfNotConfirmed(reminder, now, supervisorId)).isZero();
+        assertThat(eventMapper.confirmIfNotConfirmed(reminder, now, supervisedId)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("角标只数收件人=我且监督者=我：被监督者那条提醒不算待处理")
+    void countPendingExcludesSupervisedReminder() {
+        long supervisedId = user("小A");
+        long supervisorId = user("小B");
+        relation(supervisedId, supervisorId, 0);
+        long goalId = goal(supervisedId, supervisorId, "背单词", "2026-11-14");
+
+        event(supervisedId, supervisorId, supervisorId,
+                EventType.NOT_COMPLETED.getCode(), goalId, null, "2026-11-14 21:00:00", null);
+        event(supervisedId, supervisorId, supervisedId,
+                EventType.NOT_COMPLETED.getCode(), goalId, null, "2026-11-14 21:00:00", null);
+
+        assertThat(eventMapper.countPending(supervisorId,
+                EventType.COMPLETED.getCode(), EventType.NOT_COMPLETED.getCode())).isEqualTo(1);
+        // 被监督者自己没有「等我处理」的东西（他的角标走「对方回应」）
+        assertThat(eventMapper.countPending(supervisedId,
+                EventType.COMPLETED.getCode(), EventType.NOT_COMPLETED.getCode())).isZero();
     }
 
     @Test

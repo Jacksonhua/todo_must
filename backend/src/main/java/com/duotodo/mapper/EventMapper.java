@@ -2,19 +2,26 @@ package com.duotodo.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.duotodo.entity.Event;
+import java.time.LocalDateTime;
+import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 /**
  * 事件表。
+ *
+ * <p>每条事件有**唯一收件人**（{@code receiver_id}）：收件箱、已读、角标都按它过滤。
+ * 同一个事实可以有两行 —— 21:00 的「未完成」给监督者一行、给被监督者一行。
+ *
+ * <p>「非收件人」的已读是另一列（{@code counterpart_read_at}），只用于「对方回应」。
  */
 @Mapper
 public interface EventMapper extends BaseMapper<Event> {
 
     /**
-     * 某条关系里，监督者还没读的事件数（首页红点）。
+     * 某个关系里，收件人是我、还没读过的事件数（首页红点）。
      */
-    long countUnread(@Param("supervisorId") Long supervisorId, @Param("supervisedId") Long supervisedId);
+    long countUnread(@Param("receiverId") Long receiverId, @Param("supervisedId") Long supervisedId);
 
     /**
      * 标记事件已推送到微信。
@@ -22,31 +29,36 @@ public interface EventMapper extends BaseMapper<Event> {
     int markPushed(@Param("id") Long id);
 
     /**
-     * 原子地确认一个事件：只有**还没确认过**的才认领。
+     * 原子地确认一个事件：只有**还没确认过**的才更新。
      *
-     * <p>{@code AND confirmed_at IS NULL} 是幂等的关键 ——
-     * 重复提交不会重复授予额度。
+     * <p>{@code AND confirmed_at IS NULL} 是幂等的关键 —— 重复提交不会重复加额度。
+     * 再带上 {@code receiver_id}：被监督者那条提醒不是「待确认」的东西，
+     * 就算有人绕过 Service 直接调，也确认不了。
      *
-     * @return 抢到确认权返回 1；已被确认过返回 0
+     * @return 拿到确认权返回 1；已被确认过返回 0
      */
-    int confirmIfNotConfirmed(@Param("id") Long id, @Param("confirmedAt") java.time.LocalDateTime confirmedAt);
+    int confirmIfNotConfirmed(@Param("id") Long id,
+                              @Param("confirmedAt") LocalDateTime confirmedAt,
+                              @Param("receiverId") Long receiverId);
 
     /**
-     * 被监督者的「对方回应」：监督者评论过或确认过的事件，按**最近一次回应**倒序。
+     * 被监督者的「对方回应」：监督者评论过或确认过的事件，按**最后一次回应**倒序。
      *
-     * <p>排序必须让数据库做：按事件创建时间排的话，一条刚被评论的旧事件
-     * 会沉在列表底部，用户看不到"刚刚有人回复我"。
+     * <p>不做分页是因为数据量本来就小；排序用回应时间而不是事件时间 ——
+     * 否则一条旧事件被评论会顶不到前面。
      */
-    java.util.List<Event> selectFeedback(@Param("supervisedId") Long supervisedId,
-                                         @Param("limit") int limit);
+    List<Event> selectFeedback(@Param("supervisedId") Long supervisedId, @Param("limit") int limit);
 
     /**
-     * 我作为监督者**还没确认**的待处理事件数（收件箱角标）。
+     * 我**还没确认**的待处理事件数（收件箱角标）。
      *
-     * <p>不含：已确认的；21:00 判未完成、后来被补打卡结案的那条（`goal.completed_at`
-     * 非空）；中性的改期记录。
+     * <p>口径是 {@code receiver_id = 我 AND supervisor_id = 我}：排除被监督者自己那条提醒 ——
+     * 那是「消息」，不是「等我处理」。
+     *
+     * <p>21:00 的「未完成」如果在 21 点后被打卡结案（{@code goal.completed_at} 非空），
+     * 就不算待处理。
      */
-    int countPending(@Param("supervisorId") Long supervisorId,
+    int countPending(@Param("userId") Long userId,
                      @Param("completedType") int completedType,
                      @Param("notCompletedType") int notCompletedType);
 
@@ -56,17 +68,17 @@ public interface EventMapper extends BaseMapper<Event> {
     int countFeedbackUnread(@Param("supervisedId") Long supervisedId);
 
     /**
-     * 监督者有了新评论/新确认 → 把被监督者那条"已读"清掉，重新变成未读。
+     * 监督者有新评论 / 新确认 → 把被监督者那边的「已读」重置，重新变成未读。
      */
-    int resetSupervisedRead(@Param("id") Long id);
+    int resetCounterpartRead(@Param("id") Long id);
 
     /**
-     * 补打卡后，把同一目标下**还没确认**的「未完成」事件标成已读。
+     * 被打卡后，把同一目标下**还没确认**的「未完成」事件标成已读。
      *
-     * <p>它已经不需要监督者处理了，但**不自动确认** —— 确认等于授权一次订阅，
-     * 必须用户自己点，服务端不能代劳。评论记录照常保留。
+     * <p>事件已经不需要监督者处理了，但**不自动确认** —— 确认等于授权一次订阅，
+     * 只能由用户自己点。
      */
     int markMissedReadIfUnconfirmed(@Param("goalId") Long goalId,
                                     @Param("type") int type,
-                                    @Param("readAt") java.time.LocalDateTime readAt);
+                                    @Param("readAt") LocalDateTime readAt);
 }

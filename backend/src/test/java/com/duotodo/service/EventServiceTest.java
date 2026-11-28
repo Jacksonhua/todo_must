@@ -264,15 +264,15 @@ class EventServiceTest {
     }
 
     @Test
-    @DisplayName("标记已读：被监督者写 supervised_read_at，不碰监督者的 read_at")
-    void markReadSetsSupervisedTimestamp() {
+    @DisplayName("标记已读：非收件人写 counterpart_read_at，不碰收件人的 read_at")
+    void markReadSetsCounterpartTimestamp() {
         when(eventMapper.selectById(EVENT_ID)).thenReturn(event());
 
         eventService.markRead(SUPERVISED_ID, EVENT_ID);
 
         ArgumentCaptor<Event> captor = ArgumentCaptor.forClass(Event.class);
         verify(eventMapper).updateById(captor.capture());
-        assertThat(captor.getValue().getSupervisedReadAt()).isEqualTo(NOW);
+        assertThat(captor.getValue().getCounterpartReadAt()).isEqualTo(NOW);
         assertThat(captor.getValue().getReadAt()).isNull();
     }
 
@@ -282,7 +282,7 @@ class EventServiceTest {
     @DisplayName("评论并确认：写评论 + 首次确认 + 额度 +1")
     void interactCommentsAndConfirms() {
         when(eventMapper.selectById(EVENT_ID)).thenReturn(event());
-        when(eventMapper.confirmIfNotConfirmed(EVENT_ID, NOW)).thenReturn(1);
+        when(eventMapper.confirmIfNotConfirmed(EVENT_ID, NOW, USER_ID)).thenReturn(1);
         when(userPushQuotaMapper.countOrZero(USER_ID, PushTemplate.DAILY)).thenReturn(2);
 
         InteractionResult result = eventService.interact(USER_ID, EVENT_ID, "厉害", true);
@@ -303,7 +303,7 @@ class EventServiceTest {
     void interactIsIdempotent() {
         when(eventMapper.selectById(EVENT_ID)).thenReturn(event());
         // 已经确认过 → 条件更新一行都没改到
-        when(eventMapper.confirmIfNotConfirmed(EVENT_ID, NOW)).thenReturn(0);
+        when(eventMapper.confirmIfNotConfirmed(EVENT_ID, NOW, USER_ID)).thenReturn(0);
         when(userPushQuotaMapper.countOrZero(USER_ID, PushTemplate.DAILY)).thenReturn(1);
 
         InteractionResult result = eventService.interact(USER_ID, EVENT_ID, "厉害", true);
@@ -316,7 +316,7 @@ class EventServiceTest {
     @DisplayName("拒绝微信授权：评论照写、待办也清掉，但不加额度")
     void interactWithoutGrant() {
         when(eventMapper.selectById(EVENT_ID)).thenReturn(event());
-        when(eventMapper.confirmIfNotConfirmed(EVENT_ID, NOW)).thenReturn(1);
+        when(eventMapper.confirmIfNotConfirmed(EVENT_ID, NOW, USER_ID)).thenReturn(1);
         when(userPushQuotaMapper.countOrZero(USER_ID, PushTemplate.DAILY)).thenReturn(0);
 
         InteractionResult result = eventService.interact(USER_ID, EVENT_ID, "厉害", false);
@@ -324,7 +324,7 @@ class EventServiceTest {
         assertThat(result.confirmed()).isFalse();
         verify(commentMapper).insert(any(Comment.class));
         // 没授权也要把事件标成已处理，否则待办角标永远消不掉
-        verify(eventMapper).confirmIfNotConfirmed(EVENT_ID, NOW);
+        verify(eventMapper).confirmIfNotConfirmed(EVENT_ID, NOW, USER_ID);
         verify(userPushQuotaMapper, never()).increment(any(), any());
     }
 
@@ -332,7 +332,7 @@ class EventServiceTest {
     @DisplayName("只确认不评论：不写评论行")
     void interactWithoutContent() {
         when(eventMapper.selectById(EVENT_ID)).thenReturn(event());
-        when(eventMapper.confirmIfNotConfirmed(EVENT_ID, NOW)).thenReturn(1);
+        when(eventMapper.confirmIfNotConfirmed(EVENT_ID, NOW, USER_ID)).thenReturn(1);
         when(userPushQuotaMapper.countOrZero(USER_ID, PushTemplate.DAILY)).thenReturn(1);
 
         eventService.interact(USER_ID, EVENT_ID, "   ", true);
@@ -365,13 +365,13 @@ class EventServiceTest {
 
     @Test
     @DisplayName("评论/确认：把被监督者的已读清掉 → 重新变成未读")
-    void interactResetsSupervisedRead() {
+    void interactResetsCounterpartRead() {
         when(eventMapper.selectById(EVENT_ID)).thenReturn(event());
         when(userPushQuotaMapper.countOrZero(USER_ID, PushTemplate.DAILY)).thenReturn(1);
 
         eventService.interact(USER_ID, EVENT_ID, "厉害", true);
 
-        verify(eventMapper).resetSupervisedRead(EVENT_ID);
+        verify(eventMapper).resetCounterpartRead(EVENT_ID);
     }
 
     @Test
@@ -391,7 +391,7 @@ class EventServiceTest {
         verify(commentMapper).insert(any(Comment.class));
         // 但不再确认：确认 = 授权一次订阅，过期的提醒不给补额度
         assertThat(result.confirmed()).isFalse();
-        verify(eventMapper, never()).confirmIfNotConfirmed(any(), any());
+        verify(eventMapper, never()).confirmIfNotConfirmed(any(), any(), any());
         verify(userPushQuotaMapper, never()).increment(any(), any());
     }
 
@@ -403,7 +403,7 @@ class EventServiceTest {
 
         eventService.interact(USER_ID, EVENT_ID, "  ", true);
 
-        verify(eventMapper, never()).resetSupervisedRead(any());
+        verify(eventMapper, never()).resetCounterpartRead(any());
     }
 
     @SuppressWarnings("unchecked")
@@ -419,6 +419,8 @@ class EventServiceTest {
         event.setId(EVENT_ID);
         event.setSupervisedId(SUPERVISED_ID);
         event.setSupervisorId(USER_ID);
+        // 默认收件人 = 监督者（大多数事件都是推给他的）
+        event.setReceiverId(USER_ID);
         event.setType(EventType.COMPLETED);
         event.setGoalId(GOAL_ID);
         event.setCompletionId(COMPLETION_ID);

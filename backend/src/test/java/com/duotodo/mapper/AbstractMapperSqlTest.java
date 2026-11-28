@@ -101,9 +101,15 @@ abstract class AbstractMapperSqlTest {
 
     protected long event(long supervisedId, long supervisorId, int type, long goalId,
                          Long completionId, String createdAt, String confirmedAt) {
-        jdbc.update("INSERT INTO `event` (`supervised_id`, `supervisor_id`, `type`, `goal_id`, "
-                        + "`completion_id`, `created_at`, `confirmed_at`) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                supervisedId, supervisorId, type, goalId, completionId,
+        // 默认收件人 = 监督者：绝大多数事件都是推给他的
+        return event(supervisedId, supervisorId, supervisorId, type, goalId, completionId, createdAt, confirmedAt);
+    }
+
+    protected long event(long supervisedId, long supervisorId, long receiverId, int type, long goalId,
+                         Long completionId, String createdAt, String confirmedAt) {
+        jdbc.update("INSERT INTO `event` (`supervised_id`, `supervisor_id`, `receiver_id`, `type`, `goal_id`, "
+                        + "`completion_id`, `created_at`, `confirmed_at`) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                supervisedId, supervisorId, receiverId, type, goalId, completionId,
                 Timestamp.valueOf(createdAt),
                 confirmedAt == null ? null : Timestamp.valueOf(confirmedAt));
         return lastId("event");

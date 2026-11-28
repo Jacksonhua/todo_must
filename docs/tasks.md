@@ -1866,7 +1866,7 @@ H2 新增 `push_log` 落库/枚举映射；清理顺序补了 `push_log`）。
 
 ---
 
-### ☐ T-059 事件有唯一收件人（V8）
+### ☑ T-059 事件有唯一收件人（V8）
 
 **背景** 收件箱按 `supervisor_id` 过滤，被监督者永远收不到任何东西。要让 21:00 的提醒、
 邀请被接受也进收件箱，事件必须带 `receiver_id`。
@@ -1889,6 +1889,13 @@ H2 新增 `push_log` 落库/枚举映射；清理顺序补了 `push_log`）。
 
 **要点** `Event.supervisedReadAt` 按 **G-2** 处理（改名 `counterpart_read_at`），
 **不要顺手删** —— 「对方回应」还在用。
+
+> **已交付**（2026-11-28）：V8 加 `receiver_id`（回填 `supervisor_id`）、唯一键换
+> `(goal_id, type, receiver_id)`、索引换 `(receiver_id, read_at, created_at)`；
+> `supervised_read_at` → `counterpart_read_at`；收件箱/未读按收件人过滤，角标加
+> `supervisor_id = 我` 排除自提醒；`confirmIfNotConfirmed` 和 `requireSupervisorEvent`
+> 都要求「收件人 = 我且我是监督者」，监督者确认不了发给被监督者的那条。
+> 后端 305 个测试、前端 117 个测试全绿。
 
 ---
 

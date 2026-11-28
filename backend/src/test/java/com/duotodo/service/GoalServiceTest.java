@@ -249,7 +249,7 @@ class GoalServiceTest {
 
         verify(eventMapper).markMissedReadIfUnconfirmed(100L, EventType.NOT_COMPLETED.getCode(), NOW);
         // 确认 = 授权一次订阅，必须用户自己点，服务端不能代劳
-        verify(eventMapper, never()).confirmIfNotConfirmed(any(), any());
+        verify(eventMapper, never()).confirmIfNotConfirmed(any(), any(), any());
     }
 
     @Test

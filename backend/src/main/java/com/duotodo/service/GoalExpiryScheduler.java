@@ -73,6 +73,8 @@ public class GoalExpiryScheduler {
         Event event = new Event();
         event.setSupervisedId(goal.getSupervisedId());
         event.setSupervisorId(goal.getSupervisorId());
+        // 21:00 的「未完成」先给监督者；T-061 再加一条给被监督者自己
+        event.setReceiverId(goal.getSupervisorId());
         event.setType(EventType.NOT_COMPLETED);
         event.setGoalId(goal.getId());
         event.setPushed(false);

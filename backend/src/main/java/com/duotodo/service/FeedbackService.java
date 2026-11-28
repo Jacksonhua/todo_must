@@ -63,7 +63,7 @@ public class FeedbackService {
                             goal == null ? "" : goal.getTitle(),
                             event.getCreatedAt(),
                             event.getConfirmedAt(),
-                            event.getSupervisedReadAt(),
+                            event.getCounterpartReadAt(),
                             supervisor == null ? DEFAULT_NICKNAME : supervisor.getNickname(),
                             supervisor == null ? "" : supervisor.getAvatarUrl(),
                             commentsByEvent.getOrDefault(event.getId(), List.of()).stream()

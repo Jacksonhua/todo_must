@@ -2,10 +2,11 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.duotodo.mapper.EventMapper">
 
+  <!-- 某个关系里，收件人是我、还没读的事件数 -->
   <select id="countUnread" resultType="long">
     SELECT COUNT(*)
     FROM `event`
-    WHERE `supervisor_id` = #{supervisorId}
+    WHERE `receiver_id` = #{receiverId}
       AND `supervised_id` = #{supervisedId}
       AND `read_at` IS NULL
   </select>
@@ -14,18 +15,18 @@
     UPDATE `event` SET `pushed` = 1 WHERE `id` = #{id}
   </update>
 
-  <!-- 确认：条件更新，只有还没确认过的才认领 -> 幂等 -->
+  <!-- 确认是幂等的：只有还没确认过的才更新，并且只认它自己的收件人 -->
   <update id="confirmIfNotConfirmed">
     UPDATE `event`
     SET `confirmed_at` = #{confirmedAt}
-    WHERE `id` = #{id} AND `confirmed_at` IS NULL
+    WHERE `id` = #{id}
+      AND `receiver_id` = #{receiverId}
+      AND `confirmed_at` IS NULL
   </update>
 
   <!--
     被监督者的「对方回应」。
-    条件：监督者确认过，或者在这个事件下留过评论（评论只可能是监督者写的）。
-    排序：按最近一次回应（确认时间 / 最新评论时间 / 事件时间三者取最大）倒序，
-    这样一条刚被回复的旧事件会顶到最上面。
+    只取监督者确认过、或者有人评论过的事件；按最后一次回应（确认时间 / 评论时间）倒序。
   -->
   <select id="selectFeedback" resultType="com.duotodo.entity.Event">
     SELECT e.*
@@ -42,35 +43,33 @@
     LIMIT #{limit}
   </select>
 
-  <update id="resetSupervisedRead">
-    UPDATE `event` SET `supervised_read_at` = NULL WHERE `id` = #{id}
+  <update id="resetCounterpartRead">
+    UPDATE `event` SET `counterpart_read_at` = NULL WHERE `id` = #{id}
   </update>
 
-  <!-- 收件箱角标：我是监督者、还没确认、且不是"被补打卡结案"的未完成事件 -->
+  <!-- 收件箱角标：收件人是我、监督者也是我、还没确认、且不是「补打卡后已结案」的未完成 -->
   <select id="countPending" resultType="int">
     SELECT COUNT(*)
     FROM `event` e
     JOIN `goal` g ON g.`id` = e.`goal_id`
-    WHERE e.`supervisor_id` = #{supervisorId}
+    WHERE e.`receiver_id` = #{userId}
+      AND e.`supervisor_id` = #{userId}
       AND e.`confirmed_at` IS NULL
       AND e.`type` IN (#{completedType}, #{notCompletedType})
       AND NOT (e.`type` = #{notCompletedType} AND g.`completed_at` IS NOT NULL)
   </select>
 
-  <!-- 被监督者那边：监督者回应过、但还没读过的事件数 -->
+  <!-- 被监督者那边：监督者回应过、而我还没读的 -->
   <select id="countFeedbackUnread" resultType="int">
     SELECT COUNT(*)
     FROM `event` e
     WHERE e.`supervised_id` = #{supervisedId}
-      AND e.`supervised_read_at` IS NULL
+      AND e.`counterpart_read_at` IS NULL
       AND (e.`confirmed_at` IS NOT NULL
            OR EXISTS (SELECT 1 FROM `comment` c WHERE c.`event_id` = e.`id`))
   </select>
 
-  <!--
-    补打卡后，未确认的「未完成」事件不再需要处理 -> 标已读。
-    已确认的不动（监督者已经处理过），已读的也不重复写。
-  -->
+  <!-- 补打卡后，同一目标下未确认的「未完成」事件不再需要处理 → 标已读（但不确认） -->
   <update id="markMissedReadIfUnconfirmed">
     UPDATE `event`
     SET `read_at` = #{readAt}

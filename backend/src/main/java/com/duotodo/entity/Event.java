@@ -28,6 +28,9 @@ public class Event {
     /** 事件接收者：监督者。 */
     private Long supervisorId;
 
+    /** 这条事件的收件人 —— 可以是监督者，也可以是被监督者自己（21:00 提醒）。 */
+    private Long receiverId;
+
     private EventType type;
 
     private Long goalId;
@@ -41,12 +44,13 @@ public class Event {
     private LocalDateTime readAt;
 
     /**
-     * 被监督者的已读时间。
+     * **非收件人**的已读时间。
      *
-     * <p>和监督者的 {@code readAt} 分开：监督者评论/确认后这一列被重置为 null，
-     * 被监督者那边就多一条"对方回应"的未读。
+     * <p>收件人的已读是 {@code readAt}；这一列记的是「没收到这条、但和它有关的那个人」看过没 ——
+     * 也就是被监督者看「对方回应」的口径。监督者评论/确认后这一列被重置为 null，
+     * 被监督者那边就多一条未读。
      */
-    private LocalDateTime supervisedReadAt;
+    private LocalDateTime counterpartReadAt;
 
     /** 监督者确认的时刻；为空表示还没确认。 */
     private LocalDateTime confirmedAt;

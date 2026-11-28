@@ -54,11 +54,13 @@ public class EventService {
     /**
      * 我的收件箱 —— 只返回**发给我的**事件。
      *
-     * <p>按当前用户过滤在 SQL 里完成 —— 禁止"先查全量再在内存里过滤"。
+     * <p>按 {@code receiver_id} 过滤，不是 {@code supervisor_id}：被监督者也能收提醒
+     * （21:00、邀请被接受），旧口径会让他永远看到空收件箱。
+     * 过滤在 SQL 里完成 —— 禁止"先查全量再在内存里过滤"。
      */
     public PageResult<EventSummaryView> inbox(Long userId, boolean unreadOnly, int page, int size) {
         LambdaQueryWrapper<Event> query = Wrappers.<Event>lambdaQuery()
-                .eq(Event::getSupervisorId, userId)
+                .eq(Event::getReceiverId, userId)
                 .orderByDesc(Event::getCreatedAt);
         if (unreadOnly) {
             query.isNull(Event::getReadAt);
@@ -112,13 +114,16 @@ public class EventService {
                 supervised == null ? DEFAULT_NICKNAME : supervised.getNickname(),
                 supervised == null ? "" : supervised.getAvatarUrl(),
                 comments,
-                Objects.equals(event.getSupervisorId(), userId),
+                // 只有「收件人 = 我」且「我是监督者」才能评论/确认
+                Objects.equals(event.getSupervisorId(), userId)
+                        && Objects.equals(event.getReceiverId(), userId),
                 goal == null ? null : goal.getCompletedAt(),
                 isLateCompletion(event, goal));
     }
 
     /**
-     * 标记已读。监督者和被监督者各有一条已读时间，谁点的就写谁那一列。
+     * 标记已读。收件人的已读写 {@code readAt}；非收件人（看「对方回应」的那一方）
+     * 写 {@code counterpartReadAt} —— 谁点的就写谁那一列。
      */
     @Transactional(rollbackFor = Exception.class)
     public void markRead(Long userId, Long eventId) {
@@ -126,16 +131,16 @@ public class EventService {
 
         Event update = new Event();
         update.setId(eventId);
-        if (Objects.equals(event.getSupervisorId(), userId)) {
+        if (Objects.equals(event.getReceiverId(), userId)) {
             if (event.getReadAt() != null) {
                 return;
             }
             update.setReadAt(LocalDateTime.now(clock));
         } else {
-            if (event.getSupervisedReadAt() != null) {
+            if (event.getCounterpartReadAt() != null) {
                 return;
             }
-            update.setSupervisedReadAt(LocalDateTime.now(clock));
+            update.setCounterpartReadAt(LocalDateTime.now(clock));
         }
         eventMapper.updateById(update);
     }
@@ -179,7 +184,8 @@ public class EventService {
                 && isGoalCompleted(event.getGoalId());
 
         // 评论也算「处理过」：先把待办清掉；额度只跟真正的授权走
-        boolean handled = !resolvedMissed && eventMapper.confirmIfNotConfirmed(eventId, now) > 0;
+        boolean handled = !resolvedMissed
+                && eventMapper.confirmIfNotConfirmed(eventId, now, event.getReceiverId()) > 0;
 
         boolean confirmed = false;
         if (handled && grantedDaily) {
@@ -190,7 +196,7 @@ public class EventService {
 
         // 有新评论或新确认 → 被监督者那边重新变成未读（"对方回应"的红点）
         if (commented || confirmed) {
-            eventMapper.resetSupervisedRead(eventId);
+            eventMapper.resetCounterpartRead(eventId);
         }
 
         return new InteractionResult(confirmed, currentQuota(event));
@@ -209,14 +215,18 @@ public class EventService {
     }
 
     /**
-     * 取出**监督者本人的**事件。评论/确认只能用这个 —— 被监督者不能替对方确认。
+     * 取出**发给我的、而且我是监督者的**事件。评论/确认只能用这个。
+     *
+     * <p>两个条件都要：被监督者不能替对方确认；监督者也不能确认那条发给被监督者的提醒
+     * （比如 21:00 的自提醒）—— 那不是给他处理的东西。
      */
     private Event requireSupervisorEvent(Long userId, Long eventId) {
         Event event = eventMapper.selectById(eventId);
         if (event == null) {
             throw new BusinessException(ErrorCode.EVENT_NOT_FOUND);
         }
-        if (!Objects.equals(event.getSupervisorId(), userId)) {
+        if (!Objects.equals(event.getSupervisorId(), userId)
+                || !Objects.equals(event.getReceiverId(), userId)) {
             throw new BusinessException(ErrorCode.NOT_RELATION_MEMBER);
         }
         return event;

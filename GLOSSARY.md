@@ -46,8 +46,11 @@ spends quota. The goal chain carries on to the new date.
 _Avoid_: 跳过、请假、延期、顺延
 
 **事件 (Event)**:
-One "completed" or one "not completed" in a relation. An event belongs to both sides of the
-relation: the supervisor may comment on it and confirm it.
+One "completed", one "not completed", or one "postponed" in a relation. Every event has exactly
+**one receiver** (`receiver_id`): usually the supervisor, but the supervised also gets reminders
+(the 21:00 nudge, "your invitation was accepted"). The same fact can therefore be two rows —
+one per receiver. Only the supervisor's own copy can be confirmed; the supervised's reminder is
+informational.
 _Avoid_: 消息、通知、推送、记录
 
 **评论 (Comment)**:

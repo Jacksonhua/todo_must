@@ -84,10 +84,11 @@ function mapEvent(item) {
   var face = avatar.avatarOf(item.counterpartNickname, item.counterpartNickname)
   // 21:00 的未完成、后来被补上了：不用再处理，但评论保留
   var superseded = item.type === 'NOT_COMPLETED' && !!item.goalCompletedAt
-  // 需要监督者处理：发给他的行、还没确认、没被补打卡结案，也不是纯告知。
+  // 需要监督者处理：发给他的行、还没确认、没被补打卡结案。
+  // 改期现在也算待办（推迟是契约变更，监督者要确认）；
+  // 纯告知（「已接受」、自提醒）由 actionable 挡掉，不用在这里列类型。
   // actionable 只有老后端没有这个字段时才缺省（`!== false`），新后端一定给布尔值。
-  var pending = item.actionable !== false && !item.confirmedAt && !superseded &&
-    item.type !== 'POSTPONED' && item.type !== 'INVITATION_ACCEPTED'
+  var pending = item.actionable !== false && !item.confirmedAt && !superseded
   return Object.assign({}, item, {
     label: format.eventLabel(item.type, item.lateCompletion),
     timeText: format.timeLabel(item.createdAt),

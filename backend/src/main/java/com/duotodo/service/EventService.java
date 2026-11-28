@@ -81,7 +81,8 @@ public class EventService {
      */
     public int pendingCount(Long userId) {
         return eventMapper.countPending(userId,
-                EventType.COMPLETED.getCode(), EventType.NOT_COMPLETED.getCode());
+                EventType.COMPLETED.getCode(), EventType.NOT_COMPLETED.getCode(),
+                EventType.POSTPONED.getCode());
     }
 
     /**

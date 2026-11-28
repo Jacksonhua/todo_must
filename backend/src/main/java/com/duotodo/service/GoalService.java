@@ -205,14 +205,26 @@ public class GoalService {
         // 改期是"同一件事往后挪"，整份清单带过去（勾选重置）
         goalItemService.copyAll(goalId, next.getId());
 
-        // 改期事件：只在站内。**不发布 EventRaised** —— 改了期不该消耗额度、也不推送
+        // 21:00 已经发过「未完成」的话，这次改期就是回应：把那条**未确认**的自动结案，
+        // 收件箱里只留改期一条待确认。
+        // 代价是 21:00 那次推送的额度不补回 —— 保守模型（ADR-0008）。
+        eventMapper.markMissedReadIfUnconfirmed(goalId, EventType.NOT_COMPLETED.getCode(),
+                LocalDateTime.now(clock));
+
+        // 改期事件：收件人是监督者。推迟是契约变更，必须让他知道
         Event event = new Event();
         event.setSupervisedId(goal.getSupervisedId());
         event.setSupervisorId(goal.getSupervisorId());
+        event.setReceiverId(goal.getSupervisorId());
         event.setType(EventType.POSTPONED);
         event.setGoalId(goalId);
         event.setPushed(false);
         eventMapper.insert(event);
+
+        // 在事务里发布，提交后推送
+        eventPublisher.publishEvent(new EventRaised(event.getId(), goal.getSupervisedId(),
+                goal.getSupervisorId(), goal.getSupervisorId(), EventType.POSTPONED, goalId,
+                PushTemplate.DAILY));
 
         return GoalView.from(next);
     }

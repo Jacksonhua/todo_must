@@ -522,14 +522,23 @@ class GoalServiceTest {
     }
 
     @Test
-    @DisplayName("改期：不发布推送事件 —— 改了期不消耗额度、不推送")
-    void postponeDoesNotTriggerPush() {
+    @DisplayName("改期：推给监督者，并把他那条未确认的「未完成」结案")
+    void postponePushesSupervisorAndClosesMissedEvent() {
         when(goalMapper.selectById(100L)).thenReturn(activeGoal());
 
         goalService.postpone(SUPERVISED_ID, 100L, null, null);
 
-        verify(eventPublisher, org.mockito.Mockito.never())
-                .publishEvent(any(com.duotodo.domain.EventRaised.class));
+        // 21:00 那条「未完成」自动结案，收件箱只留改期一条
+        verify(eventMapper).markMissedReadIfUnconfirmed(
+                org.mockito.ArgumentMatchers.eq(100L),
+                org.mockito.ArgumentMatchers.eq(EventType.NOT_COMPLETED.getCode()),
+                any(LocalDateTime.class));
+
+        ArgumentCaptor<com.duotodo.domain.EventRaised> raisedCaptor =
+                ArgumentCaptor.forClass(com.duotodo.domain.EventRaised.class);
+        verify(eventPublisher).publishEvent(raisedCaptor.capture());
+        assertThat(raisedCaptor.getValue().receiverId()).isEqualTo(SUPERVISOR_ID);
+        assertThat(raisedCaptor.getValue().type()).isEqualTo(EventType.POSTPONED);
     }
 
     private Goal activeGoal() {

@@ -521,6 +521,45 @@ test('收件箱：看过了但没确认，仍然算待处理、仍然进角标',
   })
 })
 
+test('收件箱：改期要监督者确认，算待办', function () {
+  helpers.stubWx(function (options) {
+    if (options.url.indexOf('/api/v1/events/feedback') > 0) {
+      options.success({ data: { code: 0, data: [] } })
+      return
+    }
+    options.success({
+      data: {
+        code: 0,
+        data: {
+          total: 1,
+          list: [
+            {
+              id: 401,
+              type: 'POSTPONED',
+              goalTitle: '背单词',
+              note: '',
+              createdAt: '2026-11-14T12:00:00',
+              readAt: null,
+              confirmedAt: null,
+              goalCompletedAt: null,
+              lateCompletion: false,
+              counterpartNickname: '小红',
+              receiverId: 9,
+              actionable: true
+            }
+          ]
+        }
+      }
+    })
+  })
+  const page = helpers.instantiate(helpers.loadPage('../pages/inbox/inbox.js'))
+
+  return page.load().then(function () {
+    assertEqual(page.data.list[0].label, '改期了')
+    assertEqual(page.data.list[0].pending, true)
+  })
+})
+
 test('收件箱：发给被监督者的提醒是消息，不是待办', function () {
   helpers.stubWx(function (options) {
     if (options.url.indexOf('/api/v1/events/feedback') > 0) {

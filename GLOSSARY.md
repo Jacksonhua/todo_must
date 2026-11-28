@@ -42,8 +42,8 @@ _Avoid_: 完成任务、勾选、签到、完成记录
 **改期 (Postponement)**:
 The supervised declaring that the current goal will not happen today, which moves it to
 **tomorrow** — one day, not a date picked by the user: the server computes `today + 1`
-(ADR-0008). It produces an event that stays inside the app: it is never pushed and never
-spends quota. The goal chain carries on to the new date.
+(ADR-0008). It produces an event that is pushed to the supervisor and spends one unit of the
+supervisor's daily quota. The goal chain carries on to the new date.
 _Avoid_: 跳过、请假、延期、顺延
 
 **事件 (Event)**:

@@ -55,7 +55,7 @@
     WHERE e.`receiver_id` = #{userId}
       AND e.`supervisor_id` = #{userId}
       AND e.`confirmed_at` IS NULL
-      AND e.`type` IN (#{completedType}, #{notCompletedType})
+      AND e.`type` IN (#{completedType}, #{notCompletedType}, #{postponedType})
       AND NOT (e.`type` = #{notCompletedType} AND g.`completed_at` IS NOT NULL)
   </select>
 

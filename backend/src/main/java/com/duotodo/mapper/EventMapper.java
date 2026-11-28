@@ -60,7 +60,8 @@ public interface EventMapper extends BaseMapper<Event> {
      */
     int countPending(@Param("userId") Long userId,
                      @Param("completedType") int completedType,
-                     @Param("notCompletedType") int notCompletedType);
+                     @Param("notCompletedType") int notCompletedType,
+                     @Param("postponedType") int postponedType);
 
     /**
      * 我作为被监督者**还没读**的「对方回应」数。

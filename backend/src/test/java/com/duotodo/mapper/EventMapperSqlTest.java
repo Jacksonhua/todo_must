@@ -159,8 +159,10 @@ class EventMapperSqlTest extends AbstractMapperSqlTest {
         event(supervisedId, supervisorId, EventType.POSTPONED.getCode(), postponed, null,
                 "2026-11-14 12:00:00", null);
 
+        // 完成 + 未完成 + 改期（改期现在也是待处理）；已确认 / 已补上的不算
         assertThat(eventMapper.countPending(supervisorId,
-                EventType.COMPLETED.getCode(), EventType.NOT_COMPLETED.getCode())).isEqualTo(2);
+                EventType.COMPLETED.getCode(), EventType.NOT_COMPLETED.getCode(),
+                EventType.POSTPONED.getCode())).isEqualTo(3);
     }
 
     @Test
@@ -256,10 +258,12 @@ class EventMapperSqlTest extends AbstractMapperSqlTest {
                 EventType.NOT_COMPLETED.getCode(), goalId, null, "2026-11-14 21:00:00", null);
 
         assertThat(eventMapper.countPending(supervisorId,
-                EventType.COMPLETED.getCode(), EventType.NOT_COMPLETED.getCode())).isEqualTo(1);
+                EventType.COMPLETED.getCode(), EventType.NOT_COMPLETED.getCode(),
+                EventType.POSTPONED.getCode())).isEqualTo(1);
         // 被监督者自己没有「等我处理」的东西（他的角标走「对方回应」）
         assertThat(eventMapper.countPending(supervisedId,
-                EventType.COMPLETED.getCode(), EventType.NOT_COMPLETED.getCode())).isZero();
+                EventType.COMPLETED.getCode(), EventType.NOT_COMPLETED.getCode(),
+                EventType.POSTPONED.getCode())).isZero();
     }
 
     @Test

@@ -138,7 +138,7 @@ POST   /goals/{goalId}/postpone
   → data: { id, title, dueDate, status }
   // 旧目标置为「已改期终止」+ 接上新目标 + 产生一条「改期」事件
   // 传了 newDueDate（老客户端）或目标还没到期 → 42212
-  // 改期事件【只在站内】：不推送、不消耗额度（T-063 会改成推送）
+  // 改期事件推给监督者、消耗 1 次 daily；21:00 那条未确认的「未完成」自动结案（额度不补回）
 
 POST   /goals/{goalId}/title
   body: { title }                     // 必填，≤ 20 字

@@ -158,7 +158,7 @@ class EventServiceTest {
     @DisplayName("角标：待处理数按「未确认」算，类型码交给 SQL")
     void pendingCountPassesTypeCodes() {
         when(eventMapper.countPending(USER_ID, EventType.COMPLETED.getCode(),
-                EventType.NOT_COMPLETED.getCode())).thenReturn(3);
+                EventType.NOT_COMPLETED.getCode(), EventType.POSTPONED.getCode())).thenReturn(3);
 
         assertThat(eventService.pendingCount(USER_ID)).isEqualTo(3);
     }

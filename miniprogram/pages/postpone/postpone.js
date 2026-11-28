@@ -6,27 +6,21 @@ Page({
     goalId: '',
     title: '',
     newTitle: '',
-    newDueDate: '',
-    todayKey: '',
+    // 固定「明天」，由服务端算；页面只负责显示
+    tomorrowText: '',
     submitting: false,
     // 固定底栏离底部 = 键盘高度
     keyboardHeight: 0
   },
 
   onLoad: function (query) {
-    var today = format.todayKey()
     var title = decodeURIComponent((query && query.title) || '')
     this.setData({
       goalId: (query && query.goalId) || '',
       title: title,
       newTitle: title,
-      newDueDate: format.plusDays(today, 1),
-      todayKey: today
+      tomorrowText: format.dayLabel(format.plusDays(format.todayKey(), 1))
     })
-  },
-
-  onDateChange: function (e) {
-    this.setData({ newDueDate: e.detail.value })
   },
 
   onTitleInput: function (e) {
@@ -52,10 +46,6 @@ Page({
     var self = this
 
     if (!this.data.goalId) {
-      return
-    }
-    if (this.data.newDueDate < this.data.todayKey) {
-      wx.showToast({ title: '不能改到过去的日期', icon: 'none' })
       return
     }
     if (this.data.submitting) {

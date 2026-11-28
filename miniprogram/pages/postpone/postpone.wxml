@@ -6,13 +6,10 @@
   </view>
 
   <view class="card">
-    <picker mode="date" value="{{newDueDate}}" start="{{todayKey}}" bindchange="onDateChange">
-      <view class="picker">
-        <text class="grow">新的到期日</text>
-        <text class="strong">{{newDueDate}}</text>
-        <text class="meta">›</text>
-      </view>
-    </picker>
+    <view class="picker">
+      <text class="grow">改到</text>
+      <text class="strong">{{tomorrowText}}</text>
+    </view>
 
     <view class="divider"></view>
 

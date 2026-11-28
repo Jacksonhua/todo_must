@@ -1,20 +1,21 @@
 package com.duotodo.dto;
 
 import com.duotodo.common.Constraints;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 
 /**
- * 改期的请求。
+ * 改期请求。
  *
- * @param newDueDate 新的到期日；不能早于今天
- * @param title      新目标内容；不填就沿用旧标题
+ * <p>新到期日由服务端算（今天 + 1），客户端只能改标题。
+ *
+ * @param title       目标内容；不传就沿用原标题
+ * @param newDueDate  **已废弃**。老客户端还在传这个字段 —— 传了会被明确拒绝（42212），
+ *                    而不是悄悄忽略：用户否则会以为自己选的日期生效了
  */
 public record PostponeGoalRequest(
-        @NotNull(message = "新的到期日不能为空")
-        LocalDate newDueDate,
+        @Size(max = Constraints.MAX_GOAL_TITLE_LENGTH, message = "目标最多 20 字")
+        String title,
 
-        @Size(max = Constraints.MAX_GOAL_TITLE_LENGTH, message = "目标最多 20 个字")
-        String title) {
+        LocalDate newDueDate) {
 }

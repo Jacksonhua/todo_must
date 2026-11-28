@@ -428,11 +428,12 @@ class GoalServiceTest {
     void postponeTerminatesOldAndCreatesNew() {
         when(goalMapper.selectById(100L)).thenReturn(activeGoal());
 
-        GoalView view = goalService.postpone(SUPERVISED_ID, 100L, LocalDate.of(2026, 11, 20), null);
+        GoalView view = goalService.postpone(SUPERVISED_ID, 100L, null, null);
 
         // 标题不填就沿用旧的
         assertThat(view.title()).isEqualTo("背单词");
-        assertThat(view.dueDate()).isEqualTo(LocalDate.of(2026, 11, 20));
+        // 今天 = 2026-11-14，改期只能到明天
+        assertThat(view.dueDate()).isEqualTo(LocalDate.of(2026, 11, 15));
         assertThat(view.status()).isEqualTo(GoalStatus.ACTIVE);
 
         ArgumentCaptor<Goal> terminatedCaptor = ArgumentCaptor.forClass(Goal.class);
@@ -441,7 +442,7 @@ class GoalServiceTest {
 
         ArgumentCaptor<Goal> nextCaptor = ArgumentCaptor.forClass(Goal.class);
         verify(goalMapper).insert(nextCaptor.capture());
-        assertThat(nextCaptor.getValue().getDueDate()).isEqualTo(LocalDate.of(2026, 11, 20));
+        assertThat(nextCaptor.getValue().getDueDate()).isEqualTo(LocalDate.of(2026, 11, 15));
         assertThat(nextCaptor.getValue().getStatus()).isEqualTo(GoalStatus.ACTIVE);
 
         ArgumentCaptor<Event> eventCaptor = ArgumentCaptor.forClass(Event.class);
@@ -455,20 +456,34 @@ class GoalServiceTest {
     void postponeCanAlsoChangeTitle() {
         when(goalMapper.selectById(100L)).thenReturn(activeGoal());
 
-        GoalView view = goalService.postpone(SUPERVISED_ID, 100L, LocalDate.of(2026, 11, 20), "挂号");
+        GoalView view = goalService.postpone(SUPERVISED_ID, 100L, null, "挂号");
 
         assertThat(view.title()).isEqualTo("挂号");
     }
 
     @Test
-    @DisplayName("改期：改到过去的日期 → 42203")
-    void postponeRejectsPastDate() {
-        when(goalMapper.selectById(100L)).thenReturn(activeGoal());
+    @DisplayName("改期：目标还没到期 → 42212")
+    void postponeRejectsNotYetDue() {
+        Goal tomorrow = activeGoal();
+        tomorrow.setDueDate(LocalDate.of(2026, 11, 15));
+        when(goalMapper.selectById(100L)).thenReturn(tomorrow);
 
-        assertThatThrownBy(() -> goalService.postpone(SUPERVISED_ID, 100L, LocalDate.of(2026, 11, 13), null))
+        assertThatThrownBy(() -> goalService.postpone(SUPERVISED_ID, 100L, null, null))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).getErrorCode())
-                .isEqualTo(ErrorCode.DUE_DATE_IN_PAST);
+                .isEqualTo(ErrorCode.POSTPONE_ONLY_NEXT_DAY);
+    }
+
+    @Test
+    @DisplayName("改期：客户端还在传日期 → 42212，不悄悄忽略")
+    void postponeRejectsClientSuppliedDate() {
+        when(goalMapper.selectById(100L)).thenReturn(activeGoal());
+
+        assertThatThrownBy(() -> goalService.postpone(
+                SUPERVISED_ID, 100L, LocalDate.of(2026, 11, 20), null))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.POSTPONE_ONLY_NEXT_DAY);
     }
 
     @Test
@@ -476,7 +491,7 @@ class GoalServiceTest {
     void postponeRejectedForOtherOwner() {
         when(goalMapper.selectById(100L)).thenReturn(activeGoal());
 
-        assertThatThrownBy(() -> goalService.postpone(SUPERVISOR_ID, 100L, LocalDate.of(2026, 11, 20), null))
+        assertThatThrownBy(() -> goalService.postpone(SUPERVISOR_ID, 100L, null, null))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).getErrorCode())
                 .isEqualTo(ErrorCode.NOT_GOAL_OWNER);
@@ -489,7 +504,7 @@ class GoalServiceTest {
         completed.setStatus(GoalStatus.COMPLETED);
         when(goalMapper.selectById(100L)).thenReturn(completed);
 
-        assertThatThrownBy(() -> goalService.postpone(SUPERVISED_ID, 100L, LocalDate.of(2026, 11, 20), null))
+        assertThatThrownBy(() -> goalService.postpone(SUPERVISED_ID, 100L, null, null))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).getErrorCode())
                 .isEqualTo(ErrorCode.GOAL_ALREADY_COMPLETED);
@@ -500,7 +515,7 @@ class GoalServiceTest {
     void postponeMissingGoal() {
         when(goalMapper.selectById(100L)).thenReturn(null);
 
-        assertThatThrownBy(() -> goalService.postpone(SUPERVISED_ID, 100L, LocalDate.of(2026, 11, 20), null))
+        assertThatThrownBy(() -> goalService.postpone(SUPERVISED_ID, 100L, null, null))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).getErrorCode())
                 .isEqualTo(ErrorCode.GOAL_NOT_FOUND);
@@ -511,7 +526,7 @@ class GoalServiceTest {
     void postponeDoesNotTriggerPush() {
         when(goalMapper.selectById(100L)).thenReturn(activeGoal());
 
-        goalService.postpone(SUPERVISED_ID, 100L, LocalDate.of(2026, 11, 20), null);
+        goalService.postpone(SUPERVISED_ID, 100L, null, null);
 
         verify(eventPublisher, org.mockito.Mockito.never())
                 .publishEvent(any(com.duotodo.domain.EventRaised.class));

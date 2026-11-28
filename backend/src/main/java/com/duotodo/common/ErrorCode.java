@@ -84,7 +84,15 @@ public enum ErrorCode {
      * 用户可以在同一天里连续打卡，把目标链一路顶到后天、大后天 ——
      * 「每天一个目标」这件事就没了。
      */
-    GOAL_NOT_DUE_YET(42211, "还没到这一天");
+    GOAL_NOT_DUE_YET(42211, "还没到这一天"),
+
+    /**
+     * 改期只允许「今天 → 明天」。
+     *
+     * <p>日期由服务端算：让用户选日期等于把「什么时候算违约」交给违约方决定，
+     * 而且对已过期的目标，「原到期日 + 1」可能还是今天。
+     */
+    POSTPONE_ONLY_NEXT_DAY(42212, "改期只能延后一天");
 
     private final int code;
     private final String defaultMessage;

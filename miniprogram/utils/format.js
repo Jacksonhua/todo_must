@@ -39,6 +39,12 @@ function dateKey(date) {
   return y + '-' + m + '-' + d
 }
 
+// 'YYYY-MM-DD' → '11月15日'
+function dayLabel(dateKeyString) {
+  const parts = dateKeyString.split('-')
+  return Number(parts[1]) + '月' + Number(parts[2]) + '日'
+}
+
 // 'YYYY-MM-DD'
 function todayKey() {
   return dateKey(new Date())
@@ -120,6 +126,7 @@ module.exports = {
   dueLabel: dueLabel,
   dateLabel: dateLabel,
   dateKey: dateKey,
+  dayLabel: dayLabel,
   todayKey: todayKey,
   plusDays: plusDays,
   timeLabel: timeLabel,

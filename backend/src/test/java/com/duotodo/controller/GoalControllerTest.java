@@ -115,41 +115,44 @@ class GoalControllerTest extends AbstractControllerTest {
     @Test
     @DisplayName("改期：返回新的当前目标")
     void postponeReturnsNewGoal() throws Exception {
-        when(goalService.postpone(7L, 100L, LocalDate.of(2026, 11, 20), null))
-                .thenReturn(new GoalView(101L, "背单词", LocalDate.of(2026, 11, 20), GoalStatus.ACTIVE));
+        when(goalService.postpone(7L, 100L, null, null))
+                .thenReturn(new GoalView(101L, "背单词", LocalDate.of(2026, 11, 15), GoalStatus.ACTIVE));
+
+        mockMvc.perform(post("/api/v1/goals/100/postpone")
+                        .header("Authorization", "Bearer good-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.dueDate").value("2026-11-15"))
+                .andExpect(jsonPath("$.data.status").value("ACTIVE"));
+    }
+
+    @Test
+    @DisplayName("改期：客户端传了日期 → 42212（日期只能服务端算）")
+    void postponeRejectsClientSuppliedDate() throws Exception {
+        doThrow(new BusinessException(ErrorCode.POSTPONE_ONLY_NEXT_DAY))
+                .when(goalService).postpone(7L, 100L, LocalDate.of(2026, 11, 20), null);
 
         mockMvc.perform(post("/api/v1/goals/100/postpone")
                         .header("Authorization", "Bearer good-token")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"newDueDate\":\"2026-11-20\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.dueDate").value("2026-11-20"))
-                .andExpect(jsonPath("$.data.status").value("ACTIVE"));
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value(42212));
     }
 
     @Test
-    @DisplayName("改期：缺少到期日 → 40001")
-    void postponeRequiresDueDate() throws Exception {
+    @DisplayName("改期：目标还没到期 → 42212")
+    void postponeRejectsNotYetDue() throws Exception {
+        doThrow(new BusinessException(ErrorCode.POSTPONE_ONLY_NEXT_DAY))
+                .when(goalService).postpone(7L, 100L, null, null);
+
         mockMvc.perform(post("/api/v1/goals/100/postpone")
                         .header("Authorization", "Bearer good-token")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(40001));
-    }
-
-    @Test
-    @DisplayName("改期：改到过去的日期 → 42203")
-    void postponeRejectsPastDate() throws Exception {
-        doThrow(new BusinessException(ErrorCode.DUE_DATE_IN_PAST))
-                .when(goalService).postpone(7L, 100L, LocalDate.of(2026, 11, 13), null);
-
-        mockMvc.perform(post("/api/v1/goals/100/postpone")
-                        .header("Authorization", "Bearer good-token")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"newDueDate\":\"2026-11-13\"}"))
                 .andExpect(status().isUnprocessableEntity())
-                .andExpect(jsonPath("$.code").value(42203));
+                .andExpect(jsonPath("$.code").value(42212));
     }
 
     @Test

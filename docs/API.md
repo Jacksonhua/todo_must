@@ -134,10 +134,11 @@ POST   /goals/{goalId}/complete
   //      · **到期日还没到 42211**（今天打完卡后当前目标就是明天那条，不能接着打）
 
 POST   /goals/{goalId}/postpone
-  body: { newDueDate, title? }        // newDueDate 不能早于今天；title 不填则沿用旧标题
+  body: { title? }                    // 不再接收日期：新到期日 = 今天 + 1，服务端算
   → data: { id, title, dueDate, status }
   // 旧目标置为「已改期终止」+ 接上新目标 + 产生一条「改期」事件
-  // 改期事件【只在站内】：不推送、不消耗额度
+  // 传了 newDueDate（老客户端）或目标还没到期 → 42212
+  // 改期事件【只在站内】：不推送、不消耗额度（T-063 会改成推送）
 
 POST   /goals/{goalId}/title
   body: { title }                     // 必填，≤ 20 字

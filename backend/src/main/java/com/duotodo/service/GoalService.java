@@ -160,22 +160,31 @@ public class GoalService {
     }
 
     /**
-     * 改期：声明当前目标不作数，并指定一个新的到期日。
+     * 改期：把当前目标挪到**明天**。
      *
-     * <p>旧目标被终止，接上一条新目标。产生一次「改期」事件 ——
-     * **只在站内，不推送、不消耗额度**（中性信息，监督者没有可执行的动作，
-     * 推送只会白烧额度）。
+     * <p>日期由服务端算（今天 + 1），客户端不能选 —— 让用户选日期等于把
+     * 「什么时候算违约」交给违约方决定；而且对已过期的目标，「原到期日 + 1」
+     * 可能还是今天，语义混乱（ADR-0008）。
+     *
+     * <p>旧目标被终止，接上一条新目标。产生一次「改期」事件。
+     * 推送与扣额度在 T-065 一并处理；当前这条事件仍然**只在站内**。
      *
      * <p>只有目标的归属人（被监督者）能改自己的期。
+     *
+     * @param requestedDueDate 已废弃：老客户端还在传。传了就明确拒绝，不能悄悄忽略 ——
+     *                         否则用户会以为自己选的日期生效了
      */
     @Transactional(rollbackFor = Exception.class)
-    public GoalView postpone(Long userId, Long goalId, LocalDate newDueDate, String title) {
-        Goal goal = goalAccess.requireOwnedActive(userId, goalId);
-        if (newDueDate == null) {
-            throw new BusinessException(ErrorCode.PARAM_MISSING);
+    public GoalView postpone(Long userId, Long goalId, LocalDate requestedDueDate, String title) {
+        if (requestedDueDate != null) {
+            throw new BusinessException(ErrorCode.POSTPONE_ONLY_NEXT_DAY);
         }
-        if (newDueDate.isBefore(LocalDate.now(clock))) {
-            throw new BusinessException(ErrorCode.DUE_DATE_IN_PAST);
+        Goal goal = goalAccess.requireOwnedActive(userId, goalId);
+
+        LocalDate today = LocalDate.now(clock);
+        // 只允许「到期日 ≤ 今天」的目标推迟：还没到期就改期，是在给自己提前放假
+        if (goal.getDueDate().isAfter(today)) {
+            throw new BusinessException(ErrorCode.POSTPONE_ONLY_NEXT_DAY);
         }
 
         // 旧目标终止
@@ -189,7 +198,7 @@ public class GoalService {
         next.setSupervisedId(goal.getSupervisedId());
         next.setSupervisorId(goal.getSupervisorId());
         next.setTitle(title == null || title.isBlank() ? goal.getTitle() : title);
-        next.setDueDate(newDueDate);
+        next.setDueDate(today.plusDays(1));
         next.setStatus(GoalStatus.ACTIVE);
         goalMapper.insert(next);
 

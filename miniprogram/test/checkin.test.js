@@ -103,46 +103,31 @@ test('改期页：键盘弹起时底部按钮抬高，失焦落回', function ()
   assertEqual(page.data.keyboardHeight, 0)
 })
 
-test('改期页：默认新的到期日是明天', function () {
+test('改期页：显示「改到明天」，没有日期选择器', function () {
   helpers.stubWx(function () {})
   const page = helpers.instantiate(helpers.loadPage('../pages/postpone/postpone.js'))
 
   page.onLoad({ goalId: '100', title: '背单词' })
 
-  assertEqual(page.data.newDueDate, page.data.todayKey === page.data.newDueDate ? page.data.newDueDate : page.data.newDueDate)
-  assertEqual(page.data.newDueDate.length, 10)
+  // 日期由服务端算，页面只显示；文案形如「11月15日」
+  assertEqual(/^\d{1,2}月\d{1,2}日$/.test(page.data.tomorrowText), true)
   assertEqual(page.data.newTitle, '背单词')
+  assertEqual(typeof page.onDateChange, 'undefined')
 })
 
-test('改期页：改到过去的日期 → 被拦', function () {
-  const state = helpers.stubWx(function () {})
-  const page = helpers.instantiate(helpers.loadPage('../pages/postpone/postpone.js'))
-
-  page.onLoad({ goalId: '100', title: '背单词' })
-  page.onDateChange({ detail: { value: '2000-01-01' } })
-  page.onSubmit()
-
-  assertEqual(state.requestOptions, null)
-  assertEqual(state.toast.title, '不能改到过去的日期')
-})
-
-test('改期页：提交带上新的到期日和标题', function () {
-  const format = require('../utils/format.js')
-  // 不能用写死的日期 —— 今天是几号会变，写死的"未来"迟早变成过去
-  const future = format.plusDays(format.todayKey(), 3)
+test('改期页：提交只带标题，不带日期', function () {
   const state = helpers.stubWx(function (options) {
     options.success({ data: { code: 0, data: {} } })
   })
   const page = helpers.instantiate(helpers.loadPage('../pages/postpone/postpone.js'))
 
   page.onLoad({ goalId: '100', title: '背单词' })
-  page.onDateChange({ detail: { value: future } })
   page.onTitleInput({ detail: { value: '挂号' } })
   page.onSubmit()
 
   return Promise.resolve().then(function () {
     assertEqual(state.requestOptions.url.indexOf('/api/v1/goals/100/postpone') > 0, true)
-    assertEqual(state.requestOptions.data.newDueDate, future)
+    assertEqual(state.requestOptions.data.newDueDate, undefined)
     assertEqual(state.requestOptions.data.title, '挂号')
   })
 })

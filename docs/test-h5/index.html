@@ -1,0 +1,579 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>双人 Todo · 实机测试清单</title>
+<style>
+  :root {
+    --ink: #12233a;
+    --navy: #2f4b7c;
+    --mint: #3fb8a6;
+    --grey: #5b6b7c;
+    --line: #dfe6ef;
+    --wash: #f5f8fc;
+    --pass: #1f8a5f;
+    --fail: #c0392b;
+    --blocked: #b9770e;
+    --skip: #6b7a8c;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; background: var(--wash); color: var(--ink); overflow-x: hidden;
+    font: 15px/1.55 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    padding-bottom: 96px;
+  }
+  header {
+    position: sticky; top: 0; z-index: 20;
+    background: #fff; border-bottom: 1px solid var(--line);
+    padding: 12px 14px 10px;
+  }
+  h1 { margin: 0 0 2px; font-size: 17px; letter-spacing: .2px; }
+  .sub { color: var(--grey); font-size: 12px; }
+  .bar { height: 8px; border-radius: 6px; background: #e8eef6; overflow: hidden; margin: 10px 0 6px; }
+  .bar > i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--mint), #2f9e8d); transition: width .2s; }
+  .counts { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 12px; color: var(--grey); }
+  .counts b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .c-pass b { color: var(--pass); } .c-fail b { color: var(--fail); }
+  .c-blocked b { color: var(--blocked); } .c-skip b { color: var(--skip); }
+
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+  .toolbar > * { min-width: 0; max-width: 100%; }
+  .chip {
+    border: 1px solid var(--line); background: #fff; color: var(--grey);
+    border-radius: 999px; padding: 6px 12px; font-size: 13px; cursor: pointer;
+  }
+  .chip.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+  .chip small { opacity: .8; margin-left: 4px; }
+  input[type="search"], select {
+    border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px;
+    font-size: 14px; background: #fff; color: var(--ink); min-width: 0;
+  }
+  input[type="search"] { flex: 1 1 100%; }
+  @media (min-width: 560px) { input[type="search"] { flex: 1 1 200px; } }
+  select { flex: 1 1 120px; }
+  label.toggle { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--grey); }
+
+  main { padding: 12px 14px; }
+  .group { margin: 18px 0 8px; }
+  .group-head { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; }
+  .group-head h2 { margin: 0; font-size: 15px; }
+  .group-head span { color: var(--grey); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+  .case {
+    background: #fff; border: 1px solid var(--line); border-radius: 12px;
+    margin-bottom: 10px; overflow: hidden;
+  }
+  .case.fail { border-color: #f0b8b2; box-shadow: 0 0 0 1px #f7d9d5 inset; }
+  .case.blocked { border-color: #f0d3a8; }
+  .case-head {
+    display: flex; align-items: center; gap: 8px; padding: 12px 12px 12px 10px;
+    cursor: pointer; user-select: none; flex-wrap: nowrap;
+  }
+  .case-head > * { flex: none; }
+  .case-head > .ctitle { flex: 1 1 auto; }
+  @media (max-width: 380px) { .case-head .dep { display: none; } }
+  .cid {
+    font-size: 11px; font-weight: 700; color: var(--navy); background: #e9f0fa;
+    border-radius: 6px; padding: 2px 6px; flex: none;
+  }
+  .ctitle {
+    flex: 1 1 auto; min-width: 0; font-size: 14px; font-weight: 600;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .pill {
+    font-size: 11px; padding: 2px 7px; border-radius: 999px; flex: none;
+    border: 1px solid var(--line); color: var(--grey); background: #fff;
+  }
+  .pill.todo { color: var(--grey); }
+  .pill.pass { color: #fff; background: var(--pass); border-color: var(--pass); }
+  .pill.fail { color: #fff; background: var(--fail); border-color: var(--fail); }
+  .pill.blocked { color: #fff; background: var(--blocked); border-color: var(--blocked); }
+  .pill.skip { color: #fff; background: var(--skip); border-color: var(--skip); }
+  .dep { font-size: 11px; color: #8a5a00; background: #fff5e0; border: 1px solid #f2dcb0; border-radius: 6px; padding: 1px 6px; flex: none; }
+
+  .case-body { display: none; padding: 0 12px 14px; border-top: 1px dashed var(--line); }
+  .case.open .case-body { display: block; }
+  .case-body h4 { margin: 12px 0 4px; font-size: 12px; color: var(--grey); font-weight: 600; }
+  .case-body ol, .case-body ul { margin: 0; padding-left: 20px; }
+  .case-body li { margin: 3px 0; }
+  .case-body .pre { color: var(--ink); }
+  .cover { color: #8a97a8; font-size: 11px; margin-top: 8px; }
+
+  .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .btn {
+    border: 1px solid var(--line); background: #fff; color: var(--ink);
+    border-radius: 10px; padding: 8px 12px; font-size: 13px; cursor: pointer;
+  }
+  .btn.pass { border-color: #bfe5d4; color: var(--pass); }
+  .btn.fail { border-color: #f0c2bc; color: var(--fail); }
+  .btn.blocked { border-color: #f0d3a8; color: var(--blocked); }
+  .btn.ghost { color: var(--grey); }
+  .btn.primary { background: var(--navy); border-color: var(--navy); color: #fff; }
+
+  textarea {
+    width: 100%; min-height: 58px; margin-top: 10px; border: 1px solid var(--line);
+    border-radius: 10px; padding: 8px 10px; font: inherit; resize: vertical; color: var(--ink);
+  }
+
+  footer {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+    background: #fff; border-top: 1px solid var(--line);
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+    display: flex; gap: 8px; overflow-x: auto;
+  }
+  footer .btn { white-space: nowrap; }
+  .empty { color: var(--grey); text-align: center; padding: 40px 0; }
+  .toast {
+    position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%);
+    background: rgba(18,35,58,.92); color: #fff; padding: 8px 14px; border-radius: 10px;
+    font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>双人 Todo · 实机测试清单</h1>
+  <div class="sub" id="meta">加载中…</div>
+
+  <div class="bar"><i id="progress"></i></div>
+  <div class="counts">
+    <span>已测 <b id="n-done">0</b>/<b id="n-total">0</b></span>
+    <span class="c-pass">通过 <b id="n-pass">0</b></span>
+    <span class="c-fail">失败 <b id="n-fail">0</b></span>
+    <span class="c-blocked">阻塞 <b id="n-blocked">0</b></span>
+    <span class="c-skip">跳过 <b id="n-skip">0</b></span>
+    <span id="n-rate"></span>
+  </div>
+
+  <div class="toolbar">
+    <button class="chip on" data-filter="all">全部<small id="c-all"></small></button>
+    <button class="chip" data-filter="todo">未测<small id="c-todo"></small></button>
+    <button class="chip" data-filter="fail">失败<small id="c-fail"></small></button>
+    <button class="chip" data-filter="blocked">阻塞<small id="c-blocked"></small></button>
+    <input type="search" id="search" placeholder="搜编号 / 标题 / 任务号">
+    <select id="group-filter"><option value="all">全部分组</option></select>
+    <label class="toggle"><input type="checkbox" id="hide-templates"> 隐藏需模板 id 的用例</label>
+  </div>
+</header>
+
+<main id="list"></main>
+
+<footer>
+  <button class="btn primary" id="export-md">导出报告 (md)</button>
+  <button class="btn" id="export-json">导出进度 (json)</button>
+  <button class="btn" id="import-json">导入进度</button>
+  <button class="btn" id="export-csv">导出 CSV</button>
+  <button class="btn ghost" id="reset">清空</button>
+  <input type="file" id="file" accept=".json,application/json" hidden>
+</footer>
+
+<div class="toast" id="toast"></div>
+
+<script src="cases.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  var KEY = "duotodo-test-state-v1";
+  var STATUS = { todo: "未测", pass: "通过", fail: "失败", blocked: "阻塞", skip: "跳过" };
+  var DEP_LABEL = {
+    templates: "需模板id",
+    "two-accounts": "两账号",
+    cron: "需改cron",
+    sql: "需造数据",
+    device: "真机",
+    network: "断网"
+  };
+
+  var data = window.TEST_CASES;
+  if (!data || !data.groups) {
+    document.getElementById("meta").textContent = "cases.js 没加载成功";
+    return;
+  }
+
+  var all = [];
+  data.groups.forEach(function (g) {
+    g.cases.forEach(function (c) {
+      c.group = g.id;
+      c.groupName = g.name;
+      all.push(c);
+    });
+  });
+
+  // ---------- 状态 ----------
+  var state = { results: {}, meta: { startedAt: null, updatedAt: null, operator: "" } };
+
+  function loadState() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (!raw) return;
+      var parsed = JSON.parse(raw);
+      if (parsed && parsed.results) {
+        state.results = parsed.results;
+        state.meta = Object.assign(state.meta, parsed.meta || {});
+      }
+    } catch (e) {
+      toast("读取本地进度失败，本次不会持久化");
+    }
+  }
+
+  function saveState() {
+    state.meta.updatedAt = new Date().toISOString();
+    try {
+      localStorage.setItem(KEY, JSON.stringify(state));
+    } catch (e) {
+      toast("保存失败：浏览器禁用了本地存储");
+    }
+  }
+
+  function statusOf(id) {
+    var r = state.results[id];
+    return r && r.status ? r.status : "todo";
+  }
+
+  function setStatus(id, status) {
+    if (!state.meta.startedAt) state.meta.startedAt = new Date().toISOString();
+    if (status === "todo") {
+      delete state.results[id];
+    } else {
+      var prev = state.results[id] || {};
+      state.results[id] = { status: status, note: prev.note || "", at: new Date().toISOString() };
+    }
+    saveState();
+    render();
+  }
+
+  function setNote(id, note) {
+    var prev = state.results[id];
+    if (!prev) {
+      // 还没标记状态就写备注：先记着，状态仍是未测
+      state.results[id] = { status: "todo", note: note, at: new Date().toISOString() };
+    } else {
+      prev.note = note;
+      prev.at = new Date().toISOString();
+    }
+    saveState();
+  }
+
+  // ---------- 统计 ----------
+  function stats(cases) {
+    var s = { total: cases.length, pass: 0, fail: 0, blocked: 0, skip: 0, todo: 0 };
+    cases.forEach(function (c) {
+      var st = statusOf(c.id);
+      if (st === "todo") s.todo++; else s[st]++;
+    });
+    s.done = s.total - s.todo;
+    s.rate = s.done ? Math.round(((s.pass) / s.done) * 100) : 0;
+    return s;
+  }
+
+  // ---------- 渲染 ----------
+  var filter = "all";
+  var query = "";
+  var groupFilter = "all";
+  var hideTemplates = false;
+
+  function matches(c) {
+    var st = statusOf(c.id);
+    if (filter === "todo" && st !== "todo") return false;
+    if (filter === "fail" && st !== "fail") return false;
+    if (filter === "blocked" && st !== "blocked") return false;
+    if (groupFilter !== "all" && c.group !== groupFilter) return false;
+    if (hideTemplates && (c.deps || []).indexOf("templates") >= 0) return false;
+    if (query) {
+      var hay = [c.id, c.title, c.groupName, (c.covers || []).join(" "), c.pre || ""].join(" ").toLowerCase();
+      if (hay.indexOf(query) < 0) return false;
+    }
+    return true;
+  }
+
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function render() {
+    var total = stats(all);
+    document.getElementById("n-total").textContent = total.total;
+    document.getElementById("n-done").textContent = total.done;
+    document.getElementById("n-pass").textContent = total.pass;
+    document.getElementById("n-fail").textContent = total.fail;
+    document.getElementById("n-blocked").textContent = total.blocked;
+    document.getElementById("n-skip").textContent = total.skip;
+    document.getElementById("n-rate").textContent = "通过率（已测）" + total.rate + "%";
+    document.getElementById("progress").style.width = (total.total ? (total.done / total.total) * 100 : 0) + "%";
+    document.getElementById("c-all").textContent = total.total;
+    document.getElementById("c-todo").textContent = total.todo;
+    document.getElementById("c-fail").textContent = total.fail;
+    document.getElementById("c-blocked").textContent = total.blocked;
+
+    var meta = "用例 " + total.total + " 条 · 数据 " + (data.version || "") +
+      (data.updated ? "（更新于 " + data.updated + "）" : "");
+    if (state.meta.updatedAt) meta += " · 进度保存于 " + new Date(state.meta.updatedAt).toLocaleString();
+    document.getElementById("meta").textContent = meta;
+
+    var list = document.getElementById("list");
+    var html = "";
+    var shown = 0;
+
+    data.groups.forEach(function (g) {
+      var cases = g.cases.filter(matches);
+      if (!cases.length) return;
+      shown += cases.length;
+      var gs = stats(g.cases);
+      html += '<section class="group">' +
+        '<div class="group-head"><h2>' + esc(g.name) + '</h2>' +
+        '<span>' + gs.pass + "/" + gs.total + ' 通过' + (gs.fail ? " · " + gs.fail + " 失败" : "") + '</span></div>';
+
+      cases.forEach(function (c) {
+        var st = statusOf(c.id);
+        var r = state.results[c.id] || {};
+        var deps = (c.deps || []).map(function (d) {
+          return '<span class="dep">' + esc(DEP_LABEL[d] || d) + "</span>";
+        }).join("");
+
+        html += '<article class="case ' + st + '" data-id="' + esc(c.id) + '">' +
+          '<div class="case-head">' +
+            '<span class="cid">' + esc(c.id) + '</span>' +
+            '<span class="ctitle">' + esc(c.title) + '</span>' +
+            deps +
+            '<span class="pill ' + st + '">' + STATUS[st] + '</span>' +
+          '</div>' +
+          '<div class="case-body">' +
+            '<h4>前置</h4><div class="pre">' + esc(c.pre || "—") + '</div>' +
+            '<h4>步骤</h4><ol>' + (c.steps || []).map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") + '</ol>' +
+            '<h4>预期</h4><ul>' + (c.expect || []).map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") + '</ul>' +
+            '<div class="buttons">' +
+              '<button class="btn pass" data-act="pass">通过</button>' +
+              '<button class="btn fail" data-act="fail">失败</button>' +
+              '<button class="btn blocked" data-act="blocked">阻塞</button>' +
+              '<button class="btn ghost" data-act="skip">跳过</button>' +
+              '<button class="btn ghost" data-act="todo">清除</button>' +
+            '</div>' +
+            '<textarea placeholder="实际结果 / 日志 / 截图路径（失败时必填）">' + esc(r.note || "") + '</textarea>' +
+            '<div class="cover">覆盖：' + esc((c.covers || []).join("、") || "—") + " · " + esc(c.priority || "") + '</div>' +
+          '</div>' +
+        '</article>';
+      });
+      html += "</section>";
+    });
+
+    list.innerHTML = shown ? html : '<div class="empty">这个筛选下没有用例</div>';
+
+    // 恢复展开状态：失败/阻塞的默认展开
+    list.querySelectorAll(".case").forEach(function (el) {
+      var st = el.className.indexOf("fail") >= 0 || el.className.indexOf("blocked") >= 0;
+      if (st) el.classList.add("open");
+    });
+  }
+
+  // ---------- 事件 ----------
+  document.getElementById("list").addEventListener("click", function (e) {
+    var card = e.target.closest(".case");
+    if (!card) return;
+    var id = card.dataset.id;
+
+    var act = e.target.dataset.act;
+    if (act) {
+      setStatus(id, act);
+      return;
+    }
+    if (e.target.tagName === "TEXTAREA") return;
+    card.classList.toggle("open");
+  });
+
+  document.getElementById("list").addEventListener("input", function (e) {
+    if (e.target.tagName !== "TEXTAREA") return;
+    var card = e.target.closest(".case");
+    if (!card) return;
+    setNote(card.dataset.id, e.target.value);
+  });
+
+  document.querySelectorAll("[data-filter]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      filter = btn.dataset.filter;
+      document.querySelectorAll("[data-filter]").forEach(function (b) {
+        b.classList.toggle("on", b === btn);
+      });
+      render();
+    });
+  });
+
+  document.getElementById("search").addEventListener("input", function (e) {
+    query = e.target.value.trim().toLowerCase();
+    render();
+  });
+
+  var sel = document.getElementById("group-filter");
+  data.groups.forEach(function (g) {
+    var o = document.createElement("option");
+    o.value = g.id;
+    o.textContent = g.name;
+    sel.appendChild(o);
+  });
+  sel.addEventListener("change", function () {
+    groupFilter = sel.value;
+    render();
+  });
+
+  document.getElementById("hide-templates").addEventListener("change", function (e) {
+    hideTemplates = e.target.checked;
+    render();
+  });
+
+  // ---------- 导出 ----------
+  function download(name, text, type) {
+    var blob = new Blob([text], { type: type || "application/octet-stream" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () {
+      URL.revokeObjectURL(a.href);
+      a.remove();
+    }, 0);
+  }
+
+  function report() {
+    var t = stats(all);
+    var lines = [];
+    lines.push("# 双人 Todo 实机测试报告");
+    lines.push("");
+    lines.push("- 生成时间：" + new Date().toLocaleString());
+    if (state.meta.startedAt) lines.push("- 开始测试：" + new Date(state.meta.startedAt).toLocaleString());
+    lines.push("- 用例总数：" + t.total);
+    lines.push("- 已测：" + t.done + "（通过 " + t.pass + " · 失败 " + t.fail +
+      " · 阻塞 " + t.blocked + " · 跳过 " + t.skip + "）");
+    lines.push("- 通过率（已测）：" + t.rate + "%");
+    lines.push("");
+
+    lines.push("## 分组");
+    lines.push("");
+    lines.push("| 分组 | 通过 | 失败 | 阻塞 | 跳过 | 未测 | 小计 |");
+    lines.push("|---|---|---|---|---|---|---|");
+    data.groups.forEach(function (g) {
+      var s = stats(g.cases);
+      lines.push("| " + g.name + " | " + s.pass + " | " + s.fail + " | " + s.blocked +
+        " | " + s.skip + " | " + s.todo + " | " + s.total + " |");
+    });
+    lines.push("");
+
+    ["fail", "blocked"].forEach(function (key) {
+      var rows = all.filter(function (c) { return statusOf(c.id) === key; });
+      lines.push("## " + STATUS[key] + "（" + rows.length + "）");
+      lines.push("");
+      if (!rows.length) {
+        lines.push("无");
+      } else {
+        rows.forEach(function (c) {
+          var r = state.results[c.id] || {};
+          lines.push("- **" + c.id + " " + c.title + "** — " + (r.note ? r.note.replace(/\n/g, " ") : "（无备注）"));
+        });
+      }
+      lines.push("");
+    });
+
+    var skipped = all.filter(function (c) { return statusOf(c.id) === "skip"; });
+    if (skipped.length) {
+      lines.push("## 跳过（" + skipped.length + "）");
+      lines.push("");
+      skipped.forEach(function (c) {
+        var r = state.results[c.id] || {};
+        lines.push("- " + c.id + " " + c.title + (r.note ? " — " + r.note : ""));
+      });
+      lines.push("");
+    }
+
+    var todo = all.filter(function (c) { return statusOf(c.id) === "todo"; });
+    lines.push("## 未测（" + todo.length + "）");
+    lines.push("");
+    lines.push(todo.length ? todo.map(function (c) { return c.id + " " + c.title; }).join("；") : "无");
+    lines.push("");
+    return lines.join("\n");
+  }
+
+  function csv() {
+    var rows = [["编号", "分组", "标题", "优先级", "状态", "备注", "更新时间"]];
+    all.forEach(function (c) {
+      var r = state.results[c.id] || {};
+      rows.push([c.id, c.groupName, c.title, c.priority || "", STATUS[statusOf(c.id)],
+        (r.note || "").replace(/"/g, '""'), r.at || ""]);
+    });
+    return rows.map(function (r) {
+      return r.map(function (v) { return '"' + String(v) + '"'; }).join(",");
+    }).join("\r\n");
+  }
+
+  document.getElementById("export-md").addEventListener("click", function () {
+    download("双人Todo-实机测试报告.md", report(), "text/markdown;charset=utf-8");
+    toast("已导出 Markdown 报告");
+  });
+
+  document.getElementById("export-csv").addEventListener("click", function () {
+    // 加 BOM，Excel 打开不乱码
+    download("双人Todo-实机测试结果.csv", "\ufeff" + csv(), "text/csv;charset=utf-8");
+    toast("已导出 CSV");
+  });
+
+  document.getElementById("export-json").addEventListener("click", function () {
+    download("双人Todo-实机测试进度.json",
+      JSON.stringify({ version: data.version, exportedAt: new Date().toISOString(), results: state.results, meta: state.meta }, null, 2),
+      "application/json");
+    toast("已导出进度 JSON");
+  });
+
+  document.getElementById("import-json").addEventListener("click", function () {
+    document.getElementById("file").click();
+  });
+
+  document.getElementById("file").addEventListener("change", function (e) {
+    var file = e.target.files && e.target.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var parsed = JSON.parse(reader.result);
+        if (!parsed.results) throw new Error("缺少 results");
+        state.results = parsed.results;
+        state.meta = Object.assign(state.meta, parsed.meta || {});
+        saveState();
+        render();
+        toast("已导入 " + Object.keys(parsed.results).length + " 条结果");
+      } catch (err) {
+        toast("导入失败：" + err.message);
+      }
+      e.target.value = "";
+    };
+    reader.readAsText(file, "utf-8");
+  });
+
+  document.getElementById("reset").addEventListener("click", function () {
+    if (!confirm("清空本机所有测试结果？（不影响用例本身）")) return;
+    state = { results: {}, meta: { startedAt: null, updatedAt: null, operator: "" } };
+    try { localStorage.removeItem(KEY); } catch (e) { /* 忽略 */ }
+    render();
+    toast("已清空");
+  });
+
+  // ---------- 启动 ----------
+  var timer = null;
+  function toast(msg) {
+    var el = document.getElementById("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(timer);
+    timer = setTimeout(function () { el.classList.remove("show"); }, 1600);
+  }
+
+  loadState();
+  render();
+
+})();
+</script>
+</body>
+</html>

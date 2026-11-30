@@ -2,10 +2,13 @@ package com.duotodo.controller;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
 import com.duotodo.common.AppProperties;
+import com.duotodo.entity.SysUser;
+import com.duotodo.mapper.SysUserMapper;
 import com.duotodo.service.RateLimiter;
 import java.time.Duration;
 import org.junit.jupiter.api.AfterEach;
@@ -38,9 +41,26 @@ abstract class AbstractControllerTest {
     @MockBean
     protected RateLimiter rateLimiter;
 
+    /**
+     * JWT 过滤器会拿令牌里的 id 查一次用户 —— 查不到就当未登录（401）。
+     *
+     * <p>切片测试里没有真实数据源，所以统一给一个「用户存在」的默认桩；
+     * 要验幽灵令牌的用例自己覆盖成 {@code null}。
+     */
+    @MockBean
+    protected SysUserMapper sysUserMapper;
+
     @BeforeEach
     void allowRateLimit() {
         when(rateLimiter.tryAcquire(anyString(), anyInt(), any(Duration.class))).thenReturn(true);
+    }
+
+    @BeforeEach
+    void existingUser() {
+        SysUser user = new SysUser();
+        user.setId(7L);
+        user.setNickname("测试用户");
+        when(sysUserMapper.selectById(anyLong())).thenReturn(user);
     }
 
     @AfterEach

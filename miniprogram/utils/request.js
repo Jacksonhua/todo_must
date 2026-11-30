@@ -42,7 +42,8 @@ function send(options) {
           return
         }
         // 40405 = 令牌里的用户已经不存在（重置过开发库）。
-        // 这不是业务错误，而是登录态失效 —— 和 40101 一样重登再重放，
+        // 现在 JWT 过滤器会先查一次用户、直接回 40101；这里保留 40405 作为兜底
+        // （/auth/me 走的是 Service 层判断）。两种情况都按「登录态失效」重登再重放，
         // 否则旧令牌会让页面一直空白。
         if (body.code === 40101 || body.code === 40405) {
           handleUnauthorized(options, resolve, reject)

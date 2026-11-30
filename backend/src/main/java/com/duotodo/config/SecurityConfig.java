@@ -2,6 +2,7 @@ package com.duotodo.config;
 
 import com.duotodo.common.ErrorCode;
 import com.duotodo.common.R;
+import com.duotodo.mapper.SysUserMapper;
 import com.duotodo.security.JwtAuthenticationFilter;
 import com.duotodo.security.JwtService;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -65,8 +66,8 @@ public class SecurityConfig {
     }
 
     @Bean
-    public JwtAuthenticationFilter jwtAuthenticationFilter(JwtService jwtService) {
-        return new JwtAuthenticationFilter(jwtService);
+    public JwtAuthenticationFilter jwtAuthenticationFilter(JwtService jwtService, SysUserMapper sysUserMapper) {
+        return new JwtAuthenticationFilter(jwtService, sysUserMapper);
     }
 
     /**

@@ -2,6 +2,7 @@ package com.duotodo.controller;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -134,6 +135,22 @@ class InvitationControllerTest extends AbstractControllerTest {
                         .content("{\"grantedDaily\":true}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(40101));
+    }
+
+    @Test
+    @DisplayName("令牌里的用户已不存在（重置过库）→ 401，不是外键 500")
+    void ghostTokenIsRejected() throws Exception {
+        when(sysUserMapper.selectById(7L)).thenReturn(null);
+
+        mockMvc.perform(post("/api/v1/invitations/abc123/accept")
+                        .header("Authorization", "Bearer good-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"grantedDaily\":true}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(40101));
+
+        // 根本没进业务层，更不会去插一条 supervisor_id 不存在的 relation
+        verifyNoInteractions(relationService);
     }
 
     @Test

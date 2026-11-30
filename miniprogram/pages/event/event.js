@@ -1,5 +1,5 @@
 const request = require('../../utils/request.js')
-const config = require('../../config.js')
+const subscribe = require('../../utils/subscribe.js')
 const format = require('../../utils/format.js')
 const avatar = require('../../utils/avatar.js')
 const badge = require('../../utils/badge.js')
@@ -134,17 +134,15 @@ Page({
       return
     }
 
-    if (this.data.confirmedAt || this.data.superseded || !config.SUBSCRIBE_TEMPLATE_DAILY_ID) {
+    if (this.data.confirmedAt || this.data.superseded) {
       this.doInteract(false)
       return
     }
 
     this.setData({ submitting: true })
-    wx.requestSubscribeMessage({
-      tmplIds: [config.SUBSCRIBE_TEMPLATE_DAILY_ID],
-      complete: function (res) {
-        self.doInteract(res[config.SUBSCRIBE_TEMPLATE_DAILY_ID] === 'accept')
-      }
+    // 没配模板 id 时 request() 直接返回 false，不弹空窗
+    subscribe.request().then(function (granted) {
+      self.doInteract(granted)
     })
   },
 

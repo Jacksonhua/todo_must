@@ -1,5 +1,5 @@
 const request = require('../../utils/request.js')
-const config = require('../../config.js')
+const subscribe = require('../../utils/subscribe.js')
 const avatar = require('../../utils/avatar.js')
 const errors = require('../../utils/errors.js')
 
@@ -69,41 +69,22 @@ Page({
     }
     this.setData({ accepting: true })
 
-    var daily = config.SUBSCRIBE_TEMPLATE_DAILY_ID
-    var brk = config.SUBSCRIBE_TEMPLATE_BREAK_ID
-    var ids = []
-    if (daily) {
-      ids.push(daily)
-    }
-    if (brk) {
-      ids.push(brk)
-    }
-    if (ids.length === 0) {
-      // 没配模板 id（本地开发）：跳过订阅弹窗，直接建立关系
-      this.doAccept(false, false)
-      return
-    }
-
     var self = this
-    wx.requestSubscribeMessage({
-      tmplIds: ids,
-      complete: function (res) {
-        // 两个模板分开判断：用户可能只勾了日常，没勾断卡
-        self.doAccept(daily && res[daily] === 'accept', brk && res[brk] === 'accept')
-      }
+    // 没配模板 id（本地开发）时 request() 立刻返回 false，不弹空窗
+    subscribe.request().then(function (granted) {
+      self.doAccept(granted)
     })
   },
 
-  doAccept: function (grantedDaily, grantedBreak) {
+  doAccept: function (grantedDaily) {
     var self = this
     request
       .post('/api/v1/invitations/' + this.data.code + '/accept', {
-        grantedDaily: !!grantedDaily,
-        grantedBreak: !!grantedBreak
+        grantedDaily: !!grantedDaily
       })
       .then(function () {
         wx.showToast({
-          title: grantedDaily || grantedBreak ? '好，开始互相监督' : '关系已建立',
+          title: grantedDaily ? '好，开始互相监督' : '关系已建立',
           icon: 'success'
         })
         setTimeout(function () {

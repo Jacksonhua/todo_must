@@ -36,7 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
  * </ul>
  *
  * <p>缺卡时：有豁免就消耗、连胜照常 +1；没有就**断卡** ——
- * 关系 `BROKEN`、该代次进行中的目标终止、双方各一条站内消息，微信按各自的 `break` 额度尝试。
+ * 关系 `BROKEN`、该代次进行中的目标终止、双方各一条站内消息，微信按各自的额度尝试。
  *
  * <p>**整个方法一个事务**：断卡、终止目标、两条消息、结算记录要么全成要么全不成。
  * 调用方（定时任务）逐条调用并各自兜异常，所以一条关系失败不影响整批。
@@ -207,7 +207,7 @@ public class SettlementService {
                 .eq(Goal::getRelationId, relation.getId())
                 .eq(Goal::getStatus, GoalStatus.ACTIVE));
 
-        // 站内必发，双方各一条；微信推送由监听器按各自的 break 额度尝试
+        // 站内必发，双方各一条；微信推送由监听器按各自的额度尝试
         writeEvent(relation, goal, EventType.BROKEN, relation.getSupervisedId(), reason.getText());
         writeEvent(relation, goal, EventType.BROKEN, relation.getSupervisorId(), reason.getText());
     }
@@ -230,10 +230,10 @@ public class SettlementService {
         eventMapper.insert(event);
 
         if (type == EventType.BROKEN) {
-            // 断卡用独立模板：额度专属，不会被日常推送吃掉
+            // 断卡也走唯一的模板：一次授权只够发一条，所以日常和断卡共用一个额度池
             eventPublisher.publishEvent(new EventRaised(event.getId(), relation.getSupervisedId(),
                     relation.getSupervisorId(), receiverId, type, event.getGoalId(),
-                    PushTemplate.BREAK));
+                    PushTemplate.DAILY));
         }
     }
 

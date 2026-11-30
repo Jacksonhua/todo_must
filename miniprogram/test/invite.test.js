@@ -33,20 +33,17 @@ test('邀请页：生成邀请码带上目标标题', function () {
   })
 })
 
-test('邀请页：一次点击申请两个模板，两个授权一起提交', function () {
+test('邀请页：一次点击申请订阅授权，并提交授权结果', function () {
   const state = helpers.stubWx(function (options) {
     options.success({ data: { code: 0, data: { code: 'abc123', expiresAt: '2026-11-21T10:00:00' } } })
   })
-  // 用户只勾了日常，没勾断卡
   state.subscribeResponder = function (options) {
-    options.complete({ 'tmpl-daily': 'accept', 'tmpl-break': 'reject' })
+    options.complete({ 'tmpl-1': 'accept' })
   }
 
   const config = require('../config.js')
-  const originalDaily = config.SUBSCRIBE_TEMPLATE_DAILY_ID
-  const originalBreak = config.SUBSCRIBE_TEMPLATE_BREAK_ID
-  config.SUBSCRIBE_TEMPLATE_DAILY_ID = 'tmpl-daily'
-  config.SUBSCRIBE_TEMPLATE_BREAK_ID = 'tmpl-break'
+  const original = config.SUBSCRIBE_TEMPLATE_ID
+  config.SUBSCRIBE_TEMPLATE_ID = 'tmpl-1'
 
   const page = helpers.instantiate(helpers.loadPage('../pages/invite/invite.js'))
   page.setData({ title: '背单词' })
@@ -57,12 +54,13 @@ test('邀请页：一次点击申请两个模板，两个授权一起提交', fu
       return Promise.resolve()
     })
     .then(function () {
-      assertEqual(state.subscribeOptions.tmplIds.length, 2)
-      assertEqual(state.subscribeOptions.tmplIds[1], 'tmpl-break')
+      // 只有一个模板：一次授权只够发一条
+      assertEqual(state.subscribeOptions.tmplIds.length, 1)
+      assertEqual(state.subscribeOptions.tmplIds[0], 'tmpl-1')
       assertEqual(state.requestOptions.data.grantedDaily, true)
-      assertEqual(state.requestOptions.data.grantedBreak, false)
-      config.SUBSCRIBE_TEMPLATE_DAILY_ID = originalDaily
-      config.SUBSCRIBE_TEMPLATE_BREAK_ID = originalBreak
+      // 旧的第二个授权字段必须彻底删掉
+      assertEqual(state.requestOptions.data.grantedBreak, undefined)
+      config.SUBSCRIBE_TEMPLATE_ID = original
     })
 })
 
@@ -130,8 +128,8 @@ test('接受页：【一次点击】同时拉起订阅弹窗并带上授权结�
   }
 
   const config = require('../config.js')
-  const original = config.SUBSCRIBE_TEMPLATE_DAILY_ID
-  config.SUBSCRIBE_TEMPLATE_DAILY_ID = 'tmpl-1'
+  const original = config.SUBSCRIBE_TEMPLATE_ID
+  config.SUBSCRIBE_TEMPLATE_ID = 'tmpl-1'
 
   const page = helpers.instantiate(helpers.loadPage('../pages/accept/accept.js'))
   page.setData({ code: 'abc123' })
@@ -151,48 +149,8 @@ test('接受页：【一次点击】同时拉起订阅弹窗并带上授权结�
       })[0]
       assertEqual(accept !== undefined, true)
       assertEqual(accept.data.grantedDaily, true)
-      config.SUBSCRIBE_TEMPLATE_DAILY_ID = original
-    })
-})
-
-test('接受页：一次点击申请两个模板，两个 granted 分开提交', function () {
-  const auth = require('../utils/auth.js')
-  auth.save('token-abc')
-  const requests = []
-  const state = helpers.stubWx(function (options) {
-    requests.push(options)
-    options.success({ data: { code: 0, data: { relation: { supervisedId: 7, supervisorId: 9 } } } })
-  })
-  // 用户只勾了日常，没勾断卡 —— 两个额度必须分开算
-  state.subscribeResponder = function (options) {
-    options.complete({ 'tmpl-daily': 'accept', 'tmpl-break': 'reject' })
-  }
-
-  const config = require('../config.js')
-  const originalDaily = config.SUBSCRIBE_TEMPLATE_DAILY_ID
-  const originalBreak = config.SUBSCRIBE_TEMPLATE_BREAK_ID
-  config.SUBSCRIBE_TEMPLATE_DAILY_ID = 'tmpl-daily'
-  config.SUBSCRIBE_TEMPLATE_BREAK_ID = 'tmpl-break'
-
-  const page = helpers.instantiate(helpers.loadPage('../pages/accept/accept.js'))
-  page.setData({ code: 'abc123' })
-  page.onAccept()
-
-  return Promise.resolve()
-    .then(function () {
-      return Promise.resolve()
-    })
-    .then(function () {
-      assertEqual(state.subscribeOptions.tmplIds.length, 2)
-      assertEqual(state.subscribeOptions.tmplIds[1], 'tmpl-break')
-
-      const accept = requests.filter(function (r) {
-        return r.url.indexOf('/accept') > 0
-      })[0]
-      assertEqual(accept.data.grantedDaily, true)
-      assertEqual(accept.data.grantedBreak, false)
-      config.SUBSCRIBE_TEMPLATE_DAILY_ID = originalDaily
-      config.SUBSCRIBE_TEMPLATE_BREAK_ID = originalBreak
+      assertEqual(accept.data.grantedBreak, undefined)
+      config.SUBSCRIBE_TEMPLATE_ID = original
     })
 })
 
@@ -209,8 +167,8 @@ test('接受页：用户拒绝授权 → 仍然建立关系，grantedDaily=false
   }
 
   const config = require('../config.js')
-  const original = config.SUBSCRIBE_TEMPLATE_DAILY_ID
-  config.SUBSCRIBE_TEMPLATE_DAILY_ID = 'tmpl-1'
+  const original = config.SUBSCRIBE_TEMPLATE_ID
+  config.SUBSCRIBE_TEMPLATE_ID = 'tmpl-1'
 
   const page = helpers.instantiate(helpers.loadPage('../pages/accept/accept.js'))
   page.setData({ code: 'abc123' })
@@ -221,7 +179,7 @@ test('接受页：用户拒绝授权 → 仍然建立关系，grantedDaily=false
       return r.url.indexOf('/accept') > 0
     })[0]
     assertEqual(accept.data.grantedDaily, false)
-    config.SUBSCRIBE_TEMPLATE_DAILY_ID = original
+    config.SUBSCRIBE_TEMPLATE_ID = original
   })
 })
 
@@ -271,23 +229,27 @@ test('接受页：没配模板 id 时跳过订阅弹窗，直接建立关系', f
   })
 
   const config = require('../config.js')
-  const original = config.SUBSCRIBE_TEMPLATE_DAILY_ID
-  config.SUBSCRIBE_TEMPLATE_DAILY_ID = ''
+  const original = config.SUBSCRIBE_TEMPLATE_ID
+  config.SUBSCRIBE_TEMPLATE_ID = ''
 
   const page = helpers.instantiate(helpers.loadPage('../pages/accept/accept.js'))
   page.setData({ code: 'abc123' })
   page.onAccept()
 
-  return Promise.resolve().then(function () {
-    assertEqual(state.subscribeOptions, null)
-    const accept = requests.filter(function (r) {
-      return r.url.indexOf('/accept') > 0
-    })[0]
-    assertEqual(accept.data.grantedDaily, false)
-    // 接受成功后要给提示并回首页（曾经因为 PENDING_KEY 未定义，整段 then 抛错被吞掉）
-    assertEqual(state.toast.title, '关系已建立')
-    config.SUBSCRIBE_TEMPLATE_DAILY_ID = original
-  })
+  return Promise.resolve()
+    .then(function () {
+      return Promise.resolve()
+    })
+    .then(function () {
+      assertEqual(state.subscribeOptions, null)
+      const accept = requests.filter(function (r) {
+        return r.url.indexOf('/accept') > 0
+      })[0]
+      assertEqual(accept.data.grantedDaily, false)
+      // 接受成功后要给提示并回首页（曾经因为 PENDING_KEY 未定义，整段 then 抛错被吞掉）
+      assertEqual(state.toast.title, '关系已建立')
+      config.SUBSCRIBE_TEMPLATE_ID = original
+    })
 })
 
 // ---------- 工具 ----------

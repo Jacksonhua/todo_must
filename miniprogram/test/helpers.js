@@ -44,6 +44,9 @@ function stubWx(responder) {
       state.subscribeOptions = options
       if (state.subscribeResponder) {
         state.subscribeResponder(options)
+      } else {
+        // 默认当成用户拒绝：不关心授权的用例也能继续跑完，不会卡在 Promise 上
+        options.complete({})
       }
     },
     login: function (options) {

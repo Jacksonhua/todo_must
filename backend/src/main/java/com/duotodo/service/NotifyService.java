@@ -106,7 +106,7 @@ public class NotifyService {
 
             // 昵称与标题都要按模板字段的长度上限截断 —— 超了微信返回 47003，推送直接废掉
             message.addData(new WxMaSubscribeMessage.MsgData()
-                    .setName(config.getFieldName())
+                    .setName(config.getFieldNickname())
                     .setValue(Texts.truncate(sender == null ? "" : sender.getNickname(), maxLength)));
             message.addData(new WxMaSubscribeMessage.MsgData()
                     .setName(config.getFieldGoal())

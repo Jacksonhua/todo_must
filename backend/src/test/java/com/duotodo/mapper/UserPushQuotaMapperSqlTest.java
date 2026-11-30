@@ -48,24 +48,11 @@ class UserPushQuotaMapperSqlTest extends AbstractMapperSqlTest {
     }
 
     @Test
-    @DisplayName("两个模板互不相通：daily 花光了 break 还在")
-    void templatesAreIndependent() {
-        long userId = user("小A");
-        userPushQuotaMapper.increment(userId, PushTemplate.DAILY.getKey());
-        userPushQuotaMapper.increment(userId, PushTemplate.BREAK.getKey());
-
-        userPushQuotaMapper.decrement(userId, PushTemplate.DAILY.getKey());
-
-        assertThat(userPushQuotaMapper.countOrZero(userId, PushTemplate.DAILY)).isZero();
-        assertThat(userPushQuotaMapper.countOrZero(userId, PushTemplate.BREAK)).isEqualTo(1);
-    }
-
-    @Test
     @DisplayName("没有这一行时额度按 0 算，不是 null")
     void missingRowCountsAsZero() {
         long userId = user("小A");
 
-        assertThat(userPushQuotaMapper.countOrZero(userId, PushTemplate.BREAK)).isZero();
-        assertThat(userPushQuotaMapper.decrement(userId, PushTemplate.BREAK.getKey())).isZero();
+        assertThat(userPushQuotaMapper.countOrZero(userId, PushTemplate.DAILY)).isZero();
+        assertThat(userPushQuotaMapper.decrement(userId, PushTemplate.DAILY.getKey())).isZero();
     }
 }

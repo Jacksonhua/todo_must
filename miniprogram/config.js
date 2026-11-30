@@ -16,8 +16,8 @@ const BASE_URL = 'http://192.168.1.4:8080'
 // 每次改完代码、上传体验版之前，把这两个值改掉。
 // 「我的」页底部会显示它 —— 手机上显示的版本对不上，就说明跑的还是旧包，
 // 不用猜"到底是代码没改对，还是包没更新"。
-const APP_VERSION = '1.6.2'
-const BUILD_TIME = '2026-11-28 00:52'
+const APP_VERSION = '1.7.0'
+const BUILD_TIME = '2026-11-30 12:00'
 
 // ── 目标留言轮询 ──────────────────────────────────────────────────────────
 // 只在目标详情页可见时运行；对方的新留言最多等这么久就会出现。
@@ -26,21 +26,18 @@ const NOTE_POLL_INTERVAL_MS = 3000
 const NOTE_POLL_MAX_INTERVAL_MS = 12000
 
 // ── 微信订阅消息模板 id ────────────────────────────────────────────────────
-// 必须与小程序后台申请到的模板**完全一致**（包括后端 app.wechat.templates.daily / .break）。
-// 留空时前端会跳过订阅弹窗、直接建立关系（本地开发方便，但没有微信推送）。
-//
-// 两个模板、两个额度池，互不相通：
-//   daily：邀请被接受、21:00 提醒、完成、推迟
-//   break：断卡专用，只在关系断掉时用，不会被日常推送吃掉
-const SUBSCRIBE_TEMPLATE_DAILY_ID = ''
-const SUBSCRIBE_TEMPLATE_BREAK_ID = ''
+// 只有一个模板（微信后台的「服务状态提醒」），日常提醒和断卡通知共用。
+// 原因：一次性订阅是「用户 + 模板」维度，一次授权只能发一条 ——
+// 两个模板 id 填同一个也还是一份授权，后端却会多记一次额度（ADR-0010）。
+// 留空时前端会跳过订阅弹窗、直接走业务流程（本地开发方便，但没有微信推送）。
+// 必须与后端 app.wechat.templates.daily.template-id 一致。
+const SUBSCRIBE_TEMPLATE_ID = 'OLErjQ3NN9BBoUgEOBkk1867zwZmP-ncE64Akhex924'
 
 module.exports = {
   BASE_URL: BASE_URL,
   APP_VERSION: APP_VERSION,
   BUILD_TIME: BUILD_TIME,
-  SUBSCRIBE_TEMPLATE_DAILY_ID: SUBSCRIBE_TEMPLATE_DAILY_ID,
-  SUBSCRIBE_TEMPLATE_BREAK_ID: SUBSCRIBE_TEMPLATE_BREAK_ID,
+  SUBSCRIBE_TEMPLATE_ID: SUBSCRIBE_TEMPLATE_ID,
   NOTE_POLL_INTERVAL_MS: NOTE_POLL_INTERVAL_MS,
   NOTE_POLL_MAX_INTERVAL_MS: NOTE_POLL_MAX_INTERVAL_MS
 }

@@ -117,22 +117,23 @@ app:
     invitation-window-seconds: 60
   wechat:
     timeout-millis: 5000
-    # 两个订阅消息模板，键必须与 PushTemplate 的 key 一致（daily / break）。
-    # 模板 id 与字段名必须与微信后台申请的一致，否则返回 47003。
-    # 没申请到就先留空 —— 该模板不推送，事件照常进站内。
+    # 只有一个订阅消息模板（微信后台的「服务状态提醒」）。
+    # 日常提醒和断卡通知共用它：一次授权只能发一条，所以额度也只有一个池。
+    # 字段名必须与微信后台一致，否则返回 47003；没申请到就留空，推送降级站内。
     templates:
       daily:
-        template-id: ${WX_TEMPLATE_DAILY_ID:}
-        field-name: thing1
-        field-goal: thing2
-        field-time: time3
-        field-status: thing4
-        page: "pages/event/event?eventId={eventId}"
-        time-format: "yyyy年M月d日 HH:mm"
-        max-field-length: 20
-      break:
-        # 断卡专用，额度与 daily 互不相通；字段名等模板申请后再补（T-069）
-        template-id: ${WX_TEMPLATE_BREAK_ID:}
+        # 模板 id 不是秘密（前端 config.js 里也有一份，用户能在开发者工具里看到）。
+        # 这里给默认值是为了两边**天生一致** —— 少一个环境变量就能少一处「前端弹窗了、
+        # 后端却因为没配 id 而静默降级站内」的排查。要换模板时改这一处 + config.js。
+        template-id: ${WX_TEMPLATE_DAILY_ID:OLErjQ3NN9BBoUgEOBkk1867zwZmP-ncE64Akhex924}
+        # 服务名称 ← 目标标题
+        field-goal: thing1
+        # 客户名称 ← 对方昵称
+        field-nickname: thing2
+        # 备注 ← 时间
+        field-time: thing4
+        # 当前状态 ← 已完成 / 未完成 / 已改期 / 已接受 / 已断卡（phrase 上限 5 个汉字）
+        field-status: phrase3
         page: "pages/event/event?eventId={eventId}"
         time-format: "yyyy年M月d日 HH:mm"
         max-field-length: 20

@@ -75,14 +75,13 @@ Page({
     }
     this.setData({ submitting: true })
 
-    // 这一次点击同时申请两个模板：被监督者既要收日常提醒，也要收断卡通知
-    subscribe.request(['daily', 'break']).then(function (granted) {
+    // 这一次点击申请订阅授权：日常提醒和断卡通知共用一个模板
+    subscribe.request().then(function (granted) {
       return request
         .post('/api/v1/relations/invitations', {
           title: title,
           items: items,
-          grantedDaily: granted.daily,
-          grantedBreak: granted.break
+          grantedDaily: granted
         })
         .then(function (data) {
           self.setData({ submitting: false, code: data.code, expiresAt: data.expiresAt })

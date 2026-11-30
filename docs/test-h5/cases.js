@@ -445,16 +445,16 @@ window.TEST_CASES = {
       cases: [
         {
           id: "I01", title: "没配模板：不弹窗、业务照常", priority: "P0", deps: [],
-          pre: "config.js 两个模板 id 为空",
+          pre: "config.js 的 SUBSCRIBE_TEMPLATE_ID 为空",
           steps: ["生成邀请码", "接受邀请", "打卡", "评论确认"],
           expect: ["全程不弹订阅窗", "所有动作照常成功", "事件都在站内"],
           covers: ["T-057", "T-071"]
         },
         {
           id: "I02", title: "有模板：授权后额度 +1", priority: "P0", deps: ["templates"],
-          pre: "两个模板 id 已配置",
+          pre: "模板 id 已配置（前后端一致）",
           steps: ["生成邀请码，弹窗里勾选同意"],
-          expect: ["弹窗申请两个模板", "授权后 user_push_quota 对应行 +1"],
+          expect: ["只弹一个订阅窗", "授权后 user_push_quota 的 daily 行 +1"],
           covers: ["T-058", "T-071"]
         },
         {
@@ -472,10 +472,10 @@ window.TEST_CASES = {
           covers: ["T-058"]
         },
         {
-          id: "I05", title: "断卡用独立模板 break", priority: "P1", deps: ["templates", "sql"],
-          pre: "daily 额度已花光，break 还有",
+          id: "I05", title: "断卡共用同一个模板与额度池", priority: "P1", deps: ["templates", "sql"],
+          pre: "收件人 daily 额度还有 1 次",
           steps: ["触发一次断卡"],
-          expect: ["断卡仍然能推出去（用的 break 额度）", "push_log.template_id 是 break 的 id"],
+          expect: ["断卡能推出去（扣的还是 daily 池）", "push_log.template_id 是 daily 的模板 id", "额度变成 0"],
           covers: ["T-058", "T-069"]
         },
         {

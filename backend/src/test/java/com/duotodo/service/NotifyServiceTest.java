@@ -168,9 +168,25 @@ class NotifyServiceTest {
 
         ArgumentCaptor<WxMaSubscribeMessage> captor = ArgumentCaptor.forClass(WxMaSubscribeMessage.class);
         verify(wxMaMsgService).sendSubscribeMsg(captor.capture());
-        // thing1 = 对方昵称：这条推给被监督者，所以是接受邀请的监督者（小明）
-        assertThat(captor.getValue().getData().get(0).getValue()).isEqualTo("小明");
-        assertThat(captor.getValue().getData().get(3).getValue()).isEqualTo("已接受");
+        // 模板字段固定：thing1 服务名称=目标，thing2 客户名称=对方昵称，
+        // phrase3 当前状态，thing4 备注=时间
+        WxMaSubscribeMessage.MsgData goal = captor.getValue().getData().get(1);
+        assertThat(goal.getName()).isEqualTo("thing1");
+        assertThat(goal.getValue()).isEqualTo("背单词");
+
+        // thing2 = 对方昵称：这条推给被监督者，所以是接受邀请的监督者（小明）
+        WxMaSubscribeMessage.MsgData nickname = captor.getValue().getData().get(0);
+        assertThat(nickname.getName()).isEqualTo("thing2");
+        assertThat(nickname.getValue()).isEqualTo("小明");
+
+        WxMaSubscribeMessage.MsgData status = captor.getValue().getData().get(3);
+        assertThat(status.getName()).isEqualTo("phrase3");
+        assertThat(status.getValue()).isEqualTo("已接受");
+
+        WxMaSubscribeMessage.MsgData time = captor.getValue().getData().get(2);
+        assertThat(time.getName()).isEqualTo("thing4");
+        assertThat(time.getValue()).isNotBlank();
+
         // 扣的是收件人自己的额度
         verify(userPushQuotaMapper).decrement(SUPERVISED_ID, PushTemplate.DAILY.getKey());
     }
@@ -218,12 +234,14 @@ class NotifyServiceTest {
         assertThat(message.getTemplateId()).isEqualTo("template-1");
         assertThat(message.getPage()).isEqualTo("pages/event/event?eventId=300");
         assertThat(message.getData()).hasSize(4);
-        assertThat(message.getData().get(0).getName()).isEqualTo("thing1");
+        // 顺序：昵称(thing2) → 目标(thing1) → 时间(thing4) → 状态(phrase3)
+        assertThat(message.getData().get(0).getName()).isEqualTo("thing2");
         assertThat(message.getData().get(0).getValue().codePointCount(0, message.getData().get(0).getValue().length()))
                 .isEqualTo(20);
-        assertThat(message.getData().get(1).getName()).isEqualTo("thing2");
+        assertThat(message.getData().get(1).getName()).isEqualTo("thing1");
         assertThat(message.getData().get(1).getValue().codePointCount(0, message.getData().get(1).getValue().length()))
                 .isEqualTo(20);
+        assertThat(message.getData().get(3).getName()).isEqualTo("phrase3");
         assertThat(message.getData().get(3).getValue()).isEqualTo("已完成");
         // 打卡心得不进模板
         assertThat(message.toJson()).doesNotContain("心得");

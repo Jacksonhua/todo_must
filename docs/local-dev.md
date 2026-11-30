@@ -107,7 +107,7 @@ $env:JWT_SECRET = "随便来32个字节以上的一串字符比如这样"
 | `WX_APPID` | 小程序 AppID（**不是秘密**，前端 `project.config.json` 里本来就公开） | ✅ |
 | `WX_SECRET` | AppSecret（**是秘密**） | ✅ |
 | `JWT_SECRET` | 签发 JWT | ✅ **≥32 字节** |
-| `WX_SUBSCRIBE_TEMPLATE_ID` | 订阅消息模板 id | 推送要真发时必填 |
+| `WX_TEMPLATE_DAILY_ID` | 订阅消息模板 id（只有一个模板，日常与断卡共用） | 推送要真发时必填 |
 | `SPRING_PROFILES_ACTIVE` | 默认 `dev,local`；**生产必须设 `prod`** | — |
 
 > **怎么确认 AppSecret 是有效的**（不用真机，一条命令）：

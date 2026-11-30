@@ -77,11 +77,10 @@ public class RelationService {
      *
      * <p>整个动作在一个事务里：任何一步失败，关系、目标、邀请码的占用、额度一起回滚。
      *
-     * <p>两个模板分开授权：用户可能开了日常、没开断卡。{@code false} 也能建立关系，
-     * 只是对应的额度不加（降级站内）。
+     * <p>只有一个订阅模板：授权了就是一个额度，没授权就降级站内。
      */
     @Transactional(rollbackFor = Exception.class)
-    public RelationView accept(Long supervisorId, String code, boolean grantedDaily, boolean grantedBreak) {
+    public RelationView accept(Long supervisorId, String code, boolean grantedDaily) {
         Invitation invitation = invitationService.load(code);
 
         // 同一个监督者重复点接受（页面还没跳走、或直接重放请求）：关系还在就返回现状，
@@ -133,7 +132,7 @@ public class RelationService {
             throw new BusinessException(ErrorCode.RELATION_ALREADY_EXISTS);
         }
 
-        grantQuota(supervisorId, grantedDaily, grantedBreak);
+        grantQuota(supervisorId, grantedDaily);
 
         Goal initialGoal = createInitialGoal(invitation, supervisorId, relation.getId());
         announceAccepted(invitation.getSupervisedId(), supervisorId, initialGoal);
@@ -180,14 +179,11 @@ public class RelationService {
     }
 
     /**
-     * 按授权结果给用户加额度：一次点击可以同时申请两个模板，所以分开加。
+     * 按授权结果给用户加额度：只有一个模板，也就只有一个池。
      */
-    private void grantQuota(Long userId, boolean grantedDaily, boolean grantedBreak) {
+    private void grantQuota(Long userId, boolean grantedDaily) {
         if (grantedDaily) {
             userPushQuotaMapper.increment(userId, PushTemplate.DAILY.getKey());
-        }
-        if (grantedBreak) {
-            userPushQuotaMapper.increment(userId, PushTemplate.BREAK.getKey());
         }
     }
 

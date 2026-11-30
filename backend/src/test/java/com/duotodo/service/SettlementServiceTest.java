@@ -204,7 +204,7 @@ class SettlementServiceTest {
     // ---------- 断卡 ----------
 
     @Test
-    @DisplayName("断卡：目标终止，双方各一条站内消息，都用 break 模板推")
+    @DisplayName("断卡：目标终止，双方各一条站内消息，都用同一个模板推")
     void breakTerminatesGoalsAndNotifiesBothSides() {
         when(goalMapper.selectList(any())).thenReturn(List.of(goal(GoalStatus.ACTIVE)));
 
@@ -225,7 +225,7 @@ class SettlementServiceTest {
         ArgumentCaptor<EventRaised> raised = ArgumentCaptor.forClass(EventRaised.class);
         verify(eventPublisher, times(2)).publishEvent(raised.capture());
         assertThat(raised.getAllValues()).allSatisfy(event ->
-                assertThat(event.template()).isEqualTo(PushTemplate.BREAK));
+                assertThat(event.template()).isEqualTo(PushTemplate.DAILY));
     }
 
     @Test

@@ -73,12 +73,12 @@ Page({
     var nextTitle = (this.data.title || '').trim()
     this.setData({ submitting: true })
 
-    // 打卡这一次点击顺便申请「日常」授权：21:00 的提醒是推给自己的
-    return subscribe.request(['daily']).then(function (granted) {
+    // 打卡这一次点击顺便申请订阅授权：21:00 的提醒是推给自己的
+    return subscribe.request().then(function (granted) {
       return request.post('/api/v1/goals/' + self.data.goalId + '/complete', {
         note: (self.data.note || '').trim(),
         nextTitle: nextTitle,
-        grantedDaily: granted.daily
+        grantedDaily: granted
       })
     })
       .then(function (data) {

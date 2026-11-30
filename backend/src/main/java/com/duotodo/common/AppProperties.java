@@ -93,10 +93,10 @@ public class AppProperties {
         private int timeoutMillis = 5000;
 
         /**
-         * 订阅消息模板，键是模板代号（{@code daily} / {@code break}）。
+         * 订阅消息模板，键是模板代号（现在只有 {@code daily}）。
          *
-         * <p>用 Map 而不是两个字段：{@code break} 是 Java 关键字，写不成属性名。
-         * 键必须与 {@link PushTemplate#getKey()} 一致 —— 配置里写错一个字，
+         * <p>用 Map 而不是固定字段：以后真要申请第二个模板时，加一行配置就能接上，
+         * 不用改属性名。键必须与 {@link PushTemplate#getKey()} 一致 —— 配置里写错一个字，
          * 取到的就是空模板，推送静默降级站内，很难查。
          */
         private Map<String, Subscribe> templates = new LinkedHashMap<>();
@@ -122,16 +122,19 @@ public class AppProperties {
         private String templateId = "";
 
         /**
-         * 模板字段名。**必须**与微信后台申请模板时选定的字段一致，
+         * 模板字段名。**必须**与微信后台「服务状态提醒」模板一致，
          * 否则微信返回 47003 参数错误。
+         *
+         * <p>四个字段的类型也不同：{@code phrase3} 只能放 5 个以内汉字，
+         * 所以状态文案只能用短词（已完成 / 未完成 / 已改期 / 已接受 / 已断卡）。
          */
-        private String fieldName = "thing1";
+        private String fieldNickname = "thing2";
 
-        private String fieldGoal = "thing2";
+        private String fieldGoal = "thing1";
 
-        private String fieldTime = "time3";
+        private String fieldTime = "thing4";
 
-        private String fieldStatus = "thing4";
+        private String fieldStatus = "phrase3";
 
         /** 落地页路径；{@code {eventId}} 会被替换成实际的事件 id。 */
         private String page = "pages/event/event?eventId={eventId}";
@@ -140,8 +143,10 @@ public class AppProperties {
         private String timeFormat = "yyyy年M月d日 HH:mm";
 
         /**
-         * 模板里单个字段的长度上限。
-         * 微信 {@code thing} 字段就是 20 字 —— 超了返回 47003。
+         * 模板里 {@code thing} 字段的长度上限（20 字，超了返回 47003）。
+         *
+         * <p>{@code phrase3} 的上限更小（5 个汉字），但它只放固定的状态文案，
+         * 由 {@link com.duotodo.entity.EventType#getLabel()} 保证不超。
          */
         private int maxFieldLength = 20;
     }

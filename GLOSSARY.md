@@ -62,7 +62,7 @@ _Avoid_: 复活卡、保护卡、免死金牌
 **断卡 (Break)**:
 The contract ending because a day was missed and no immunity was left. The relation becomes
 `BROKEN`, its active goals are terminated, and both sides get an in-app message stating who missed;
-the WeChat push is attempted from each side's own `break` quota. History stays readable, and
+the WeChat push is attempted from each side's own quota. History stays readable, and
 re-accepting an invitation starts a new generation.
 _Avoid_: 解约、违约、结束关系
 
@@ -86,10 +86,10 @@ completion or a missed goal.
 _Avoid_: 已读、点赞、同意、订阅
 
 **订阅额度 (Quota)**:
-The number of pushes a given user still has for one WeChat template — `daily` or `break`.
-Each grant adds one to the matching template; each push attempt spends one from the receiver's own pool.
-The two pools never mix, and dissolving a relation does not clear them: quota is the user's own
-subscription authorization, not a property of a relation.
+The number of pushes a given user still has for the single WeChat template.
+Each grant adds one; each push attempt spends one from the receiver's own pool. One template means
+one pool: there is no separate `break` quota any more (ADR-0010). Dissolving a relation does not
+clear it: quota is the user's own subscription authorization, not a property of a relation.
 _Avoid_: 消息次数、推送余额、授权 token、剩余订阅
 
 **推送 (Push)**:
@@ -98,8 +98,8 @@ fails, the event does not disappear: it stays inside the app for the supervisor 
 _Avoid_: 发送、下发、消息
 
 **推送模板 (Push Template)**:
-One of two WeChat subscribe-message templates: `daily` (invitation accepted, 21:00 reminder,
-completion, postponement) and `break` (relation broken). They are separate on purpose — the break
-template has its own quota pool, so everyday pushes cannot spend it. Both are authorized at the
-moment the relation is created, in the same tap.
+The single WeChat subscribe-message template "服务状态提醒" (`daily` in config), used for every
+notification: invitation accepted, 21:00 reminder, completion, postponement and relation broken.
+One template can only send one message per authorization, so there is exactly one quota pool
+(ADR-0010). It is requested in the same tap that creates or accepts the relation.
 _Avoid_: 消息类型、模板一、模板二

@@ -46,8 +46,7 @@ public class InvitationController {
     public R<InvitationCodeView> create(@AuthenticationPrincipal LoginUser user,
                                         @Valid @RequestBody CreateInvitationRequest request) {
         return R.ok(invitationService.create(user.userId(), request.title(), request.items(),
-                Boolean.TRUE.equals(request.grantedDaily()),
-                Boolean.TRUE.equals(request.grantedBreak())));
+                Boolean.TRUE.equals(request.grantedDaily())));
     }
 
     /**
@@ -64,7 +63,7 @@ public class InvitationController {
      * 接受邀请：建立关系 + 创建初始目标 + 按授权给监督者加额度。
      *
      * <p>前端应在这一次点击里先调 {@code wx.requestSubscribeMessage}，
-     * 再把结果作为 {@code grantedDaily} / {@code grantedBreak} 带上来。
+     * 再把结果作为 {@code grantedDaily} 带上来。
      */
     @PostMapping("/invitations/{code}/accept")
     public R<RelationView> accept(@PathVariable String code,
@@ -78,7 +77,6 @@ public class InvitationController {
             throw new BusinessException(ErrorCode.RATE_LIMITED);
         }
         return R.ok(relationService.accept(user.userId(), code,
-                Boolean.TRUE.equals(request.grantedDaily()),
-                Boolean.TRUE.equals(request.grantedBreak())));
+                Boolean.TRUE.equals(request.grantedDaily())));
     }
 }

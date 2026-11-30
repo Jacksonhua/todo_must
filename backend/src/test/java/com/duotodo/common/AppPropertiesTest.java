@@ -27,17 +27,22 @@ class AppPropertiesTest {
     }
 
     @Test
-    @DisplayName("两个模板各自独立：daily 有 id 不影响 break")
-    void templatesAreIndependent() {
+    @DisplayName("没配模板时返回空 id —— 推送降级站内，而不是抛异常")
+    void missingTemplateHasEmptyId() {
         AppProperties properties = new AppProperties();
-        AppProperties.Subscribe daily = new AppProperties.Subscribe();
-        daily.setTemplateId("tmpl-daily");
-        properties.getWechat().getTemplates().put(PushTemplate.DAILY.getKey(), daily);
 
-        assertThat(properties.getWechat().template(PushTemplate.DAILY).getTemplateId())
-                .isEqualTo("tmpl-daily");
-        // 没配 break 时拿到空 id —— 推送据此降级站内，而不是抛异常把业务打挂
-        assertThat(properties.getWechat().template(PushTemplate.BREAK).getTemplateId()).isEmpty();
+        assertThat(properties.getWechat().template(PushTemplate.DAILY).getTemplateId()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("模板字段名与微信后台「服务状态提醒」一致")
+    void templateFieldNamesMatchWechatTemplate() {
+        AppProperties.Subscribe subscribe = new AppProperties.Subscribe();
+
+        assertThat(subscribe.getFieldGoal()).isEqualTo("thing1");
+        assertThat(subscribe.getFieldNickname()).isEqualTo("thing2");
+        assertThat(subscribe.getFieldStatus()).isEqualTo("phrase3");
+        assertThat(subscribe.getFieldTime()).isEqualTo("thing4");
     }
 
     @Test
@@ -45,9 +50,9 @@ class AppPropertiesTest {
     void missingTemplateIsNotShared() {
         AppProperties properties = new AppProperties();
 
-        properties.getWechat().template(PushTemplate.BREAK).setTemplateId("偷偷改掉");
+        properties.getWechat().template(PushTemplate.DAILY).setTemplateId("偷偷改掉");
 
-        assertThat(properties.getWechat().template(PushTemplate.BREAK).getTemplateId()).isEmpty();
+        assertThat(properties.getWechat().template(PushTemplate.DAILY).getTemplateId()).isEmpty();
     }
 
     @Test

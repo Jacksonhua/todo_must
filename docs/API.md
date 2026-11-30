@@ -36,10 +36,10 @@ GET  /auth/me
 
 ```
 POST /relations/invitations
-  body: { title, items?, grantedDaily, grantedBreak }
+  body: { title, items?, grantedDaily }
   → data: { code, expiresAt, goalTitle }
   // 当前用户 = 被监督者；title = 他的第一个目标（≤20字）
-  // grantedDaily / grantedBreak：这一次点击里拿到的两个模板授权，加在被监督者自己名下
+  // grantedDaily：这一次点击里拿到的订阅授权，加在被监督者自己名下
   // 邀请码只在**当天**有效（到今晚 24:00）；分享卡片文案："XX 想请你监督 TA，TA 的目标是「…」"
 
 GET  /invitations/{code}
@@ -48,11 +48,11 @@ GET  /invitations/{code}
   // 当前用户接受过但关系已断/解散 → 40907；被**别人**用过 → 40902；已过期 → 40905
 
 POST /invitations/{code}/accept
-  body: { grantedDaily: boolean, grantedBreak: boolean }   // 前端先调 wx.requestSubscribeMessage，再带结果上来
+  body: { grantedDaily: boolean }   // 前端先调 wx.requestSubscribeMessage，再带结果上来
   → data: { relation: { supervisedId, supervisorId },
              goal: { id, title, dueDate } }        // 初始目标，到期日 = 今天
-  // 接受 + 建关系 + 创建初始目标 + 两个模板各自 +1（对应 granted 为 true 时）
-  // 两个额度加在**监督者自己**名下
+  // 接受 + 建关系 + 创建初始目标 + 授权为 true 时额度 +1
+  // 额度加在**监督者自己**名下
 ```
 
 > **并发保护**：邀请码用 `UPDATE ... WHERE used_by IS NULL` 原子占用，
@@ -60,7 +60,7 @@ POST /invitations/{code}/accept
 > 整个动作在一个事务里，任何一步失败全部回滚。
 **约束**：一个 `code` 只能被接受一次；过期（当天 24:00）返回业务错误；
 同一个监督者重复提交是**幂等**的 —— 关系还在就直接返回现状，不重复加额度/建目标/发事件；
-两个 `granted*` 都是 `false` 也能接受，只是不加额度（后续通知降级站内）。
+`grantedDaily` 为 `false` 也能接受，只是不加额度（后续通知降级站内）。
 
 ## 关系与目标链
 
@@ -236,14 +236,18 @@ POST /events/{eventId}/read
 
 ## 微信模板
 
+只有一个模板：微信后台的「服务状态提醒」（模板编号 28581）。
+日常提醒、断卡通知共用它 —— 一次性订阅一次只能发一条，所以也只能有一个额度池。
+
 ```
-thing1 = 对方昵称（截断到 20 字）
-thing2 = 目标标题（DB 已限 20 字）
-time3  = 时间
-thing4 = "已完成" / "未完成"
-page   = 落地页路径，必须与 app.json 一致
+thing1  = 服务名称 ← 目标标题（DB 已限 20 字）
+thing2  = 客户名称 ← 对方昵称（截断到 20 字）
+phrase3 = 当前状态 ← 已完成 / 未完成 / 已改期 / 已接受 / 已断卡（≤ 5 个汉字）
+thing4  = 备注     ← 时间
+page    = 落地页路径，必须与 app.json 一致
 ```
 
 - 打卡心得**不进模板**。
-- `wx.requestSubscribeMessage` **必须**在用户点击回调里调用（接受邀请 / 评论并确认 这两个动作的点击即可）。
+- `wx.requestSubscribeMessage` **必须**在用户点击回调里调用 —— 生成邀请码、接受邀请、
+  打卡、评论并确认，这四个点击各自申请一次（统一走 `utils/subscribe.js`）。
 - 一次最多传 5 个模板 id；本项目只用 1 个。

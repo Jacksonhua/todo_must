@@ -56,14 +56,14 @@ public class InvitationService {
     /**
      * 生成一个邀请码，同时带上被监督者的第一个目标（和可选的清单）。
      *
-     * <p>被监督者在这**同一次点击**里申请了两个模板（daily + break），所以授权结果也一起带上来：
+     * <p>被监督者在这**同一次点击**里申请了订阅授权，所以结果也一起带上来：
      * 他才是之后要收「21:00 提醒」和「邀请被接受」的人，也是断卡时要被通知的人。
      * 授权失败不影响邀请码生成，只是不加额度。
      */
     @Transactional(rollbackFor = Exception.class)
     public InvitationCodeView create(Long supervisedId, String title, List<GoalItemRequest> items,
-                                     boolean grantedDaily, boolean grantedBreak) {
-        grantQuota(supervisedId, grantedDaily, grantedBreak);
+                                     boolean grantedDaily) {
+        grantQuota(supervisedId, grantedDaily);
         LocalDateTime expiresAt = computeExpiresAt();
         String itemsJson = serializeItems(items);
         for (int attempt = 1; attempt <= MAX_GENERATE_ATTEMPTS; attempt++) {
@@ -87,14 +87,13 @@ public class InvitationService {
     }
 
     /**
-     * 按授权结果给用户加额度：一次点击可以同时申请两个模板，所以分开加。
+     * 按授权结果给用户加额度。
+     *
+     * <p>只有一个模板，也就只有一个池：一次授权 +1，一次推送尝试 -1。
      */
-    private void grantQuota(Long userId, boolean grantedDaily, boolean grantedBreak) {
+    private void grantQuota(Long userId, boolean grantedDaily) {
         if (grantedDaily) {
             userPushQuotaMapper.increment(userId, PushTemplate.DAILY.getKey());
-        }
-        if (grantedBreak) {
-            userPushQuotaMapper.increment(userId, PushTemplate.BREAK.getKey());
         }
     }
 

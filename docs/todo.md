@@ -41,9 +41,11 @@
       （开发机没 Docker，而并发正确性恰恰是 mock 测不出来的部分）。
       CI 上挂个 MySQL service 即可
 
-- [ ] **申请微信订阅消息模板** —— 小程序后台申请一次性订阅模板，拿到 **模板 id** 和**字段名**
-      *怎么验*：模板的字段名和 `app.wechat.subscribe.field-name/field-goal/field-time/field-status` 完全一致；`thing` 类字段 ≤ 20 字
+- [x] **申请微信订阅消息模板** ✅ —— 已申请到「服务状态提醒」（模板编号 28581，办公类）
+      *怎么验*：字段名 `thing1` 服务名称 / `thing2` 客户名称 / `phrase3` 当前状态 / `thing4` 备注，
+      与 `app.wechat.templates.daily` 完全一致；`thing` 类字段 ≤ 20 字、`phrase` ≤ 5 个汉字
       ⚠️ 这里最容易翻车 —— 字段名对不上就是 `47003`，推送**静默全废**
+      只有一个模板，日常提醒与断卡共用（ADR-0010）
 
 - [x] **配置小程序 AppID / Secret** ✅ —— `wx91271f406653953a` + 已验通的 AppSecret
       （用 `/cgi-bin/token` 确认过）。本机真实值放在 **`backend/application-local.yml`**，
@@ -52,7 +54,8 @@
       ⚠️ 历史遗留：`8dc3836` 那次提交把 AppSecret / DB 口令 / JWT 密钥**写进了 application.yml**。
       仓库没有 remote、从没推出去过，所以没有外泄面；但如果以后要开源或推到 GitHub，
       **先重置 AppSecret**（微信公众平台 → 开发管理 → 开发设置 → 重置），别指望删掉 commit 就行
-- [ ] **前端 `config.js` 的 `SUBSCRIBE_TEMPLATE_ID` 与后端一致** —— 两边都空着的时候前端会跳过授权弹窗
+- [x] **前端 `config.js` 的 `SUBSCRIBE_TEMPLATE_ID` 与后端一致** ✅ —— 都是
+      `OLErjQ3NN9BBoUgEOBkk1867zwZmP-ncE64Akhex924`；留空则前端跳过授权弹窗
 
 - [x] **生成 JWT 密钥**（≥ 32 字节）→ `application-local.yml` 或环境变量 `JWT_SECRET`
       *怎么验*：不给或给短了，**应用启动即失败**（这是故意的，不是 bug）

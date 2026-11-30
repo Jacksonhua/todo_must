@@ -74,7 +74,7 @@ class InvitationServiceTest {
     @Test
     @DisplayName("生成邀请码：写入目标与有效期（到次日 00:00，即仅当天有效）")
     void createStoresGoalAndExpiry() {
-        InvitationCodeView view = invitationService.create(7L, "背单词", List.of(), false, false);
+        InvitationCodeView view = invitationService.create(7L, "背单词", List.of(), false);
 
         assertThat(view.code()).isEqualTo(CODE);
         assertThat(view.goalTitle()).isEqualTo("背单词");
@@ -94,7 +94,7 @@ class InvitationServiceTest {
         when(invitationMapper.insert(any(Invitation.class))).thenReturn(1);
 
         invitationService.create(7L, "背单词", List.of(
-                new com.duotodo.dto.GoalItemRequest(null, "听力", false, true, true)), false, false);
+                new com.duotodo.dto.GoalItemRequest(null, "听力", false, true, true)), false);
 
         ArgumentCaptor<Invitation> captor = ArgumentCaptor.forClass(Invitation.class);
         org.mockito.Mockito.verify(invitationMapper).insert(captor.capture());
@@ -131,19 +131,18 @@ class InvitationServiceTest {
                 .thenThrow(new DuplicateKeyException("dup"))
                 .thenReturn(1);
 
-        InvitationCodeView view = invitationService.create(7L, "背单词", List.of(), false, false);
+        InvitationCodeView view = invitationService.create(7L, "背单词", List.of(), false);
 
         assertThat(view.code()).isEqualTo(CODE);
         org.mockito.Mockito.verify(invitationMapper, org.mockito.Mockito.times(2)).insert(any(Invitation.class));
     }
 
     @Test
-    @DisplayName("生成邀请码：两个模板授权就各加一次额度")
+    @DisplayName("生成邀请码：授权一次就加一次额度")
     void createGrantsQuota() {
-        invitationService.create(7L, "背单词", List.of(), true, true);
+        invitationService.create(7L, "背单词", List.of(), true);
 
         verify(userPushQuotaMapper).increment(7L, PushTemplate.DAILY.getKey());
-        verify(userPushQuotaMapper).increment(7L, PushTemplate.BREAK.getKey());
     }
 
     @Test

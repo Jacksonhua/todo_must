@@ -66,8 +66,8 @@ test('打卡页：点完成时顺带申请日常授权，并把结果提交', fu
   }
 
   const config = require('../config.js')
-  const originalDaily = config.SUBSCRIBE_TEMPLATE_DAILY_ID
-  config.SUBSCRIBE_TEMPLATE_DAILY_ID = 'tmpl-daily'
+  const originalDaily = config.SUBSCRIBE_TEMPLATE_ID
+  config.SUBSCRIBE_TEMPLATE_ID = 'tmpl-daily'
 
   const page = helpers.instantiate(helpers.loadPage('../pages/checkin/checkin.js'))
   page.onLoad({ goalId: '100', title: '背单词', dueDate: '2026-11-14' })
@@ -83,7 +83,7 @@ test('打卡页：点完成时顺带申请日常授权，并把结果提交', fu
       })[0]
       assertEqual(state.subscribeOptions.tmplIds.length, 1)
       assertEqual(complete.data.grantedDaily, true)
-      config.SUBSCRIBE_TEMPLATE_DAILY_ID = originalDaily
+      config.SUBSCRIBE_TEMPLATE_ID = originalDaily
     })
 })
 

@@ -1,7 +1,9 @@
 package com.duotodo.service;
 
+import com.duotodo.common.AppProperties;
 import java.net.URI;
 import java.net.URISyntaxException;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
@@ -16,25 +18,44 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
  * 而且服务端一条请求都收不到，非常难查。
  * 让每个页面都记得调一次前端工具函数，这种事迟早会漏；
  * 在出口统一补上，前端就不可能忘。
+ *
+ * <p>反向代理后面必须配 {@code app.upload.public-base-url}：Tomcat 收到的是
+ * Nginx 转发过来的 HTTP 请求，直接按请求拼会得到 {@code http://...}，
+ * 小程序/浏览器会把它当混合内容拦掉。
  */
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class AvatarUrlResolver {
 
     private static final String HTTP = "http://";
     private static final String HTTPS = "https://";
 
+    private final AppProperties appProperties;
+
     /**
      * 相对路径 → 绝对地址。
      *
-     * <p>没有 HTTP 请求上下文时（单元测试、定时任务）原样返回 —— 那时候没有 Host 可拼。
+     * <p>配了对外地址就一律用它（https）；没配时退回请求上下文 ——
+     * 单元测试、定时任务里没有 Host 可拼，原样返回。
      */
     public String toAbsolute(String path) {
         if (path == null || path.isBlank()) {
             return "";
         }
+        String base = publicBaseUrl();
         if (isAbsolute(path)) {
+            String relative = toRelative(path);
+            // 历史绝对地址（或反向代理拼出来的 http）按对外地址重写；
+            // 不是自家上传路径的外部图片保持原样
+            if (!base.isEmpty() && relative != null
+                    && relative.startsWith(appProperties.getUpload().getUrlPrefix())) {
+                return base + relative;
+            }
             return path;
+        }
+        if (!base.isEmpty()) {
+            return base + (path.startsWith("/") ? path : "/" + path);
         }
         try {
             return ServletUriComponentsBuilder.fromCurrentContextPath()
@@ -65,6 +86,18 @@ public class AvatarUrlResolver {
             log.warn("头像地址无法解析为 URI，按非法处理");
             return url;
         }
+    }
+
+    private String publicBaseUrl() {
+        String base = appProperties.getUpload().getPublicBaseUrl();
+        if (base == null) {
+            return "";
+        }
+        String trimmed = base.trim();
+        while (trimmed.endsWith("/")) {
+            trimmed = trimmed.substring(0, trimmed.length() - 1);
+        }
+        return trimmed;
     }
 
     private boolean isAbsolute(String value) {

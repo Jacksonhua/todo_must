@@ -30,7 +30,8 @@ class UserProfileServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new UserProfileService(sysUserMapper, new AppProperties(), new AvatarUrlResolver());
+        service = new UserProfileService(sysUserMapper, new AppProperties(),
+                new AvatarUrlResolver(new AppProperties()));
     }
 
     @Test

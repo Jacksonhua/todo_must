@@ -147,6 +147,26 @@ test('首页：头像相对路径转成绝对地址', function () {
   })
 })
 
+test('URL 工具：BASE_URL 是 https 时，把后端拼出的 http 地址升级成 https', function () {
+  const url = require('../utils/url.js')
+  const config = require('../config.js')
+  const original = config.BASE_URL
+
+  try {
+    config.BASE_URL = 'https://wx.whhlovexmy.cn'
+    assertEqual(
+      url.absolute('http://wx.whhlovexmy.cn/uploads/a.png'),
+      'https://wx.whhlovexmy.cn/uploads/a.png'
+    )
+    // 本地联调 BASE_URL 是 http 时，不要强行升级
+    config.BASE_URL = 'http://192.168.1.4:8080'
+    assertEqual(url.absolute('http://192.168.1.4:8080/uploads/a.png'),
+      'http://192.168.1.4:8080/uploads/a.png')
+  } finally {
+    config.BASE_URL = original
+  }
+})
+
 test('首页：头像加载失败 → 退回首字母，不留一个空白圆', function () {
   helpers.stubWx(function () {})
   const page = helpers.instantiate(helpers.loadPage('../pages/index/index.js'), {

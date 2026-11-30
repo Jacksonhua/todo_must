@@ -10,6 +10,11 @@ function absolute(path) {
   if (!path) {
     return ''
   }
+  // 反向代理可能让后端拼出 http:// 的头像地址；页面是 HTTPS 时浏览器/小程序
+  // 会当混合内容拦掉，统一升级成 https。
+  if (/^http:\/\//i.test(path) && /^https:\/\//i.test(config.BASE_URL)) {
+    return 'https://' + path.slice('http://'.length)
+  }
   if (/^https?:\/\//i.test(path)) {
     return path
   }

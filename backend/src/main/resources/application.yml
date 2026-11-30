@@ -1,5 +1,7 @@
 server:
   port: ${SERVER_PORT:8080}
+  # Nginx/OpenResty 反代时，按 X-Forwarded-* 还原真实协议与 Host
+  forward-headers-strategy: framework
   servlet:
     encoding:
       charset: UTF-8
@@ -115,6 +117,9 @@ app:
     # 接受邀请码：同一 IP + 邀请码 在窗口内最多 N 次，防连续枚举
     invitation-limit: 5
     invitation-window-seconds: 60
+  upload:
+    # 头像对外地址。反向代理后必须配 https 正式域名，否则会拼出 http:// 的头像链接
+    public-base-url: ${PUBLIC_BASE_URL:}
   wechat:
     timeout-millis: 5000
     # 只有一个订阅消息模板（微信后台的「服务状态提醒」）。

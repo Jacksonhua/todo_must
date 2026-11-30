@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 import cn.binarywang.wx.miniapp.api.WxMaService;
 import cn.binarywang.wx.miniapp.api.WxMaUserService;
 import cn.binarywang.wx.miniapp.bean.WxMaJscode2SessionResult;
+import com.duotodo.common.AppProperties;
 import com.duotodo.common.BusinessException;
 import com.duotodo.common.ErrorCode;
 import com.duotodo.dto.LoginRequest;
@@ -59,7 +60,7 @@ class AuthServiceTest {
         when(wxMaService.getUserService()).thenReturn(wxMaUserService);
         when(jwtService.issue(any())).thenReturn("issued-token");
         authService = new AuthService(wxMaService, sysUserMapper, sessionKeyStore, jwtService,
-                new AvatarUrlResolver());
+                new AvatarUrlResolver(new AppProperties()));
     }
 
     @Test

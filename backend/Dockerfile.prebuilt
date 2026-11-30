@@ -1,0 +1,26 @@
+# ---- 运行阶段（本机已构建好 jar） ----
+#
+# 用法（在 backend 目录）：
+#   mvn -B clean package -DskipTests
+#   docker build -f Dockerfile.prebuilt -t todo-must:latest .
+#
+# 和 Dockerfile 的区别：不在容器里跑 Maven，镜像几秒就好；
+# 代价是构建机必须有 JDK 17 + Maven，且 jar 由本机产出。
+FROM eclipse-temurin:17-jre-alpine
+WORKDIR /app
+
+# 业务时区固定为 Asia/Shanghai，不跟宿主机 TZ 走
+ENV TZ=Asia/Shanghai
+RUN apk add --no-cache tzdata && cp /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
+
+# Spring Boot repackage 后只有一个 fat jar；*.jar.original 不会匹配
+COPY target/duotodo-backend-*.jar /app/app.jar
+
+# 以非 root 运行
+RUN addgroup -S app && adduser -S app -G app
+USER app
+
+EXPOSE 8080
+
+ENV JAVA_OPTS="-XX:MaxRAMPercentage=75 -XX:+UseContainerSupport"
+ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar /app/app.jar"]

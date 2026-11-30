@@ -1,4 +1,6 @@
-target/
+# Maven 产物默认不进构建上下文；只放行 fat jar，给 Dockerfile.prebuilt 用
+target/*
+!target/*.jar
 .git/
 .idea/
 *.iml

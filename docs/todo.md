@@ -88,6 +88,7 @@
 
 - [ ] **定部署形态** —— 传统云服务器（自装 MySQL/Redis + jar + Nginx + 证书）还是小程序云托管？
       Dockerfile 已写好（多阶段、非 root、时区固定 Asia/Shanghai），但**要不要用它**还没定
+      两种构建方式：`Dockerfile`（容器内 Maven，可复现）与 `Dockerfile.prebuilt`（本机先 `mvn package`，镜像几秒）
       *怎么验*：能访问 `https://<域名>/actuator/health`
 
 - [ ] **域名备案 + HTTPS 证书**（小程序强制）

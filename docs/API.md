@@ -6,12 +6,12 @@ REST · 前缀 `/api/v1` · 统一响应 `{ code, msg, data }` · 认证：`Auth
 
 ```
 POST /users/profile
-  body: { nickname?, avatarUrl? }     // 都可空；avatarUrl 必须是服务端发出去的 /uploads/ 路径
+  body: { nickname?, avatarUrl? }     // 都可空；avatarUrl 是 /uploads/ 相对路径
                                       // （传绝对地址也行，服务端会还原成相对路径再入库）
-  → data: { userId, nickname, avatarUrl }
+  → data: { userId, nickname, avatarUrl }   // avatarUrl 为相对路径
 
 POST /users/avatar                   (multipart，字段名 file)
-  → data: { url }                    // **绝对地址**，如 http://192.168.1.4:8080/uploads/xxx.png
+  → data: { url }                    // **相对路径**，如 /uploads/xxx.png；前端用 BASE_URL 拼绝对地址
 ```
 
 > 微信的 `chooseAvatar` 给的是**手机本地临时路径**，必须上传上来才能存。
@@ -88,11 +88,10 @@ GET    /me/relations
 > `asSupervisor` 里的 `supervisorId` 就是**当前用户自己** —— 看着冗余，但前端拼
 > `/relations/{supervisedId}/{supervisorId}` 这类链接时需要完整的有序对。
 >
-> **所有 `*avatarUrl` 都是绝对地址**（`http://host:port/uploads/xxx.jpg`），
-> 可以直接塞进 `<image src>`。库里存的仍是相对路径，是**出口时**按当前请求的 Host 拼的。
-> 为什么不给相对路径：小程序会把 `/uploads/xxx.jpg` 当成**包内本地文件** ——
-> 不联网、直接失败、界面上一个空白圆，而且服务端连请求都收不到（极难查）。
-> 让每个页面都记得调一次前端函数，迟早会漏。
+> **所有 `*avatarUrl` 都是相对路径**（`/uploads/xxx.jpg`）。
+> 后端不拼域名/协议：反向代理后 Tomcat 看到的是 HTTP，拼出来就是 `http://...`，
+> 小程序会按混合内容拦掉；换域名/协议时后端也不用跟着改。
+> 前端统一用 `utils/url.js` 的 `absolute()` + `config.BASE_URL` 拼绝对地址再塞进 `<image src>`。
 
 DELETE /relations/{supervisedId}/{supervisorId}
   // 任一方都可调用：被监督者 = 结束这条链；监督者 = 停止监督

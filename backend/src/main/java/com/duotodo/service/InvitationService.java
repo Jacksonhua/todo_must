@@ -155,7 +155,7 @@ public class InvitationService {
         SysUser inviter = sysUserMapper.selectById(invitation.getSupervisedId());
         return new InvitationView(
                 inviter == null ? DEFAULT_NICKNAME : inviter.getNickname(),
-                inviter == null ? "" : avatarUrlResolver.toAbsolute(inviter.getAvatarUrl()),
+                inviter == null ? "" : avatarUrlResolver.toPath(inviter.getAvatarUrl()),
                 invitation.getGoalTitle(),
                 invitation.getExpiresAt(),
                 joined);

@@ -10,8 +10,8 @@ Page({
     // 加载失败不能静默留白：昵称/头像会一直是空字符串，看起来像"没登录"
     failed: false,
     nickname: '',
-    // avatarUrl 是可直接塞进 <image src> 的地址（服务端已经给绝对地址，
-    // url.absolute() 只是兜底：老版本后端给的是相对路径）
+    // avatarUrl 是可直接塞进 <image src> 的地址（服务端给相对路径，
+    // 这里用 config.BASE_URL 拼成绝对地址）
     avatarUrl: '',
     avatarPath: '',
     avatarInitial: '',

@@ -386,6 +386,6 @@ public class RelationService {
     }
 
     private String avatarOf(SysUser user) {
-        return user == null ? "" : avatarUrlResolver.toAbsolute(user.getAvatarUrl());
+        return user == null ? "" : avatarUrlResolver.toPath(user.getAvatarUrl());
     }
 }

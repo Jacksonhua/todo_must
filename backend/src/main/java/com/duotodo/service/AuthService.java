@@ -48,7 +48,7 @@ public class AuthService {
 
         SysUser user = findOrCreate(openid, request.nickname());
         return new LoginResponse(jwtService.issue(user.getId()), user.getId(), user.getNickname(),
-                avatarUrlResolver.toAbsolute(user.getAvatarUrl()));
+                avatarUrlResolver.toPath(user.getAvatarUrl()));
     }
 
     public UserView currentUser(Long userId) {
@@ -59,7 +59,7 @@ public class AuthService {
             // 否则客户端会拿着一个永远 404 的幽灵令牌卡死。
             throw new BusinessException(ErrorCode.TOKEN_INVALID);
         }
-        return new UserView(user.getId(), user.getNickname(), avatarUrlResolver.toAbsolute(user.getAvatarUrl()));
+        return new UserView(user.getId(), user.getNickname(), avatarUrlResolver.toPath(user.getAvatarUrl()));
     }
 
     private WxMaJscode2SessionResult exchangeCode(String code) {

@@ -67,7 +67,7 @@ class InvitationServiceTest {
         appProperties.getInvite().setExpireDays(1);
         Clock fixed = Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
         invitationService = new InvitationService(invitationMapper, sysUserMapper, userPushQuotaMapper,
-                relationMapper, codeGenerator, new AvatarUrlResolver(appProperties), new ObjectMapper(),
+                relationMapper, codeGenerator, new AvatarUrlResolver(), new ObjectMapper(),
                 appProperties, fixed);
         when(codeGenerator.generate()).thenReturn(CODE);
     }
@@ -153,13 +153,13 @@ class InvitationServiceTest {
         SysUser inviter = new SysUser();
         inviter.setId(7L);
         inviter.setNickname("小明");
-        inviter.setAvatarUrl("http://avatar");
+        inviter.setAvatarUrl("/uploads/avatar.png");
         when(sysUserMapper.selectById(7L)).thenReturn(inviter);
 
         InvitationView view = invitationService.find(CODE, 9L);
 
         assertThat(view.nickname()).isEqualTo("小明");
-        assertThat(view.avatarUrl()).isEqualTo("http://avatar");
+        assertThat(view.avatarUrl()).isEqualTo("/uploads/avatar.png");
         assertThat(view.goalTitle()).isEqualTo("背单词");
         assertThat(view.joined()).isFalse();
     }

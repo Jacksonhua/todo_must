@@ -193,15 +193,6 @@ public class AppProperties {
         /** 头像的 URL 前缀。客户端只允许提交这个前缀开头的路径。 */
         private String urlPrefix = "/uploads/";
 
-        /**
-         * 对外访问地址（含 scheme + host，如 {@code https://wx.example.com}）。
-         *
-         * <p>反向代理后面必须配：Tomcat 看到的是 Nginx 转来的 HTTP，直接按请求拼
-         * 会生成 {@code http://...}，小程序会当作混合内容拦掉。
-         * 留空时退回请求上下文 —— 本机直连开发不需要配。
-         */
-        private String publicBaseUrl = "";
-
         /** 单张头像的大小上限（字节）。 */
         private long maxAvatarBytes = 2L * 1024 * 1024;
     }

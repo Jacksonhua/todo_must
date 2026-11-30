@@ -1,76 +1,32 @@
 package com.duotodo.service;
 
-import com.duotodo.common.AppProperties;
 import java.net.URI;
 import java.net.URISyntaxException;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 /**
- * 头像地址的进出口。
+ * 头像路径的进出口。
  *
- * <p><b>库里永远存相对路径</b>（{@code /uploads/xxx.jpg}），<b>出去的时候补成绝对地址</b>。
+ * <p><b>库里、接口出参都是相对路径</b>（{@code /uploads/xxx.jpg}）。
+ * 后端不拼域名/协议：反向代理后 Tomcat 看到的是 HTTP，拼出来就是
+ * {@code http://...}，小程序会按混合内容拦掉；而且换个域名/协议，后端也得跟着改。
  *
- * <p>为什么要在服务端补：小程序里 {@code <image src="/uploads/xxx.jpg">} 的相对路径
- * 会被当成**包内本地文件** —— 不联网、直接失败、界面上留一个空白圆，
- * 而且服务端一条请求都收不到，非常难查。
- * 让每个页面都记得调一次前端工具函数，这种事迟早会漏；
- * 在出口统一补上，前端就不可能忘。
- *
- * <p>反向代理后面必须配 {@code app.upload.public-base-url}：Tomcat 收到的是
- * Nginx 转发过来的 HTTP 请求，直接按请求拼会得到 {@code http://...}，
- * 小程序/浏览器会把它当混合内容拦掉。
+ * <p>绝对地址由前端用 {@code config.BASE_URL} 拼（{@code utils/url.js} 的
+ * {@code absolute()}）—— 换域名只改前端一处配置。
  */
 @Slf4j
 @Component
-@RequiredArgsConstructor
 public class AvatarUrlResolver {
 
     private static final String HTTP = "http://";
     private static final String HTTPS = "https://";
 
-    private final AppProperties appProperties;
-
-    /**
-     * 相对路径 → 绝对地址。
-     *
-     * <p>配了对外地址就一律用它（https）；没配时退回请求上下文 ——
-     * 单元测试、定时任务里没有 Host 可拼，原样返回。
-     */
-    public String toAbsolute(String path) {
-        if (path == null || path.isBlank()) {
-            return "";
-        }
-        String base = publicBaseUrl();
-        if (isAbsolute(path)) {
-            String relative = toRelative(path);
-            // 历史绝对地址（或反向代理拼出来的 http）按对外地址重写；
-            // 不是自家上传路径的外部图片保持原样
-            if (!base.isEmpty() && relative != null
-                    && relative.startsWith(appProperties.getUpload().getUrlPrefix())) {
-                return base + relative;
-            }
-            return path;
-        }
-        if (!base.isEmpty()) {
-            return base + (path.startsWith("/") ? path : "/" + path);
-        }
-        try {
-            return ServletUriComponentsBuilder.fromCurrentContextPath()
-                    .path(path.startsWith("/") ? path : "/" + path)
-                    .toUriString();
-        } catch (IllegalStateException noRequestContext) {
-            return path;
-        }
-    }
-
     /**
      * 客户端传上来的地址 → 相对路径。
      *
-     * <p>上传接口返回的是绝对地址，前端原样回传，所以要还原成相对路径再入库 ——
-     * 否则换个域名（内网 IP → 正式域名）之后，库里的绝对地址就全废了。
+     * <p>上传接口返回的是相对路径，但老版本/外部调用可能回传绝对地址，
+     * 所以入库前统一还原成相对路径 —— 否则换个域名之后库里的地址就全废了。
      */
     public String toRelative(String url) {
         if (url == null || url.isBlank()) {
@@ -88,16 +44,15 @@ public class AvatarUrlResolver {
         }
     }
 
-    private String publicBaseUrl() {
-        String base = appProperties.getUpload().getPublicBaseUrl();
-        if (base == null) {
+    /**
+     * 出参用：把历史遗留的绝对地址也还原成相对路径，空值统一成空串。
+     */
+    public String toPath(String url) {
+        if (url == null || url.isBlank()) {
             return "";
         }
-        String trimmed = base.trim();
-        while (trimmed.endsWith("/")) {
-            trimmed = trimmed.substring(0, trimmed.length() - 1);
-        }
-        return trimmed;
+        String relative = toRelative(url);
+        return relative == null ? "" : relative;
     }
 
     private boolean isAbsolute(String value) {

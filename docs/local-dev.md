@@ -98,10 +98,6 @@ $env:WX_SECRET = "你的AppSecret"
 
 # JWT 密钥：至少 32 字节，否则应用【启动即失败】
 $env:JWT_SECRET = "随便来32个字节以上的一串字符比如这样"
-
-# 反向代理后面（Nginx/OpenResty）必填：头像等静态资源的对外地址
-# 本机直连 8080 开发时留空，按请求的 Host 自动拼
-$env:PUBLIC_BASE_URL = "https://wx.whhlovexmy.cn"
 ```
 
 | 变量 | 用途 | 必填 |
@@ -112,7 +108,6 @@ $env:PUBLIC_BASE_URL = "https://wx.whhlovexmy.cn"
 | `WX_SECRET` | AppSecret（**是秘密**） | ✅ |
 | `JWT_SECRET` | 签发 JWT | ✅ **≥32 字节** |
 | `WX_TEMPLATE_DAILY_ID` | 订阅消息模板 id（只有一个模板，日常与断卡共用） | 推送要真发时必填 |
-| `PUBLIC_BASE_URL` | 对外访问地址（含 `https://`），反向代理后必须配 | 反代部署必填 |
 | `SPRING_PROFILES_ACTIVE` | 默认 `dev,local`；**生产必须设 `prod`** | — |
 
 > **怎么确认 AppSecret 是有效的**（不用真机，一条命令）：

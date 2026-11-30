@@ -2,73 +2,47 @@ package com.duotodo.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.duotodo.common.AppProperties;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 class AvatarUrlResolverTest {
 
-    private final AppProperties appProperties = new AppProperties();
-
-    private final AvatarUrlResolver resolver = new AvatarUrlResolver(appProperties);
+    private final AvatarUrlResolver resolver = new AvatarUrlResolver();
 
     @Test
-    @DisplayName("没有 HTTP 请求上下文时原样返回 —— 单元测试/定时任务里没有 Host 可拼")
-    void keepsRelativeWithoutRequestContext() {
-        assertThat(resolver.toAbsolute("/uploads/a.png")).isEqualTo("/uploads/a.png");
+    @DisplayName("出参是相对路径 —— 后端不拼域名，前端用 BASE_URL 拼")
+    void outputStaysRelative() {
+        assertThat(resolver.toPath("/uploads/a.png")).isEqualTo("/uploads/a.png");
     }
 
     @Test
-    @DisplayName("空值 → 空串（前端拿到空串就走首字母兜底，不会拼出半个地址）")
+    @DisplayName("历史绝对地址还原成相对路径，旧的 http 地址不会再漏出去")
+    void absoluteBecomesRelative() {
+        assertThat(resolver.toPath("http://wx.whhlovexmy.cn/uploads/a.png")).isEqualTo("/uploads/a.png");
+        assertThat(resolver.toPath("https://duotodo.example.com/uploads/a.png")).isEqualTo("/uploads/a.png");
+    }
+
+    @Test
+    @DisplayName("空值出参统一成空串（前端拿到空串走首字母兜底）")
     void blankBecomesEmpty() {
-        assertThat(resolver.toAbsolute(null)).isEmpty();
-        assertThat(resolver.toAbsolute("")).isEmpty();
-        assertThat(resolver.toAbsolute("   ")).isEmpty();
+        assertThat(resolver.toPath(null)).isEmpty();
+        assertThat(resolver.toPath("")).isEmpty();
+        assertThat(resolver.toPath("   ")).isEmpty();
     }
 
     @Test
-    @DisplayName("已经是绝对地址就不动它 —— 避免拼成 http://host/http://host/x")
-    void keepsAbsoluteUntouched() {
-        assertThat(resolver.toAbsolute("http://192.168.1.4:8080/uploads/a.png"))
-                .isEqualTo("http://192.168.1.4:8080/uploads/a.png");
-        assertThat(resolver.toAbsolute("https://duotodo.example.com/uploads/a.png"))
-                .isEqualTo("https://duotodo.example.com/uploads/a.png");
-    }
-
-    @Test
-    @DisplayName("配了对外地址：相对路径拼成 https，反向代理后不会出 http")
-    void usesConfiguredPublicBaseUrl() {
-        appProperties.getUpload().setPublicBaseUrl("https://wx.whhlovexmy.cn/");
-
-        assertThat(resolver.toAbsolute("/uploads/a.png"))
-                .isEqualTo("https://wx.whhlovexmy.cn/uploads/a.png");
-        assertThat(resolver.toAbsolute("uploads/b.png"))
-                .isEqualTo("https://wx.whhlovexmy.cn/uploads/b.png");
-    }
-
-    @Test
-    @DisplayName("历史绝对地址也按对外地址重写，旧的 http 头像链接不能继续漏出去")
-    void rewritesAbsoluteOwnUpload() {
-        appProperties.getUpload().setPublicBaseUrl("https://wx.whhlovexmy.cn");
-
-        assertThat(resolver.toAbsolute("http://wx.whhlovexmy.cn/uploads/a.png"))
-                .isEqualTo("https://wx.whhlovexmy.cn/uploads/a.png");
-    }
-
-    @Test
-    @DisplayName("外部图片保持原样，不强行换成我们的域名")
-    void keepsExternalAbsolute() {
-        appProperties.getUpload().setPublicBaseUrl("https://wx.whhlovexmy.cn");
-
-        assertThat(resolver.toAbsolute("https://wx.qlogo.cn/a.jpg"))
-                .isEqualTo("https://wx.qlogo.cn/a.jpg");
-    }
-
-    @Test
-    @DisplayName("绝对地址还原成相对路径再入库 —— 换域名后库里的地址不能作废")
+    @DisplayName("客户端回传绝对地址时入库前还原成相对路径 —— 换域名后库里的地址不能作废")
     void toRelativeStripsHost() {
         assertThat(resolver.toRelative("http://192.168.1.4:8080/uploads/a.png")).isEqualTo("/uploads/a.png");
         assertThat(resolver.toRelative("https://duotodo.example.com/uploads/a.png")).isEqualTo("/uploads/a.png");
+    }
+
+    @Test
+    @DisplayName("无法解析的绝对地址原样返回，交给上层按非法路径拒绝")
+    void unparsableAbsoluteIsReturnedAsIs() {
+        String bad = "http://exa mple.com/uploads/a.png";
+
+        assertThat(resolver.toRelative(bad)).isEqualTo(bad);
     }
 
     @Test

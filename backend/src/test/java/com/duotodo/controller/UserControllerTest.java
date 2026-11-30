@@ -13,7 +13,6 @@ import com.duotodo.config.SecurityConfig;
 import com.duotodo.dto.UserProfileRequest;
 import com.duotodo.dto.UserView;
 import com.duotodo.service.AvatarStorage;
-import com.duotodo.service.AvatarUrlResolver;
 import com.duotodo.service.UserProfileService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -25,7 +24,7 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(UserController.class)
-@Import({SecurityConfig.class, AvatarUrlResolver.class})
+@Import({SecurityConfig.class})
 class UserControllerTest extends AbstractControllerTest {
 
     @Autowired
@@ -46,10 +45,10 @@ class UserControllerTest extends AbstractControllerTest {
     }
 
     @Test
-    @DisplayName("更新资料：返回昵称与绝对头像地址")
+    @DisplayName("更新资料：返回昵称与头像相对路径")
     void updateProfile() throws Exception {
         when(userProfileService.updateProfile(org.mockito.ArgumentMatchers.eq(7L), any(UserProfileRequest.class)))
-                .thenReturn(new UserView(7L, "小明", "http://localhost/uploads/a.png"));
+                .thenReturn(new UserView(7L, "小明", "/uploads/a.png"));
 
         mockMvc.perform(post("/api/v1/users/profile")
                         .header("Authorization", "Bearer good-token")
@@ -57,7 +56,7 @@ class UserControllerTest extends AbstractControllerTest {
                         .content("{\"nickname\":\"小明\",\"avatarUrl\":\"/uploads/a.png\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.nickname").value("小明"))
-                .andExpect(jsonPath("$.data.avatarUrl").value("http://localhost/uploads/a.png"));
+                .andExpect(jsonPath("$.data.avatarUrl").value("/uploads/a.png"));
     }
 
     @Test
@@ -80,7 +79,7 @@ class UserControllerTest extends AbstractControllerTest {
     }
 
     @Test
-    @DisplayName("上传头像：返回可直接用的绝对地址")
+    @DisplayName("上传头像：返回相对路径，前端用 BASE_URL 拼绝对地址")
     void uploadAvatar() throws Exception {
         when(avatarStorage.store(any())).thenReturn("/uploads/abc.png");
 
@@ -89,8 +88,7 @@ class UserControllerTest extends AbstractControllerTest {
                         .file(file)
                         .header("Authorization", "Bearer good-token"))
                 .andExpect(status().isOk())
-                // 相对路径塞进 <image src> 会被当成包内文件，压根不联网 —— 必须给绝对地址
-                .andExpect(jsonPath("$.data.url").value("http://localhost/uploads/abc.png"));
+                .andExpect(jsonPath("$.data.url").value("/uploads/abc.png"));
 
         verify(avatarStorage).store(any());
     }

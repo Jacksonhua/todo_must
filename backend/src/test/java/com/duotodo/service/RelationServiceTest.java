@@ -97,7 +97,7 @@ class RelationServiceTest {
                 eventMapper, sysUserMapper, invitationService, goalService,
                 org.mockito.Mockito.mock(GoalItemService.class),
                 org.mockito.Mockito.mock(GoalNoteService.class),
-                new AvatarUrlResolver(appProperties), appProperties, eventPublisher, fixed);
+                new AvatarUrlResolver(), appProperties, eventPublisher, fixed);
         when(invitationService.load(CODE)).thenReturn(invitation());
         when(invitationMapper.markUsed(CODE, SUPERVISOR_ID)).thenReturn(1);
         when(relationMapper.nextGeneration(any(), any())).thenReturn(1);
@@ -364,14 +364,14 @@ class RelationServiceTest {
         when(relationMapper.selectBySupervisedId(SUPERVISED_ID, RelationStatus.ACTIVE))
                 .thenReturn(List.of(relation(SUPERVISED_ID, SUPERVISOR_ID, RelationStatus.ACTIVE)));
         when(relationMapper.selectBySupervisorId(SUPERVISED_ID, RelationStatus.ACTIVE)).thenReturn(List.of());
-        when(sysUserMapper.selectList(any())).thenReturn(List.of(user(SUPERVISOR_ID, "小明", "http://a")));
+        when(sysUserMapper.selectList(any())).thenReturn(List.of(user(SUPERVISOR_ID, "小明", "/uploads/a.png")));
         when(goalService.currentGoalView(SUPERVISED_ID, SUPERVISOR_ID)).thenReturn(goalView("背单词"));
 
         MyRelationsView view = relationService.listMyRelations(SUPERVISED_ID);
 
         assertThat(view.asSupervised()).hasSize(1);
         assertThat(view.asSupervised().get(0).supervisorNickname()).isEqualTo("小明");
-        assertThat(view.asSupervised().get(0).supervisorAvatarUrl()).isEqualTo("http://a");
+        assertThat(view.asSupervised().get(0).supervisorAvatarUrl()).isEqualTo("/uploads/a.png");
         assertThat(view.asSupervised().get(0).currentGoal().title()).isEqualTo("背单词");
         assertThat(view.asSupervisor()).isEmpty();
     }

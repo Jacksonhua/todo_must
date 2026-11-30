@@ -46,6 +46,6 @@ public class UserProfileService {
         }
 
         sysUserMapper.updateById(user);
-        return new UserView(user.getId(), user.getNickname(), avatarUrlResolver.toAbsolute(user.getAvatarUrl()));
+        return new UserView(user.getId(), user.getNickname(), avatarUrlResolver.toPath(user.getAvatarUrl()));
     }
 }

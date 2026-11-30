@@ -40,10 +40,12 @@ POST /relations/invitations
   → data: { code, expiresAt, goalTitle }
   // 当前用户 = 被监督者；title = 他的第一个目标（≤20字）
   // grantedDaily / grantedBreak：这一次点击里拿到的两个模板授权，加在被监督者自己名下
-  // 邀请码有效期 7 天；分享卡片文案："XX 想请你监督 TA，TA 的目标是「…」"
+  // 邀请码只在**当天**有效（到今晚 24:00）；分享卡片文案："XX 想请你监督 TA，TA 的目标是「…」"
 
 GET  /invitations/{code}
-  → data: { supervisedNickname, supervisedAvatarUrl, goalTitle, expiresAt }   // 分享卡片落地页
+  → data: { nickname, avatarUrl, goalTitle, expiresAt, joined }   // 分享卡片落地页
+  // joined = true：当前用户已经接受过，且关系仍在进行中 —— 前端直接回首页
+  // 当前用户接受过但关系已断/解散 → 40907；被**别人**用过 → 40902；已过期 → 40905
 
 POST /invitations/{code}/accept
   body: { grantedDaily: boolean, grantedBreak: boolean }   // 前端先调 wx.requestSubscribeMessage，再带结果上来
@@ -56,7 +58,8 @@ POST /invitations/{code}/accept
 > **并发保护**：邀请码用 `UPDATE ... WHERE used_by IS NULL` 原子占用，
 > 返回 0 表示已被别人接受（40902）。关系插入撞上联合主键则返回 42205。
 > 整个动作在一个事务里，任何一步失败全部回滚。
-**约束**：一个 `code` 只能被接受一次；过期（7 天）返回业务错误；
+**约束**：一个 `code` 只能被接受一次；过期（当天 24:00）返回业务错误；
+同一个监督者重复提交是**幂等**的 —— 关系还在就直接返回现状，不重复加额度/建目标/发事件；
 两个 `granted*` 都是 `false` 也能接受，只是不加额度（后续通知降级站内）。
 
 ## 关系与目标链

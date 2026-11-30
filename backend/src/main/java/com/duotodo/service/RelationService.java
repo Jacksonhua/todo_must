@@ -82,7 +82,23 @@ public class RelationService {
      */
     @Transactional(rollbackFor = Exception.class)
     public RelationView accept(Long supervisorId, String code, boolean grantedDaily, boolean grantedBreak) {
-        Invitation invitation = invitationService.loadUsable(code);
+        Invitation invitation = invitationService.load(code);
+
+        // 同一个监督者重复点接受（页面还没跳走、或直接重放请求）：关系还在就返回现状，
+        // 不再加额度、不再建目标、不再发事件 —— 幂等靠这里，不靠先查后写。
+        if (invitation.getUsedBy() != null) {
+            if (invitation.getUsedBy().equals(supervisorId)) {
+                Relation active = relationMapper.selectByPair(
+                        invitation.getSupervisedId(), supervisorId, RelationStatus.ACTIVE);
+                if (active != null) {
+                    return existingRelationView(active);
+                }
+                throw new BusinessException(ErrorCode.INVITATION_RELATION_ENDED);
+            }
+            throw new BusinessException(ErrorCode.INVITATION_ALREADY_USED);
+        }
+        invitationService.requireUsable(invitation);
+
         if (invitation.getSupervisedId().equals(supervisorId)) {
             throw new BusinessException(ErrorCode.CANNOT_SUPERVISE_SELF);
         }
@@ -128,6 +144,18 @@ public class RelationService {
                 relation.getStatus(),
                 userPushQuotaMapper.countOrZero(supervisorId, PushTemplate.DAILY),
                 GoalView.from(initialGoal));
+    }
+
+    /**
+     * 已经建立过关系时返回的视图：现查当前目标，不假设它还是接受邀请时那一条。
+     */
+    private RelationView existingRelationView(Relation relation) {
+        return new RelationView(
+                relation.getSupervisedId(),
+                relation.getSupervisorId(),
+                relation.getStatus(),
+                userPushQuotaMapper.countOrZero(relation.getSupervisorId(), PushTemplate.DAILY),
+                goalService.currentGoalView(relation.getSupervisedId(), relation.getSupervisorId()));
     }
 
     /**

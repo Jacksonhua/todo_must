@@ -1,6 +1,7 @@
 const request = require('../../utils/request.js')
 const config = require('../../config.js')
 const avatar = require('../../utils/avatar.js')
+const errors = require('../../utils/errors.js')
 
 Page({
   data: {
@@ -10,7 +11,8 @@ Page({
     expiresAt: '',
     avatarInitial: '',
     loading: true,
-    accepting: false
+    accepting: false,
+    errorText: ''
   },
 
   onLoad: function (query) {
@@ -18,22 +20,26 @@ Page({
     this.setData({ code: code })
 
     if (!code) {
-      this.setData({ loading: false })
-      wx.showToast({ title: '邀请码丢了', icon: 'none' })
+      this.setData({ loading: false, errorText: '邀请码丢了' })
       return
     }
 
     // 没登录也不用跳走 —— 请求层会先自动登录，再把这个请求发出去
     return this.load()
-
-    this.load()
   },
 
   load: function () {
     var self = this
+    // 错误在页面里展示，不再额外弹 toast：邀请码过期/已结束需要停在这一页看说明
     return request
-      .get('/api/v1/invitations/' + this.data.code)
+      .get('/api/v1/invitations/' + this.data.code, null, { silent: true })
       .then(function (data) {
+        // 已经接受过、关系还在：别让他停在「接受」按钮上，直接回首页
+        if (data.joined) {
+          wx.showToast({ title: '你们已经在互相监督了', icon: 'none' })
+          wx.switchTab({ url: '/pages/index/index' })
+          return
+        }
         var face = avatar.avatarOf(data.nickname, data.supervisedId)
         self.setData({
           loading: false,
@@ -43,8 +49,11 @@ Page({
           avatarInitial: face.initial
         })
       })
-      .catch(function () {
-        self.setData({ loading: false })
+      .catch(function (err) {
+        self.setData({
+          loading: false,
+          errorText: err && err.code ? errors.messageOf(err.code) : '网络好像不太通'
+        })
       })
   },
 
@@ -93,7 +102,6 @@ Page({
         grantedBreak: !!grantedBreak
       })
       .then(function () {
-        wx.removeStorageSync(PENDING_KEY)
         wx.showToast({
           title: grantedDaily || grantedBreak ? '好，开始互相监督' : '关系已建立',
           icon: 'success'

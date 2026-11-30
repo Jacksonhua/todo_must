@@ -76,8 +76,13 @@ public class AppProperties {
     @Setter
     public static class Invite {
 
-        /** 邀请码有效期（天）。 */
-        private int expireDays = 7;
+        /**
+         * 邀请码覆盖几个自然日；1 表示只到今晚 24:00。
+         *
+         * <p>不能按「创建后 N×24 小时」算 —— 邀请里带的是**今天**的目标，
+         * 第二天再接受会把昨天的目标当成今天到期。
+         */
+        private int expireDays = 1;
     }
 
     @Getter

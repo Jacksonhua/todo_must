@@ -129,7 +129,7 @@
 - 单元测试：邀请码**熵**足够（不重复、不含时间戳特征）、目标标题长度校验
 - 接口测试：未登录 401、超长 400、限流 429
 
-**要点** 邀请码用 `SecureRandom`，≥ 16 个十六进制字符；有效期 7 天进配置；
+**要点** 邀请码用 `SecureRandom`，≥ 16 个十六进制字符；有效期只在当天（到今晚 24:00）进配置；
 写接口限流（`AGENTS.md` §13）。
 
 ---
@@ -151,7 +151,8 @@
 
 **验收标准**
 - Given 一个有效未使用的邀请码，When 接受且 `granted=true`，Then 关系建立、初始目标创建（到期日=今天）、`remaining_count=1`
-- Given 同一个邀请码，When 再次接受，Then HTTP 409 且 `code=40902`，且**不产生第二条关系**
+- Given 同一个邀请码，When **同一个监督者**再次接受且关系仍在，Then 幂等返回现有关系，不重复加额度/建目标/发事件
+- Given 同一个邀请码，When **另一个用户**接受，Then HTTP 409 且 `code=40902`，且**不产生第二条关系**
 - Given 邀请码已过期，When 接受，Then HTTP 409
 - Given 接受时 `granted=false`，Then 关系仍建立，但 `remaining_count=0`
 - Given 接受者自己就是邀请人，When 接受，Then HTTP 422（不能自己监督自己）

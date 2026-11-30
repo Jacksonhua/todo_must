@@ -44,7 +44,7 @@
 
   <view wx:else class="card card-pad-lg fade-in">
     <view class="title">把邀请码发给 TA</view>
-    <view class="meta">TA 点开就能接受，有效期 7 天。</view>
+    <view class="meta">TA 点开就能接受，今天 23:59 前有效。</view>
 
     <view class="code">{{code}}</view>
 

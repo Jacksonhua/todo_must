@@ -96,7 +96,8 @@ app:
     secret: ${WX_SECRET:}
     session-key-ttl-days: 7
   invite:
-    expire-days: 7
+    # 邀请里带的是今天的目标，所以只到今晚 24:00；1 = 仅当天
+    expire-days: 1
   contract:
     # 一张豁免的有效期（天）
     immunity-days: 7

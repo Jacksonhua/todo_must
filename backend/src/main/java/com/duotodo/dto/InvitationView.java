@@ -11,6 +11,8 @@ import java.time.LocalDateTime;
  * @param avatarUrl 邀请人的头像
  * @param goalTitle 邀请人的第一个目标
  * @param expiresAt 过期时间
+ * @param joined    当前用户是否已经接受过、且关系仍在进行中 —— 是就直接回首页
  */
-public record InvitationView(String nickname, String avatarUrl, String goalTitle, LocalDateTime expiresAt) {
+public record InvitationView(String nickname, String avatarUrl, String goalTitle, LocalDateTime expiresAt,
+                             boolean joined) {
 }

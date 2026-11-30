@@ -98,7 +98,7 @@ class RelationServiceTest {
                 org.mockito.Mockito.mock(GoalItemService.class),
                 org.mockito.Mockito.mock(GoalNoteService.class),
                 new AvatarUrlResolver(), appProperties, eventPublisher, fixed);
-        when(invitationService.loadUsable(CODE)).thenReturn(invitation());
+        when(invitationService.load(CODE)).thenReturn(invitation());
         when(invitationMapper.markUsed(CODE, SUPERVISOR_ID)).thenReturn(1);
         when(relationMapper.nextGeneration(any(), any())).thenReturn(1);
         when(relationMapper.insert(any(Relation.class))).thenAnswer(invocation -> {
@@ -243,9 +243,46 @@ class RelationServiceTest {
     }
 
     @Test
+    @DisplayName("同一监督者重复接受：返回现有关系，不再加额度 / 建目标 / 发事件")
+    void acceptTwiceIsIdempotent() {
+        Invitation used = invitation();
+        used.setUsedBy(SUPERVISOR_ID);
+        when(invitationService.load(CODE)).thenReturn(used);
+        when(relationMapper.selectByPair(SUPERVISED_ID, SUPERVISOR_ID, RelationStatus.ACTIVE))
+                .thenReturn(relation(SUPERVISED_ID, SUPERVISOR_ID, RelationStatus.ACTIVE));
+        when(userPushQuotaMapper.countOrZero(SUPERVISOR_ID, PushTemplate.DAILY)).thenReturn(1);
+        when(goalService.currentGoalView(SUPERVISED_ID, SUPERVISOR_ID)).thenReturn(goalView("背单词"));
+
+        RelationView view = relationService.accept(SUPERVISOR_ID, CODE, true, true);
+
+        assertThat(view.status()).isEqualTo(RelationStatus.ACTIVE);
+        assertThat(view.remainingCount()).isEqualTo(1);
+        assertThat(view.initialGoal().title()).isEqualTo("背单词");
+
+        verify(relationMapper, never()).insert(any(Relation.class));
+        verify(userPushQuotaMapper, never()).increment(any(), any());
+        verify(goalMapper, never()).insert(any(Goal.class));
+        verify(eventMapper, never()).insert(any(Event.class));
+    }
+
+    @Test
+    @DisplayName("我接受过但关系已结束：重复接受 → 40907，提示重新邀请")
+    void acceptEndedInvitation() {
+        Invitation used = invitation();
+        used.setUsedBy(SUPERVISOR_ID);
+        when(invitationService.load(CODE)).thenReturn(used);
+        when(relationMapper.selectByPair(SUPERVISED_ID, SUPERVISOR_ID, RelationStatus.ACTIVE)).thenReturn(null);
+
+        assertThatThrownBy(() -> relationService.accept(SUPERVISOR_ID, CODE, true, true))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.INVITATION_RELATION_ENDED);
+    }
+
+    @Test
     @DisplayName("邀请码不可用（不存在/过期）→ 直接抛出")
     void unusableInvitation() {
-        when(invitationService.loadUsable(CODE)).thenThrow(new BusinessException(ErrorCode.INVITATION_EXPIRED));
+        when(invitationService.load(CODE)).thenThrow(new BusinessException(ErrorCode.INVITATION_EXPIRED));
 
         assertThatThrownBy(() -> relationService.accept(SUPERVISOR_ID, CODE, true, true))
                 .isInstanceOf(BusinessException.class)

@@ -225,6 +225,42 @@ test('接受页：用户拒绝授权 → 仍然建立关系，grantedDaily=false
   })
 })
 
+test('接受页：已经加入过 → 直接回首页，不再提交接受', function () {
+  const requests = []
+  const state = helpers.stubWx(function (options) {
+    requests.push(options)
+    options.success({
+      data: {
+        code: 0,
+        data: { nickname: '小明', goalTitle: '背单词', joined: true }
+      }
+    })
+  })
+
+  const page = helpers.instantiate(helpers.loadPage('../pages/accept/accept.js'))
+  return page.onLoad({ code: 'abc123' }).then(function () {
+    assertEqual(state.switchTabUrl, '/pages/index/index')
+    assertEqual(state.toast.title, '你们已经在互相监督了')
+    const accept = requests.filter(function (r) {
+      return r.url.indexOf('/accept') > 0
+    })
+    assertEqual(accept.length, 0)
+  })
+})
+
+test('接受页：关系已结束 → 落地页给出明确提示，不显示空白卡片', function () {
+  const state = helpers.stubWx(function (options) {
+    options.success({ data: { code: 40907, message: 'invitation relation ended' } })
+  })
+
+  const page = helpers.instantiate(helpers.loadPage('../pages/accept/accept.js'))
+  return page.onLoad({ code: 'abc123' }).then(function () {
+    assertEqual(page.data.loading, false)
+    assertEqual(page.data.errorText, '这段关系已经结束了，让 TA 重新生成邀请码')
+    assertEqual(state.toast, null)
+  })
+})
+
 test('接受页：没配模板 id 时跳过订阅弹窗，直接建立关系', function () {
   const auth = require('../utils/auth.js')
   auth.save('token-abc')
@@ -248,6 +284,8 @@ test('接受页：没配模板 id 时跳过订阅弹窗，直接建立关系', f
       return r.url.indexOf('/accept') > 0
     })[0]
     assertEqual(accept.data.grantedDaily, false)
+    // 接受成功后要给提示并回首页（曾经因为 PENDING_KEY 未定义，整段 then 抛错被吞掉）
+    assertEqual(state.toast.title, '关系已建立')
     config.SUBSCRIBE_TEMPLATE_DAILY_ID = original
   })
 })

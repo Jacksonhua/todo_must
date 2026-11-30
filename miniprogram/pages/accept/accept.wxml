@@ -1,6 +1,8 @@
 <view class="page">
   <view wx:if="{{loading}}" class="empty">加载中…</view>
 
+  <view wx:elif="{{errorText}}" class="empty">{{errorText}}</view>
+
   <view wx:else class="card card-pad-lg fade-in">
     <view class="accept-hero">
       <view class="accept-avatar">{{avatarInitial}}</view>

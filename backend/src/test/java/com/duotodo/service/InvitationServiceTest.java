@@ -9,15 +9,20 @@ import static org.mockito.Mockito.when;
 import com.duotodo.common.AppProperties;
 import com.duotodo.common.BusinessException;
 import com.duotodo.common.ErrorCode;
+import com.duotodo.common.PushTemplate;
 import com.duotodo.dto.InvitationCodeView;
 import com.duotodo.dto.InvitationView;
 import com.duotodo.entity.Invitation;
+import com.duotodo.entity.Relation;
+import com.duotodo.entity.RelationStatus;
 import com.duotodo.entity.SysUser;
 import com.duotodo.mapper.InvitationMapper;
+import com.duotodo.mapper.RelationMapper;
 import com.duotodo.mapper.SysUserMapper;
 import com.duotodo.mapper.UserPushQuotaMapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -49,6 +54,9 @@ class InvitationServiceTest {
     private UserPushQuotaMapper userPushQuotaMapper;
 
     @Mock
+    private RelationMapper relationMapper;
+
+    @Mock
     private InvitationCodeGenerator codeGenerator;
 
     private InvitationService invitationService;
@@ -56,21 +64,21 @@ class InvitationServiceTest {
     @BeforeEach
     void setUp() {
         AppProperties appProperties = new AppProperties();
-        appProperties.getInvite().setExpireDays(7);
+        appProperties.getInvite().setExpireDays(1);
         Clock fixed = Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
-        invitationService = new InvitationService(invitationMapper, sysUserMapper, userPushQuotaMapper, codeGenerator,
-                new AvatarUrlResolver(), new ObjectMapper(), appProperties, fixed);
+        invitationService = new InvitationService(invitationMapper, sysUserMapper, userPushQuotaMapper,
+                relationMapper, codeGenerator, new AvatarUrlResolver(), new ObjectMapper(), appProperties, fixed);
         when(codeGenerator.generate()).thenReturn(CODE);
     }
 
     @Test
-    @DisplayName("生成邀请码：写入目标与有效期")
+    @DisplayName("生成邀请码：写入目标与有效期（到次日 00:00，即仅当天有效）")
     void createStoresGoalAndExpiry() {
         InvitationCodeView view = invitationService.create(7L, "背单词", List.of(), false, false);
 
         assertThat(view.code()).isEqualTo(CODE);
         assertThat(view.goalTitle()).isEqualTo("背单词");
-        assertThat(view.expiresAt()).isEqualTo(NOW.plusDays(7));
+        assertThat(view.expiresAt()).isEqualTo(LocalDate.of(2026, 11, 15).atStartOfDay());
 
         ArgumentCaptor<Invitation> captor = ArgumentCaptor.forClass(Invitation.class);
         org.mockito.Mockito.verify(invitationMapper).insert(captor.capture());
@@ -130,6 +138,15 @@ class InvitationServiceTest {
     }
 
     @Test
+    @DisplayName("生成邀请码：两个模板授权就各加一次额度")
+    void createGrantsQuota() {
+        invitationService.create(7L, "背单词", List.of(), true, true);
+
+        verify(userPushQuotaMapper).increment(7L, PushTemplate.DAILY.getKey());
+        verify(userPushQuotaMapper).increment(7L, PushTemplate.BREAK.getKey());
+    }
+
+    @Test
     @DisplayName("查邀请码：返回邀请人的昵称与目标")
     void findReturnsInviterProfile() {
         when(invitationMapper.selectById(CODE)).thenReturn(invitation(NOW.plusDays(7)));
@@ -139,11 +156,43 @@ class InvitationServiceTest {
         inviter.setAvatarUrl("http://avatar");
         when(sysUserMapper.selectById(7L)).thenReturn(inviter);
 
-        InvitationView view = invitationService.find(CODE);
+        InvitationView view = invitationService.find(CODE, 9L);
 
         assertThat(view.nickname()).isEqualTo("小明");
         assertThat(view.avatarUrl()).isEqualTo("http://avatar");
         assertThat(view.goalTitle()).isEqualTo("背单词");
+        assertThat(view.joined()).isFalse();
+    }
+
+    @Test
+    @DisplayName("校验可用：未使用且没过期 → 原样返回")
+    void requireUsablePasses() {
+        Invitation invitation = invitation(NOW.plusDays(1));
+
+        assertThat(invitationService.requireUsable(invitation)).isSameAs(invitation);
+    }
+
+    @Test
+    @DisplayName("校验可用：已被别人占用 → 40902")
+    void requireUsableRejectsUsed() {
+        Invitation invitation = invitation(NOW.plusDays(1));
+        invitation.setUsedBy(9L);
+
+        assertThatThrownBy(() -> invitationService.requireUsable(invitation))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.INVITATION_ALREADY_USED);
+    }
+
+    @Test
+    @DisplayName("校验可用：已过期 → 40905")
+    void requireUsableRejectsExpired() {
+        Invitation invitation = invitation(NOW.minusMinutes(1));
+
+        assertThatThrownBy(() -> invitationService.requireUsable(invitation))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.INVITATION_EXPIRED);
     }
 
     @Test
@@ -161,23 +210,51 @@ class InvitationServiceTest {
     void findMissing() {
         when(invitationMapper.selectById(CODE)).thenReturn(null);
 
-        assertThatThrownBy(() -> invitationService.find(CODE))
+        assertThatThrownBy(() -> invitationService.find(CODE, 9L))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).getErrorCode())
                 .isEqualTo(ErrorCode.INVITATION_NOT_FOUND);
     }
 
     @Test
-    @DisplayName("查邀请码：已被使用 → 40902")
-    void findUsedInvitation() {
+    @DisplayName("查邀请码：被**别人**用过 → 40902")
+    void findUsedByOther() {
         Invitation invitation = invitation(NOW.plusDays(7));
         invitation.setUsedBy(9L);
         when(invitationMapper.selectById(CODE)).thenReturn(invitation);
 
-        assertThatThrownBy(() -> invitationService.find(CODE))
+        assertThatThrownBy(() -> invitationService.find(CODE, 99L))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).getErrorCode())
                 .isEqualTo(ErrorCode.INVITATION_ALREADY_USED);
+    }
+
+    @Test
+    @DisplayName("查邀请码：我接受过且关系仍在 → joined=true，前端直接回首页")
+    void findJoinedInvitation() {
+        Invitation invitation = invitation(NOW.plusDays(7));
+        invitation.setUsedBy(9L);
+        when(invitationMapper.selectById(CODE)).thenReturn(invitation);
+        when(relationMapper.selectByPair(7L, 9L, RelationStatus.ACTIVE))
+                .thenReturn(new Relation());
+
+        InvitationView view = invitationService.find(CODE, 9L);
+
+        assertThat(view.joined()).isTrue();
+    }
+
+    @Test
+    @DisplayName("查邀请码：我接受过但关系已结束 → 40907，提示重新邀请")
+    void findJoinedInvitationButRelationEnded() {
+        Invitation invitation = invitation(NOW.plusDays(7));
+        invitation.setUsedBy(9L);
+        when(invitationMapper.selectById(CODE)).thenReturn(invitation);
+        when(relationMapper.selectByPair(7L, 9L, RelationStatus.ACTIVE)).thenReturn(null);
+
+        assertThatThrownBy(() -> invitationService.find(CODE, 9L))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getErrorCode())
+                .isEqualTo(ErrorCode.INVITATION_RELATION_ENDED);
     }
 
     @Test
@@ -185,7 +262,7 @@ class InvitationServiceTest {
     void findExpiredInvitation() {
         when(invitationMapper.selectById(CODE)).thenReturn(invitation(NOW.minusMinutes(1)));
 
-        assertThatThrownBy(() -> invitationService.find(CODE))
+        assertThatThrownBy(() -> invitationService.find(CODE, 9L))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).getErrorCode())
                 .isEqualTo(ErrorCode.INVITATION_EXPIRED);
@@ -197,7 +274,7 @@ class InvitationServiceTest {
         when(invitationMapper.selectById(CODE)).thenReturn(invitation(NOW.plusDays(7)));
         when(sysUserMapper.selectById(7L)).thenReturn(null);
 
-        InvitationView view = invitationService.find(CODE);
+        InvitationView view = invitationService.find(CODE, 9L);
 
         assertThat(view.nickname()).isEqualTo("微信用户");
         assertThat(view.avatarUrl()).isEmpty();

@@ -52,10 +52,12 @@ public class InvitationController {
 
     /**
      * 查邀请码详情 —— 分享卡片落地页用。
+     *
+     * <p>带上当前用户：已经接受过的人再点同一个码，不回「已被用过」，而是 {@code joined = true}。
      */
     @GetMapping("/invitations/{code}")
-    public R<InvitationView> find(@PathVariable String code) {
-        return R.ok(invitationService.find(code));
+    public R<InvitationView> find(@PathVariable String code, @AuthenticationPrincipal LoginUser user) {
+        return R.ok(invitationService.find(code, user.userId()));
     }
 
     /**

@@ -8,13 +8,17 @@ import com.duotodo.dto.InvitationCodeView;
 import com.duotodo.dto.InvitationView;
 import com.duotodo.dto.GoalItemRequest;
 import com.duotodo.entity.Invitation;
+import com.duotodo.entity.Relation;
+import com.duotodo.entity.RelationStatus;
 import com.duotodo.entity.SysUser;
 import com.duotodo.mapper.InvitationMapper;
+import com.duotodo.mapper.RelationMapper;
 import com.duotodo.mapper.SysUserMapper;
 import com.duotodo.mapper.UserPushQuotaMapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -42,6 +46,7 @@ public class InvitationService {
     private final InvitationMapper invitationMapper;
     private final SysUserMapper sysUserMapper;
     private final UserPushQuotaMapper userPushQuotaMapper;
+    private final RelationMapper relationMapper;
     private final InvitationCodeGenerator codeGenerator;
     private final AvatarUrlResolver avatarUrlResolver;
     private final ObjectMapper objectMapper;
@@ -59,7 +64,7 @@ public class InvitationService {
     public InvitationCodeView create(Long supervisedId, String title, List<GoalItemRequest> items,
                                      boolean grantedDaily, boolean grantedBreak) {
         grantQuota(supervisedId, grantedDaily, grantedBreak);
-        LocalDateTime expiresAt = now().plusDays(appProperties.getInvite().getExpireDays());
+        LocalDateTime expiresAt = computeExpiresAt();
         String itemsJson = serializeItems(items);
         for (int attempt = 1; attempt <= MAX_GENERATE_ATTEMPTS; attempt++) {
             Invitation invitation = new Invitation();
@@ -125,15 +130,36 @@ public class InvitationService {
 
     /**
      * 查邀请码详情（分享卡片落地页）。
+     *
+     * <p>已接受过的码分三种：
+     * <ul>
+     *   <li>我接受过、关系还在 → {@code joined = true}，前端直接回首页；</li>
+     *   <li>我接受过、关系已结束 → 40907，落地页提示让被监督者重新邀请；</li>
+     *   <li>别人接受过 → 40902。</li>
+     * </ul>
      */
-    public InvitationView find(String code) {
-        Invitation invitation = loadUsable(code);
+    public InvitationView find(String code, Long userId) {
+        Invitation invitation = load(code);
+        boolean joined = false;
+        if (invitation.getUsedBy() != null) {
+            if (!invitation.getUsedBy().equals(userId)) {
+                throw new BusinessException(ErrorCode.INVITATION_ALREADY_USED);
+            }
+            if (!hasActiveRelation(invitation.getSupervisedId(), userId)) {
+                throw new BusinessException(ErrorCode.INVITATION_RELATION_ENDED);
+            }
+            // 关系还在：过期与否都不影响 —— 他已经在这段关系里了
+            joined = true;
+        } else if (!invitation.getExpiresAt().isAfter(now())) {
+            throw new BusinessException(ErrorCode.INVITATION_EXPIRED);
+        }
         SysUser inviter = sysUserMapper.selectById(invitation.getSupervisedId());
         return new InvitationView(
                 inviter == null ? DEFAULT_NICKNAME : inviter.getNickname(),
                 inviter == null ? "" : avatarUrlResolver.toAbsolute(inviter.getAvatarUrl()),
                 invitation.getGoalTitle(),
-                invitation.getExpiresAt());
+                invitation.getExpiresAt(),
+                joined);
     }
 
     /**
@@ -153,17 +179,24 @@ public class InvitationService {
     }
 
     /**
-     * 取一个**可用**的邀请码：存在、没人接受过、没过期。
+     * 按码取邀请，不管状态；不存在就 40404。
+     */
+    public Invitation load(String code) {
+        Invitation invitation = invitationMapper.selectById(code);
+        if (invitation == null) {
+            throw new BusinessException(ErrorCode.INVITATION_NOT_FOUND);
+        }
+        return invitation;
+    }
+
+    /**
+     * 校验一个邀请码**可用**：没人接受过、没过期，原样返回。
      *
      * <p>注意"没人接受过"只是**读**出来的状态 —— 真正的占用靠
      * {@link com.duotodo.mapper.InvitationMapper#markUsed} 的条件更新，
      * 否则两个人同时点"接受"会各建一段关系。
      */
-    public Invitation loadUsable(String code) {
-        Invitation invitation = invitationMapper.selectById(code);
-        if (invitation == null) {
-            throw new BusinessException(ErrorCode.INVITATION_NOT_FOUND);
-        }
+    public Invitation requireUsable(Invitation invitation) {
         if (invitation.getUsedBy() != null) {
             throw new BusinessException(ErrorCode.INVITATION_ALREADY_USED);
         }
@@ -171,6 +204,21 @@ public class InvitationService {
             throw new BusinessException(ErrorCode.INVITATION_EXPIRED);
         }
         return invitation;
+    }
+
+    private boolean hasActiveRelation(Long supervisedId, Long supervisorId) {
+        Relation relation = relationMapper.selectByPair(supervisedId, supervisorId, RelationStatus.ACTIVE);
+        return relation != null;
+    }
+
+    /**
+     * 邀请码截止时间：今天之后第 {@code expireDays} 天的 00:00。
+     *
+     * <p>配置为 1 就是「仅今天有效」—— 不能按创建时间加 N×24 小时，
+     * 否则 23:50 生成的码会活到明天，而它带的是今天的目标。
+     */
+    private LocalDateTime computeExpiresAt() {
+        return LocalDate.now(clock).plusDays(appProperties.getInvite().getExpireDays()).atStartOfDay();
     }
 
     private LocalDateTime now() {

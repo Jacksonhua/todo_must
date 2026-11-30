@@ -104,20 +104,21 @@ class InvitationControllerTest extends AbstractControllerTest {
     @Test
     @DisplayName("查邀请码：返回邀请人昵称与目标")
     void findReturnsInvitation() throws Exception {
-        when(invitationService.find("abc123"))
+        when(invitationService.find(eq("abc123"), eq(7L)))
                 .thenReturn(new InvitationView("小明", "http://avatar", "背单词",
-                        LocalDateTime.of(2026, 11, 21, 10, 0)));
+                        LocalDateTime.of(2026, 11, 21, 10, 0), false));
 
         mockMvc.perform(get("/api/v1/invitations/abc123").header("Authorization", "Bearer good-token"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.nickname").value("小明"))
-                .andExpect(jsonPath("$.data.goalTitle").value("背单词"));
+                .andExpect(jsonPath("$.data.goalTitle").value("背单词"))
+                .andExpect(jsonPath("$.data.joined").value(false));
     }
 
     @Test
     @DisplayName("查邀请码：不存在 → 40404")
     void findMissingInvitation() throws Exception {
-        when(invitationService.find("nope"))
+        when(invitationService.find("nope", 7L))
                 .thenThrow(new BusinessException(ErrorCode.INVITATION_NOT_FOUND));
 
         mockMvc.perform(get("/api/v1/invitations/nope").header("Authorization", "Bearer good-token"))

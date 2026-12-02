@@ -44,7 +44,8 @@ test('打卡页：打卡成功直接进明天那条目标', function () {
   return new Promise(function (resolve) {
     setTimeout(resolve, 10)
   }).then(function () {
-    assertEqual(state.redirectUrl, '/pages/goal/goal?goalId=101')
+    // setNext=1：明天那条目标页打开标题编辑器，接着定明天的目标
+    assertEqual(state.redirectUrl, '/pages/goal/goal?goalId=101&setNext=1')
   })
 })
 
@@ -127,6 +128,23 @@ test('打卡页：跳去改期页', function () {
   page.onPostpone()
 
   assertEqual(state.navigateUrl.indexOf('/pages/postpone/postpone?goalId=100') === 0, true)
+})
+
+test('打卡页：子项都勾完时不再给「改期」的出口', function () {
+  const state = helpers.stubWx(function () {})
+  const page = helpers.instantiate(helpers.loadPage('../pages/checkin/checkin.js'))
+
+  page.onLoad({ goalId: '100', title: '背单词', dueDate: '2026-11-14', allDone: '1' })
+  assertEqual(page.data.allDone, true)
+
+  page.onPostpone()
+  assertEqual(state.navigateUrl, null)
+})
+
+test('打卡页：模板里的「推迟」按钮受 allDone 控制', function () {
+  const wxml = fs.readFileSync(path.join(__dirname, '..', 'pages/checkin/checkin.wxml'), 'utf8')
+
+  assertEqual(wxml.indexOf('wx:if="{{!allDone}}"') > 0, true)
 })
 
 // ---------- 改期 ----------

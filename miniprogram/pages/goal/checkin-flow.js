@@ -116,6 +116,12 @@ const mixin = {
       return
     }
     this._goingToCheckin = true
+    // 子项全部勾完 = 今天的事做完了，打卡页不该再给「改期」这条路。
+    // 没有子项时不算「都做完了」，改期仍然可用。
+    var items = this.data.items || []
+    var allDone = items.length > 0 && items.every(function (it) {
+      return it.done
+    })
     wx.navigateTo({
       url:
         '/pages/checkin/checkin?goalId=' +
@@ -123,7 +129,9 @@ const mixin = {
         '&title=' +
         encodeURIComponent(goal.title) +
         '&dueDate=' +
-        goal.dueDate,
+        goal.dueDate +
+        '&allDone=' +
+        (allDone ? '1' : '0'),
       fail: function () {
         self._goingToCheckin = false
       }

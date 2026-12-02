@@ -32,7 +32,11 @@
         disabled="{{submitting}}"
       >完成打卡</button>
 
-      <button class="btn btn-quiet btn-block" bindtap="onPostpone">今天真做不了，改期</button>
+      <button
+        wx:if="{{!allDone}}"
+        class="btn btn-quiet btn-block"
+        bindtap="onPostpone"
+      >今天真做不了，改期</button>
     </view>
   </view>
 </view>

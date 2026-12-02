@@ -153,6 +153,8 @@ test('目标详情：勾完最后一项先提示再跳打卡页', function () {
       '最后一项勾完应该进打卡页'
     )
     assert.ok(state.navigateUrl.indexOf('goalId=100') > 0)
+    // 全勾完 = 今天做完了，打卡页不该再给「改期」
+    assert.ok(state.navigateUrl.indexOf('allDone=1') > 0)
   })
 })
 
@@ -206,6 +208,8 @@ test('目标详情：有未勾项时去打卡先确认', function () {
   p.onCheckIn()
   state.modal.success({ confirm: true })
   assert.ok(state.navigateUrl.indexOf('/pages/checkin/checkin') === 0)
+  // 还有没勾的项：改期仍然可用
+  assert.ok(state.navigateUrl.indexOf('allDone=0') > 0)
 })
 
 test('目标详情：全部勾完点去打卡直接跳', function () {
@@ -226,6 +230,42 @@ test('目标详情：没有子项点去打卡直接跳', function () {
 
   assert.equal(state.modal, null)
   assert.ok(state.navigateUrl.indexOf('/pages/checkin/checkin') === 0)
+  // 没有子项不算「都做完了」，改期仍然可用
+  assert.ok(state.navigateUrl.indexOf('allDone=0') > 0)
+})
+
+test('目标详情：打卡后进明天那条，直接打开标题编辑器', function () {
+  helpers.stubWx(function (options) {
+    if (options.url.indexOf('/notes') > 0) {
+      options.success({ data: { code: 0, data: [] } })
+      return
+    }
+    options.success({
+      data: {
+        code: 0,
+        data: {
+          id: 101,
+          title: '背单词',
+          dueDate: '2026-11-28',
+          canEditItems: true,
+          canCheckIn: false,
+          items: []
+        }
+      }
+    })
+  })
+  const p = page({})
+  p.onLoad({ goalId: '101', setNext: '1' })
+  p.onShow()
+
+  return new Promise(function (resolve) {
+    setTimeout(resolve, 10)
+  }).then(function () {
+    assert.equal(p.data.editingTitle, true, '进来就应该在改标题')
+    assert.equal(p.data.draftTitle, '背单词')
+    assert.equal(p._setNext, false, '只自动打开一次')
+    p.stopNoteSync()
+  })
 })
 
 test('目标详情：键盘弹起时输入栏抬高，失焦落回底部', function () {

@@ -37,6 +37,9 @@ Page(Object.assign({}, noteSync.mixin, checkinFlow.mixin, {
     this._goingToCheckin = false
     this._checkinScheduled = false
     this._checkinTimer = null
+    // 从打卡页跳过来：这条就是明天的目标，进来直接把标题编辑器打开，
+    // 用户接着定明天的目标；只生效一次，之后正常浏览
+    this._setNext = !!(query && query.setNext === '1')
     this.setData({ goalId: goalId })
     this.initNoteSync(goalId, function (notes) {
       // 页面已经隐藏/卸载时不要再 setData（小程序会告警，数据也没人看）
@@ -86,6 +89,12 @@ Page(Object.assign({}, noteSync.mixin, checkinFlow.mixin, {
           notes: self.noteSync.getNotes(),
           dueText: goal.dueDate === format.todayKey() ? '今天到期' : format.dueLabel(goal.dueDate) + '到期'
         })
+        if (self._setNext) {
+          self._setNext = false
+          if (goal.canEditItems) {
+            self.onEditTitle()
+          }
+        }
         // 先开轮询再打已读回执：慢的 /notes/read 不该拖住实时更新
         self.startNoteSync()
         return self.noteSync.markReadIfNeeded()

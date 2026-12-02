@@ -10,6 +10,8 @@ Page({
     dueLabel: '',
     note: '',
     submitting: false,
+    // 子项全部勾完：今天已经做完了，不再给「改期」的出口
+    allDone: false,
     // 固定底栏离底部 = 键盘高度
     keyboardHeight: 0
   },
@@ -20,7 +22,8 @@ Page({
       goalId: (query && query.goalId) || '',
       title: decodeURIComponent(title),
       dueDate: (query && query.dueDate) || '',
-      dueLabel: format.dueLabel((query && query.dueDate) || null)
+      dueLabel: format.dueLabel((query && query.dueDate) || null),
+      allDone: (query && query.allDone) === '1'
     })
     // 线上留 1 秒让 toast 看得见；测试里会把它改成 0
     this._redirectDelay = this._redirectDelay === undefined ? 1000 : this._redirectDelay
@@ -46,7 +49,7 @@ Page({
   },
 
   onPostpone: function () {
-    if (!this.data.goalId) {
+    if (!this.data.goalId || this.data.allDone) {
       return
     }
     wx.navigateTo({
@@ -83,11 +86,12 @@ Page({
     })
       .then(function (data) {
         var nextGoalId = data && data.nextGoal && data.nextGoal.id
-        wx.showToast({ title: '打卡成功，明天也要加油', icon: 'success' })
+        wx.showToast({ title: '打卡成功，顺手定下明天', icon: 'success' })
         setTimeout(function () {
           if (nextGoalId) {
-            // 停在打卡页没意义：直接进明天那条，标题/清单在那里改
-            wx.redirectTo({ url: '/pages/goal/goal?goalId=' + nextGoalId })
+            // 停在打卡页没意义：直接进明天那条，并在那边把标题编辑器打开，
+            // 用户接着就能定明天的目标（清单也在同一页改）
+            wx.redirectTo({ url: '/pages/goal/goal?goalId=' + nextGoalId + '&setNext=1' })
           } else {
             wx.navigateBack()
           }

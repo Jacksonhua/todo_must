@@ -4,7 +4,7 @@
 > 新会话先看这个文件，不要重新全盘搜索。
 > 执行中又发现了新工具，**顺手补一行**（位置 + 验证命令），下次就不用再问用户。
 
-最后更新：2026-11-27
+最后更新：2026-12-02
 
 ## 构建 / 运行
 
@@ -49,6 +49,34 @@ node miniprogram/test/index.js
 |---|---|---|---|
 | MySQL 8.0.37 | 服务 `MySQL80`，`127.0.0.1:3306`，库 `duotodo` | `Get-Service MySQL80` | 账号 `duotodo`；密码在 `backend/application-local.yml`，**不记进仓库** |
 | Redis 5.0.14 | 服务 `Redis`，`127.0.0.1:6379` | `Get-Service Redis` | 免密 |
+
+## Git / 推送
+
+`github.com` 的 DNS 会轮流返回多个 IP，这台机器上部分 IP 连不通（`curl` 也会超时）。
+`git push` 随机挑到坏 IP 时会报 `Recv failure: Connection was reset` / `Failed to connect ... port 443`。
+2026-12-02 实测：
+
+- 不通：`20.205.243.166`
+- 通：`20.247.166.64`、`140.82.112.3`、`140.82.114.3`、`140.82.121.3`
+
+指定可用 IP 再推（`http.sslBackend=schannel` 不能省，见下）：
+
+```powershell
+git -c http.sslBackend=schannel -c http.curloptResolve=github.com:443:20.247.166.64 push origin main
+```
+
+先确认某个 IP 是否可用：
+
+```powershell
+curl.exe -sS -o NUL -w '%{http_code}' --connect-timeout 6 `
+  --resolve github.com:443:20.247.166.64 `
+  'https://github.com/Jacksonhua/todo_must.git/info/refs?service=git-upload-pack'
+```
+
+> `F:\Program Files\Git\etc\gitconfig` 里写着 `sslBackend = openssl`，但这份 Git
+> （2.45.2.windows.1）只带 schannel；带 `curloptResolve` 时会报
+> `Unsupported SSL backend 'openssl'`，所以要显式传 `-c http.sslBackend=schannel`。
+> 不要改系统 hosts：要管理员权限，而且会影响别的程序；按次用 `-c` 传就行。
 
 ## 还没记录的
 

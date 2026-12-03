@@ -23,6 +23,7 @@
     <mybatis-plus.version>3.5.7</mybatis-plus.version>
     <wx-java.version>4.8.6.B</wx-java.version>
     <jjwt.version>0.12.6</jjwt.version>
+    <tos.version>2.9.19</tos.version>
     <jacoco.version>0.8.12</jacoco.version>
   </properties>
 
@@ -74,6 +75,13 @@
       <groupId>com.github.binarywang</groupId>
       <artifactId>weixin-java-miniapp</artifactId>
       <version>${wx-java.version}</version>
+    </dependency>
+
+    <!-- 火山引擎对象存储（头像文件） -->
+    <dependency>
+      <groupId>com.volcengine</groupId>
+      <artifactId>ve-tos-java-sdk</artifactId>
+      <version>${tos.version}</version>
     </dependency>
 
     <!-- JWT -->

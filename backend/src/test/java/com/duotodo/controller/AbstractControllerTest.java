@@ -25,8 +25,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
  * 这里统一 mock 掉。
  *
  * <p>{@code AppProperties} 用 {@code @EnableConfigurationProperties} 注册**真实**的 bean ——
- * 不能用 {@code @MockBean}：那是 mock，{@code getUpload()} 会返回 null，
- * 而 {@code WebMvcConfig} 在**建上下文时**就要读它
+ * 不能用 {@code @MockBean}：那是 mock，{@code getRateLimit()} 会返回 null，
+ * 而 {@code RateLimitInterceptor} 在**处理请求时**要读它
  * （打桩写在 {@code @BeforeEach} 里，那时上下文已经建好了，太晚）。
  *
  * <p>{@code tryAcquire} 必须**默认放行** —— Mockito 对 boolean 的默认值是 false，

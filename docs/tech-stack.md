@@ -16,6 +16,7 @@
 | 迁移 | Flyway | Boot 托管 | 迁移文件 `backend/src/main/resources/db/migration/V*__*.sql` |
 | 缓存 | Redis | 7.x | `session_key`、读缓存、限流 |
 | 微信 | WxJava（`com.github.binarywang:weixin-java-miniapp`） | 4.8.6.B | code2Session / 订阅消息 |
+| 对象存储 | 火山引擎 TOS SDK（`com.volcengine:ve-tos-java-sdk`） | 2.9.x | 头像文件，见 ADR-0011 |
 | 令牌 | JJWT | 0.12.x | HS256 |
 | 构建 | Maven | 3.9+ | 多模块？**否，单模块**，MVP 阶段不拆 |
 | 测试 | JUnit 5 + Mockito + H2（MySQL 模式） | Boot 托管 | 分层见 `AGENTS.md` §10 |
@@ -123,7 +124,7 @@ GET /api/v1/events?page=1&size=20
 | `422xx` | 业务规则不允许 | 422 | `42201` 打卡必须带下一个目标、`42202` 目标标题不能为空、`42211` 目标还没到期（不能提前打卡/勾选） |
 | `429xx` | 触发限流 | 429 | `42901` 操作过于频繁 |
 | `500xx` | 内部错误 | 500 | `50000` 未分类异常 |
-| `503xx` | 外部依赖失败 | 503 | `50301` 微信接口调用失败、`50302` 额度扣减失败 |
+| `503xx` | 外部依赖失败 | 503 | `50301` 微信接口调用失败、`50302` 额度扣减失败、`50303` 头像存储服务不可用 |
 
 约定：
 - `message` 给开发者看，可以带上下文（例："目标 {id} 已完成，不能重复打卡"）。

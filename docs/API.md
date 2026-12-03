@@ -17,6 +17,10 @@ POST /users/avatar                   (multipart，字段名 file)
 > 微信的 `chooseAvatar` 给的是**手机本地临时路径**，必须上传上来才能存。
 > 服务端只接受 `/uploads/` 开头的路径（防止客户端塞任意 URL）。
 > 上限 2MB，只接受 png/jpg/jpeg/gif/webp。
+>
+> **实现说明（接口契约不变）**：文件实际存在火山引擎 TOS，`/uploads/**` 由后端
+> 从 TOS 取流后返回；小程序仍然直接访问 `BASE_URL + /uploads/xxx.png`，不需要改。
+> 历史本地文件继续只读兜底，库里不用迁移。详见 ADR-0011。
 
 ## 认证
 
@@ -92,6 +96,7 @@ GET    /me/relations
 > 后端不拼域名/协议：反向代理后 Tomcat 看到的是 HTTP，拼出来就是 `http://...`，
 > 小程序会按混合内容拦掉；换域名/协议时后端也不用跟着改。
 > 前端统一用 `utils/url.js` 的 `absolute()` + `config.BASE_URL` 拼绝对地址再塞进 `<image src>`。
+> 对象存储的桶、AK/SK 都藏在后端，接口和前端都看不到；换桶/换云厂商不影响这个契约。
 
 DELETE /relations/{supervisedId}/{supervisorId}
   // 任一方都可调用：被监督者 = 结束这条链；监督者 = 停止监督

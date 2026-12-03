@@ -26,6 +26,7 @@ public class AppProperties {
     private final Wechat wechat = new Wechat();
     private final RateLimit rateLimit = new RateLimit();
     private final Upload upload = new Upload();
+    private final Tos tos = new Tos();
 
     @Getter
     @Setter
@@ -187,7 +188,12 @@ public class AppProperties {
     @Setter
     public static class Upload {
 
-        /** 头像存哪（本地目录）。多实例部署要换成对象存储。 */
+        /**
+         * 历史头像的本地目录，只读兜底。
+         *
+         * <p>新头像一律写 TOS；这个目录只为迁移期已经存在的
+         * {@code /uploads/xxx.png} 留一条读路径，避免老用户头像当场失效。
+         */
         private String directory = "uploads";
 
         /** 头像的 URL 前缀。客户端只允许提交这个前缀开头的路径。 */
@@ -195,5 +201,48 @@ public class AppProperties {
 
         /** 单张头像的大小上限（字节）。 */
         private long maxAvatarBytes = 2L * 1024 * 1024;
+    }
+
+    /**
+     * 火山引擎 TOS 对象存储。
+     *
+     * <p>AK/SK 是秘密，只能由环境变量或本机 {@code application-local.yml} 注入。
+     * 没启用时上传会明确失败（50303），**不会**静默退回本地盘。
+     */
+    @Getter
+    @Setter
+    public static class Tos {
+
+        /** 是否启用 TOS。生产环境必须为 true，否则头像上传不可用。 */
+        private boolean enabled = false;
+
+        /** 服务端点，如 {@code tos-cn-beijing.volces.com}。 */
+        private String endpoint = "";
+
+        /** 地域，如 {@code cn-beijing}。 */
+        private String region = "";
+
+        /** 桶名。 */
+        private String bucket = "";
+
+        /** Access Key。 */
+        private String accessKey = "";
+
+        /** Secret Key。 */
+        private String secretKey = "";
+
+        /**
+         * 对象 key 前缀。
+         *
+         * <p>必须和 {@link Upload#getUrlPrefix()} 对应：URL 是
+         * {@code /uploads/xxx.png}，对象 key 就是 {@code uploads/xxx.png}。
+         */
+        private String keyPrefix = "uploads/";
+
+        /** 连接超时（毫秒）。外部依赖必须有超时，不能让 TOS 拖住请求线程。 */
+        private int connectTimeoutMillis = 3000;
+
+        /** 读取超时（毫秒）。 */
+        private int readTimeoutMillis = 10000;
     }
 }

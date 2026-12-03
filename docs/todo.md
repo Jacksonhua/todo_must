@@ -199,11 +199,12 @@
 - [ ] **`global-config` 的 MyBatis-Plus 严格模式** —— 没开 `checkConfigLocation` 之类的严格校验
 - [ ] **Spring Security 的白名单集中度** —— 目前白名单在 `SecurityConfig` 的常量数组里，
       以后接口多了可能要挪到配置
-- [ ] **头像存储在本机磁盘** —— 现在是 `backend/uploads/`，多实例部署时各机器看不到彼此的头像，
-      容器重建还会丢。上线前要挪到对象存储（或至少挂持久卷）。
-      当前约定：库里存**相对路径** `/uploads/xxx.jpg`，前端用 `utils/url.js` 的 `absolute()` 拼域名
+- [x] ~~**头像存储在本机磁盘**~~ ✅ **已改成 TOS** —— 新头像写火山引擎 TOS，
+      读的时候后端从 TOS 取流；**URL 契约不变**，库里仍是 `/uploads/xxx.jpg`，
+      前端 `utils/url.js` 不用改。历史本地文件只读兜底。见 ADR-0011。
 - [ ] **`/uploads/**` 在白名单里** —— `<image src>` 带不了 `Authorization` 头，只能放行。
-      文件名是 UUID 猜不出来，但这仍是"知道 URL 就能看图"的设计，敏感图不能这么放
+      文件名是 UUID 猜不出来，但这仍是"知道 URL 就能看图"的设计，敏感图不能这么放。
+      现在桶是私有的，只有后端代理读；但接口本身仍是公开的，安全边界没有变。
 
 - [x] **推送失败要全量留痕** —— `NotifyService.send` 原来只 catch `WxErrorException`；
       网络超时 / SDK 运行时异常不会写 `push_log`，会冒到 `EventPushListener` 只打日志。

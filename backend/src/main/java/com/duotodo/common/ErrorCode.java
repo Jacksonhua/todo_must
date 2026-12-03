@@ -78,6 +78,9 @@ public enum ErrorCode {
     WECHAT_API_ERROR(50301, "微信接口调用失败"),
     QUOTA_DEDUCT_FAILED(50302, "额度扣减失败"),
 
+    /** 头像对象存储没配置好或调用失败。 */
+    AVATAR_STORAGE_UNAVAILABLE(50303, "头像存储服务不可用"),
+
     // 422 头像相关（放在 422 段：都是"请求内容不合法"）
     AVATAR_EMPTY(42206, "头像文件是空的"),
     AVATAR_TOO_LARGE(42207, "头像太大了"),

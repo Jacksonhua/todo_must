@@ -62,6 +62,15 @@ app:
     secret: "至少 32 字节的一串字符"     # 换掉它 = 所有人都要重新登录
   wx:
     secret: "微信公众平台 → 开发管理 → 开发设置 → AppSecret"
+  tos:
+    enabled: true
+    endpoint: "tos-cn-beijing.volces.com"
+    region: "cn-beijing"
+    bucket: "你的桶名"
+    access-key: "你的 AK"
+    secret-key: "你的 SK"
+    # 对象 key 前缀，和 /uploads/ 的 URL 前缀对应；一般不用改
+    key-prefix: uploads/
 ```
 
 > **为什么放在 `backend/` 而不是 `backend/src/main/resources/`**
@@ -96,6 +105,14 @@ $env:REDIS_PASSWORD = ""
 $env:WX_APPID  = "wx你的AppID"
 $env:WX_SECRET = "你的AppSecret"
 
+# 头像对象存储（火山引擎 TOS）。AK/SK 是秘密。
+$env:TOS_ENABLED    = "true"
+$env:TOS_ENDPOINT   = "tos-cn-beijing.volces.com"
+$env:TOS_REGION     = "cn-beijing"
+$env:TOS_BUCKET     = "你的桶名"
+$env:TOS_ACCESS_KEY = "你的 AK"
+$env:TOS_SECRET_KEY = "你的 SK"
+
 # JWT 密钥：至少 32 字节，否则应用【启动即失败】
 $env:JWT_SECRET = "随便来32个字节以上的一串字符比如这样"
 ```
@@ -107,8 +124,15 @@ $env:JWT_SECRET = "随便来32个字节以上的一串字符比如这样"
 | `WX_APPID` | 小程序 AppID（**不是秘密**，前端 `project.config.json` 里本来就公开） | ✅ |
 | `WX_SECRET` | AppSecret（**是秘密**） | ✅ |
 | `JWT_SECRET` | 签发 JWT | ✅ **≥32 字节** |
+| `TOS_ENABLED` | 是否启用对象存储，生产必须 `true` | ✅ |
+| `TOS_ENDPOINT` / `TOS_REGION` / `TOS_BUCKET` | TOS 连接信息（不是秘密） | 启用时必填 |
+| `TOS_ACCESS_KEY` / `TOS_SECRET_KEY` | TOS AK/SK（**是秘密**） | 启用时必填 |
 | `WX_TEMPLATE_DAILY_ID` | 订阅消息模板 id（只有一个模板，日常与断卡共用） | 推送要真发时必填 |
 | `SPRING_PROFILES_ACTIVE` | 默认 `dev,local`；**生产必须设 `prod`** | — |
+
+> **TOS 桶权限**：后端用 AK/SK 读写，桶可以是**私有**的。
+> 小程序不直接访问桶，而是访问后端 `/uploads/**`，所以不需要把桶设成公共读，
+> 也不需要把 TOS 域名加进小程序的 downloadFile 合法域名。
 
 > **怎么确认 AppSecret 是有效的**（不用真机，一条命令）：
 > ```powershell
@@ -348,7 +372,10 @@ node miniprogram/test/index.js   # 前端测试（零依赖）
 | **朋友打开了，请求全红** | 不在同一个 Wi-Fi，或 Windows 防火墙没放行 8080 —— 见 §5.4 |
 | 登录报 `503` / `50301` | 后端 `WX_SECRET` 没配或无效 —— 先按 §2 那条 curl 验 Secret，再看 `application-local.yml` 有没有被加载 |
 | 启动报「JWT secret 至少 32 字节」 | `application-local.yml` 没被加载（profile 里少了 `local`），或 `JWT_SECRET` 短了 |
-| 头像不显示 | 服务端存的是相对路径 `/uploads/xxx.jpg`，前端渲染前必须过 `utils/url.js` 的 `absolute()` |
+| 头像不显示 | 服务端存的是相对路径 `/uploads/xxx.jpg`，前端渲染前必须过 `utils/url.js` 的 `absolute()`；先看 Network 里 `/uploads/...` 是不是 200 |
+| 上传头像报 `50303` | TOS 没启用或配置不全（`TOS_ENABLED`、endpoint/region/bucket/AK/SK），或 TOS 调用失败。看后端日志里的 `上传头像到 TOS 失败` |
+| 启动报「已启用 TOS 但未配置 …」 | `TOS_ENABLED=true` 但缺 endpoint/region/bucket/AK/SK —— 这是故意的，避免带着半套配置跑 |
+| 老头像能看、新头像 404 | 新图写进了 TOS，但读的时候 TOS 返回 404 且本地也没有。检查 `app.tos.key-prefix` 和上传时的 key 是否一致 |
 
 ---
 
@@ -424,7 +451,10 @@ WHERE TABLE_SCHEMA='duotodo' AND AUTO_INCREMENT IS NOT NULL;"
 
 ### 9.4 删头像文件
 
-数据库里删了用户，磁盘上的图片就成了孤儿。
+新头像在 TOS，数据库里删了用户之后对象会成为孤儿。开发期可以直接在
+TOS 控制台按前缀 `uploads/` 批量清理，或用 SDK/CLI 删；**不要**把 AK/SK 写进脚本提交。
+
+历史遗留的本地文件（只读兜底）可以这样清：
 
 ```powershell
 Get-ChildItem "backend\uploads" -File | Remove-Item -Force

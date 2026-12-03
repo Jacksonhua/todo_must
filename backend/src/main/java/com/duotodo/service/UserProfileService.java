@@ -34,8 +34,8 @@ public class UserProfileService {
             user.setNickname(request.nickname().trim());
         }
         if (request.avatarUrl() != null && !request.avatarUrl().isBlank()) {
-            // 上传接口返回的是绝对地址，前端会原样回传 —— 先还原成相对路径再校验，
-            // 否则换个域名（内网 IP → 正式域名）库里的绝对地址就全废了
+            // 上传接口返回的是相对路径，但老版本/外部调用可能回传绝对地址 ——
+            // 先还原成相对路径再校验，否则换个域名（内网 IP → 正式域名）库里的地址就全废了
             String relative = avatarUrlResolver.toRelative(request.avatarUrl());
             // 头像路径必须是我们自己发出去的（/uploads/ 开头）——
             // 否则客户端可以塞任意 URL 进来
